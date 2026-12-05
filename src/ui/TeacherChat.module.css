@@ -1,9 +1,9 @@
+/* El chat llena el centro y el texto va en una columna de lectura. */
 .chat {
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
 }
 
 .messages {
@@ -12,42 +12,36 @@
   overflow-y: auto;
   list-style: none;
   margin: 0;
-  padding: 0.25rem 0.5rem 0.25rem 0;
+  padding: 1.25rem max(1rem, calc((100% - 760px) / 2));
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
 }
 
 .teacher,
 .mine {
   display: flex;
-  gap: 0.5rem;
-  max-width: 85%;
+  gap: 0.6rem;
 }
 
 .mine {
   align-self: flex-end;
+  max-width: 80%;
 }
 
 .avatar {
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-.bubble {
-  padding: 0.5rem 0.75rem;
-  border-radius: 12px;
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 
 .teacher .bubble {
-  border: 2px solid var(--tiza-amarilla);
-  border-top-left-radius: 2px;
-  background: var(--pizarra-oscura);
+  padding-top: 0.15rem;
 }
 
 .mine .bubble {
-  border: 2px dashed var(--tiza-suave);
-  border-top-right-radius: 2px;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid rgb(243 241 231 / 30%);
+  border-radius: 14px 14px 4px;
   background: var(--pizarra-clara);
 }
 
@@ -59,10 +53,16 @@
 
 .time {
   display: block;
-  margin-top: 0.2rem;
+  margin-top: 0.15rem;
   font-size: 0.7rem;
   color: var(--tiza-suave);
-  text-align: right;
+}
+
+.dock {
+  padding: 0 max(1rem, calc((100% - 760px) / 2)) 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .suggestions {
@@ -71,19 +71,53 @@
   gap: 0.4rem;
 }
 
-.suggestions button {
+.suggestions button,
+.draft button {
   font-size: 0.8rem;
   padding: 0.15rem 0.6rem;
 }
 
-.composer {
+.draft {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px dashed var(--tiza-amarilla);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--tiza-amarilla);
 }
 
-.composer input {
+/* La caja de escribir, como una tarjeta de tiza. */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 2px solid var(--tiza-suave);
+  border-radius: 14px;
+  background: var(--pizarra-oscura);
+}
+
+.composer:focus-within {
+  border-color: var(--tiza-amarilla);
+}
+
+.composer textarea {
   flex: 1;
   min-width: 0;
-  padding: 0.55rem 0.75rem;
-  border-radius: 10px;
+  resize: none;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.composer textarea:focus-visible {
+  outline: none;
+}
+
+.send {
+  border-style: solid;
 }

@@ -20,7 +20,8 @@ interface FileRow {
 
 /**
  * Columna derecha: el proyecto y lo que va tocando cada alumno. Si hay un
- * alumno elegido a la izquierda, solo se ve su trabajo.
+ * alumno elegido a la izquierda, se ve solo su trabajo; el historial es
+ * siempre el de toda la clase.
  */
 export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
   const selected = state.agents.find((a) => a.id === selectedAgentId);
@@ -82,8 +83,8 @@ export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
         ))}
       </section>
 
-      <section aria-label="Actividad" className={styles.activity}>
-        <h3 className={styles.heading}>Actividad</h3>
+      <section aria-label="Historial" className={styles.activity}>
+        <h3 className={styles.heading}>Historial de toda la clase</h3>
         <ActionLog log={state.log} />
       </section>
     </aside>
@@ -107,6 +108,8 @@ function TaskBlock({
         <span aria-hidden="true">{agent?.animal}</span>
         <strong>{task.id}</strong> {task.title}
       </header>
+      {task.description && <p className={styles.description}>{task.description}</p>}
+      {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
       {task.branch && <p className={styles.branch}>{task.branch}</p>}
       <ul className={styles.diff}>
         {task.files.map((path) => (

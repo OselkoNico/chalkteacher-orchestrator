@@ -98,6 +98,8 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
   const task: Task = {
     id,
     title: data.title,
+    description: data.description ?? '',
+    doneWhen: data.doneWhen ?? '',
     providerId: data.providerId,
     assignedAgentId: data.assignedAgentId,
     agentId: null,

@@ -60,6 +60,10 @@ export type Agent = z.infer<typeof AgentSchema>;
 export const TaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  /** Qué hay que hacer, en palabras de la persona. Se construye hablando con el profesor. */
+  description: z.string(),
+  /** Cómo sabremos que está terminada. */
+  doneWhen: z.string(),
   providerId: z.string(),
   /** Alumno elegido por el profesor. Si es null, la coge el primero libre de su IA. */
   assignedAgentId: z.string().nullable(),
@@ -106,6 +110,8 @@ export interface ClassroomState {
 export const NewTaskInputSchema = z
   .object({
     title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
+    description: z.string().trim().max(2000).optional(),
+    doneWhen: z.string().trim().max(500).optional(),
     providerId: z.string().min(1),
     assignedAgentId: z.string().min(1).nullable(),
     dependsOn: z.array(z.string()).max(10),

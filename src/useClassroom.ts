@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
-import { answerTeacher, HELP_TEXT } from './core/teacherBot';
+import { answerTeacher, HELP_TEXT, type TaskDraft } from './core/teacherBot';
 import type { ClassroomState } from './core/types';
 
 /** Cada cuánto avanza el reloj de la clase. */
@@ -30,12 +30,14 @@ function welcome(now: number): ChatMessage[] {
 
 /**
  * Une el motor puro con React: guarda el estado, avanza el reloj y ofrece las
- * acciones del profesor y el chat a los componentes.
+ * acciones del profesor y su chat a los componentes.
  */
 export function useClassroom() {
   const [state, send] = useReducer(hookReducer, undefined, () => createDemoClassroom(Date.now()));
   const [paused, setPaused] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
+  /** La tarea que se está preparando con el profesor, si hay una. */
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
 
   useEffect(() => {
     if (paused) return;
@@ -43,10 +45,6 @@ export function useClassroom() {
     return () => window.clearInterval(timer);
   }, [paused]);
 
-  const createTask = useCallback(
-    (input: unknown) => send({ type: 'createTask', now: Date.now(), input }),
-    [],
-  );
   const activateIdea = useCallback(
     (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),
     [],
@@ -63,18 +61,20 @@ export function useClassroom() {
     const now = Date.now();
     send({ type: 'reset', now });
     setChat(welcome(now));
+    setDraft(null);
   }, []);
 
   /**
-   * Manda un mensaje al profesor. El profesor contesta y, si la frase era una
-   * orden, la pasa al motor, que la vuelve a validar antes de ejecutarla.
-   * En el chat solo hay conversación: los avisos van a la pizarra y al panel.
+   * Manda un mensaje al profesor. Si la conversación termina en una orden, el
+   * motor la vuelve a validar antes de ejecutarla. En el chat solo hay
+   * conversación: los avisos van a la pizarra y al panel del proyecto.
    */
   const sendToTeacher = useCallback(
     (text: string) => {
       const now = Date.now();
-      const answer = answerTeacher(state, text);
+      const answer = answerTeacher(state, text, draft ?? undefined);
       if (answer.command) send({ ...answer.command, now });
+      setDraft(answer.draft ?? null);
       setChat((current) => {
         const lastId = current.at(-1)?.id ?? 0;
         const next: ChatMessage[] = [
@@ -85,7 +85,7 @@ export function useClassroom() {
         return next.slice(-MAX_CHAT_MESSAGES);
       });
     },
-    [state],
+    [state, draft],
   );
 
   return {
@@ -93,8 +93,8 @@ export function useClassroom() {
     paused,
     setPaused,
     chat,
+    draft,
     sendToTeacher,
-    createTask,
     activateIdea,
     approve,
     addProvider,

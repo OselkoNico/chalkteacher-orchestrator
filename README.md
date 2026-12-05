@@ -2,11 +2,11 @@
 
 Orquestador de agentes de IA para escritorio, con la metáfora de un aula:
 
-La pantalla tiene tres columnas:
+La pantalla se reparte en tres zonas:
 
-- **A la izquierda, los agentes.** El profesor (Profesor Búho, la mascota orquestadora) va siempre el primero. Debajo, los alumnos (Claude, Codex…), cada uno en su pupitre fijo, que nunca se reordena. Al pulsar un alumno, el panel derecho enseña solo su trabajo.
-- **En el centro, el chat con el profesor**, o la pizarra en su pestaña. La pizarra es el tablero de tareas, con una sección por IA. El profesor de la demo es simulado y entiende «¿Cómo va?», «Nueva tarea: … para Codex en login», «Aprueba T1», «Activa T4» y «¿Qué archivos tocan?». En el chat solo hay conversación: las revisiones están en la pizarra y en el panel derecho.
-- **A la derecha, el proyecto**: los archivos que tocan los alumnos, lo que está en marcha, lo que espera tu revisión (con su botón «Aprobar») y la actividad.
+- **Barra lateral.** El profesor (Profesor Búho, la mascota orquestadora) va siempre el primero, con la pizarra y los mandos de la clase. Debajo, los alumnos (Claude, Codex…), cada uno en su pupitre fijo, que nunca se reordena, con un punto que dice si trabaja o está libre.
+- **Centro, lo principal.** El chat con el profesor. Las tareas se preparan hablando con él: escribe «nueva tarea» y te pregunta el título, qué hay que hacer, cuándo está terminada y quién la hace. Al pulsar un alumno ves, en solo lectura, lo que está haciendo: lo que dice, las herramientas que usa y los archivos que edita (en la maqueta es simulado). La pizarra, con una sección por IA, también se abre aquí.
+- **Panel del proyecto**, estrecho y ocultable: archivos tocados, tareas en marcha, revisiones con su botón «Aprobar» y el historial de toda la clase. En el chat solo hay conversación: los avisos van aquí y a la pizarra.
 
 > Fase 1: **maqueta en el navegador con agentes falsos**. Todavía no se conecta a ninguna IA real.
 
@@ -26,13 +26,13 @@ Abre <http://127.0.0.1:5174>. La demo solo escucha en tu ordenador.
 
 ## Qué enseña la demo
 
-| Tarea | Qué pasa                                                                                     |
-| ----- | -------------------------------------------------------------------------------------------- |
-| T1    | El profesor se la asigna directamente a Tortuga (Codex).                                     |
-| T2    | Va a la sección de Claude y la coge el primero libre (Zorro). Avanza **a la vez** que T1.    |
-| T3    | Depende de T1: queda **bloqueada** y no despierta a nadie hasta que apruebas T1.             |
-| T4    | Es una **idea**: no arranca hasta que pulsas «Activar» en la pizarra.                        |
-| T5    | Está **programada** para dentro de 20 segundos; entonces pasa a «lista» y la coge un alumno. |
+| Tarea | Qué pasa                                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------- |
+| T1    | El profesor se la asigna directamente a Tortuga (Codex).                                        |
+| T2    | Va a la sección de Claude y la coge el primero libre (Zorro). Avanza **a la vez** que T1.       |
+| T3    | Depende de T1: queda **bloqueada** y no despierta a nadie hasta que apruebas T1.                |
+| T4    | Es una **idea**: no arranca hasta que pulsas «Activar» en la pizarra o se lo pides al profesor. |
+| T5    | Está **programada** para dentro de 20 segundos; entonces pasa a «lista» y la coge un alumno.    |
 
 Cuando un alumno termina, la tarea pasa a **En revisión** y espera a que pulses «Aprobar». En cada pupitre verás cuántas veces se ha despertado a ese alumno: esperar no suma nada.
 
@@ -46,7 +46,8 @@ src/
     types.ts       ← tipos y esquemas de Zod (validan lo que entra)
     engine.ts      ← el reparto: quién coge qué y por qué algo espera
     demo.ts        ← el aula de ejemplo
-    teacherBot.ts  ← el profesor simulado del chat: entiende órdenes y se las pasa al motor
+    teacherBot.ts  ← el profesor simulado del chat: prepara tareas conversando y pasa las órdenes al motor
+    transcript.ts  ← la transcripción simulada de cada alumno
     *.test.ts      ← pruebas del motor y del profesor (Vitest)
   useClassroom.ts  ← une el motor con React, mueve el reloj y guarda el chat
   ui/              ← componentes y estilos (CSS Modules)

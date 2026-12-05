@@ -1,22 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { TaskDraft } from '../core/teacherBot';
 import type { ChatMessage } from '../useClassroom';
 import styles from './TeacherChat.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
-const SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?', 'Activa T4'];
+const SUGGESTIONS = ['Nueva tarea', '¿Cómo va?', '¿Qué archivos tocan?'];
+
+const DRAFT_STEPS: Record<TaskDraft['step'], string> = {
+  titulo: 'título',
+  descripcion: 'qué hay que hacer',
+  terminado: 'cuándo está terminada',
+  reparto: 'quién y dónde',
+};
 
 interface Props {
   chat: ChatMessage[];
+  draft: TaskDraft | null;
   onSend: (text: string) => void;
 }
 
 /**
- * Columna central: chat directo con el Profesor Búho. Solo hay conversación;
- * las revisiones y los avisos viven en la pizarra y en el panel del proyecto.
+ * Chat con el Profesor Búho. Solo hay conversación; las revisiones y los
+ * avisos viven en la pizarra y en el panel del proyecto.
  */
-export function TeacherChat({ chat, onSend }: Props) {
-  const [draft, setDraft] = useState('');
+export function TeacherChat({ chat, draft, onSend }: Props) {
+  const [text, setText] = useState('');
   const listRef = useRef<HTMLOListElement>(null);
 
   // Baja al último mensaje cada vez que llega uno.
@@ -25,12 +34,11 @@ export function TeacherChat({ chat, onSend }: Props) {
     if (list) list.scrollTop = list.scrollHeight;
   }, [chat.length]);
 
-  function submit(event: FormEvent) {
+  function submit(event: { preventDefault: () => void }) {
     event.preventDefault();
-    const text = draft.trim();
-    if (text === '') return;
+    if (text.trim() === '') return;
     onSend(text);
-    setDraft('');
+    setText('');
   }
 
   return (
@@ -61,24 +69,45 @@ export function TeacherChat({ chat, onSend }: Props) {
         ))}
       </ol>
 
-      <div className={styles.suggestions}>
-        {SUGGESTIONS.map((text) => (
-          <button key={text} type="button" onClick={() => onSend(text)}>
-            {text}
-          </button>
-        ))}
-      </div>
+      <div className={styles.dock}>
+        {draft ? (
+          <div className={styles.draft} data-testid="borrador-tarea">
+            <span>
+              Preparando tarea{draft.title ? ` «${draft.title}»` : ''} · falta:{' '}
+              {DRAFT_STEPS[draft.step]}
+            </span>
+            <button type="button" onClick={() => onSend('cancela')}>
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <div className={styles.suggestions}>
+            {SUGGESTIONS.map((suggestion) => (
+              <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
 
-      <form className={styles.composer} onSubmit={submit}>
-        <input
-          aria-label="Mensaje para el profesor"
-          placeholder="Escribe al Profesor Búho… (p. ej. «nueva tarea: arreglar el login para Codex en login»)"
-          value={draft}
-          maxLength={500}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button type="submit">Enviar</button>
-      </form>
+        <form className={styles.composer} onSubmit={submit}>
+          <textarea
+            aria-label="Mensaje para el profesor"
+            placeholder="Escribe al Profesor Búho… («nueva tarea» para preparar una)"
+            value={text}
+            rows={2}
+            maxLength={2000}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Intro envía; Mayúsculas + Intro hace un salto de línea.
+              if (e.key === 'Enter' && !e.shiftKey) submit(e);
+            }}
+          />
+          <button type="submit" className={styles.send}>
+            Enviar
+          </button>
+        </form>
+      </div>
     </section>
   );
 }
