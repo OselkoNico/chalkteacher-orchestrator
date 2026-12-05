@@ -95,10 +95,18 @@
   }
 }
 
-.footer {
+.mine {
+  align-self: flex-end;
+  max-width: 80%;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid rgb(243 241 231 / 30%);
+  border-radius: 14px 14px 4px;
+  background: var(--pizarra-clara);
+}
+
+.mine p {
   margin: 0;
-  padding: 0.6rem 1rem 1rem;
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--tiza-suave);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

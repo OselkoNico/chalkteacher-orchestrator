@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { Composer } from './Composer';
 import type { TaskDraft } from '../core/teacherBot';
 import type { ChatMessage } from '../useClassroom';
 import styles from './TeacherChat.module.css';
@@ -25,7 +26,6 @@ interface Props {
  * avisos viven en la pizarra y en el panel del proyecto.
  */
 export function TeacherChat({ chat, draft, onSend }: Props) {
-  const [text, setText] = useState('');
   const listRef = useRef<HTMLOListElement>(null);
 
   // Baja al último mensaje cada vez que llega uno.
@@ -33,13 +33,6 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [chat.length]);
-
-  function submit(event: { preventDefault: () => void }) {
-    event.preventDefault();
-    if (text.trim() === '') return;
-    onSend(text);
-    setText('');
-  }
 
   return (
     <section className={styles.chat} aria-label="Chat con el profesor">
@@ -69,7 +62,11 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
         ))}
       </ol>
 
-      <div className={styles.dock}>
+      <Composer
+        label="Mensaje para el profesor"
+        placeholder="Escribe al Profesor Búho… («nueva tarea» para preparar una)"
+        onSend={onSend}
+      >
         {draft ? (
           <div className={styles.draft} data-testid="borrador-tarea">
             <span>
@@ -89,25 +86,7 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
             ))}
           </div>
         )}
-
-        <form className={styles.composer} onSubmit={submit}>
-          <textarea
-            aria-label="Mensaje para el profesor"
-            placeholder="Escribe al Profesor Búho… («nueva tarea» para preparar una)"
-            value={text}
-            rows={2}
-            maxLength={2000}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              // Intro envía; Mayúsculas + Intro hace un salto de línea.
-              if (e.key === 'Enter' && !e.shiftKey) submit(e);
-            }}
-          />
-          <button type="submit" className={styles.send}>
-            Enviar
-          </button>
-        </form>
-      </div>
+      </Composer>
     </section>
   );
 }

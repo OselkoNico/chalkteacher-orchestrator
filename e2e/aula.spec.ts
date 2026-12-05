@@ -48,14 +48,19 @@ test.describe('aula', () => {
     await expect(page.getByTestId('tarea-T6')).toContainText('avise si falla');
   });
 
-  test('al pulsar un alumno se ve lo que está haciendo', async ({ page }) => {
+  test('al pulsar un alumno se ve lo que hace y se le puede escribir', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Pupitre 2: Tortuga' }).click();
     const transcript = page.getByTestId('transcripcion');
     await expect(transcript).toContainText('Empiezo T1');
     await expect(transcript).toContainText('src/portada/Hero.tsx');
     await expect(page.getByTestId('trabajando')).toBeVisible();
-    await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
+
+    const input = page.getByLabel('Mensaje para Tortuga');
+    await input.fill('Usa frases cortas');
+    await input.press('Enter');
+    await expect(transcript.locator('[data-from="tu"]')).toHaveText('Usa frases cortas');
+    await expect(transcript).toContainText('lo tengo en cuenta para T1');
   });
 
   test('el panel del proyecto enseña archivos y deja aprobar', async ({ page }) => {

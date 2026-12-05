@@ -87,3 +87,23 @@ function lineCount(path: string): number {
   for (const char of path) hash = (hash * 31 + char.charCodeAt(0)) % 997;
   return 40 + (hash % 260);
 }
+
+/**
+ * Respuesta simulada de un alumno cuando le escribes en su sesión. Con agentes
+ * reales, el mensaje se mandará a su sesión de Claude Code o Codex.
+ */
+export function answerStudent(state: ClassroomState, agentId: string, message: string): string {
+  const agent = state.agents.find((a) => a.id === agentId);
+  if (!agent) return 'Este alumno ya no está en el aula.';
+  if (message.trim() === '') return '¿Me decías algo?';
+
+  const task = state.tasks.find((t) => t.id === agent.currentTaskId);
+  if (!task) {
+    return 'Ahora estoy libre. Si es una tarea nueva, pídesela al profesor para que quede apuntada en la pizarra; si es sobre lo último que hice, dime qué cambio.';
+  }
+  const touched = touchedFiles(task);
+  return [
+    `Entendido, lo tengo en cuenta para ${task.id}.`,
+    `Voy por el ${task.progress} % y he tocado ${touched.length > 0 ? touched.join(', ') : 'nada todavía'}.`,
+  ].join(' ');
+}
