@@ -1,16 +1,38 @@
+import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
 import type { ClassroomState } from '../src/core/types';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
 export const IPC = {
   load: 'aula:cargar',
   save: 'aula:guardar',
+  repoGet: 'repo:obtener',
+  repoChoose: 'repo:elegir',
+  clis: 'clis:estado',
+  agentStart: 'alumno:empezar',
+  agentStop: 'alumno:parar',
+  taskPatch: 'tarea:cambios',
+  taskConfirm: 'tarea:confirmar',
+  /** Del proceso principal a la ventana. */
+  agentEvent: 'alumno:evento',
+  agentDone: 'alumno:fin',
 } as const;
 
 /**
- * Lo que la ventana puede pedir al proceso principal. Lo que devuelve
- * `loadClassroom` se valida en la ventana antes de usarlo.
+ * Lo que la ventana puede pedir al proceso principal. Todo lo que llega en
+ * los dos sentidos se valida con Zod antes de usarlo.
  */
 export interface DesktopBridge {
   loadClassroom(): Promise<unknown>;
   saveClassroom(state: ClassroomState): Promise<void>;
+  /** Carpeta del repositorio donde trabajan los alumnos reales. */
+  getRepo(): Promise<string | null>;
+  /** Abre el selector de carpetas. Devuelve la raíz del repositorio elegido. */
+  chooseRepo(): Promise<{ path: string | null; error: string | null }>;
+  cliStatus(): Promise<CliStatus>;
+  startAgent(request: StartAgentRequest): Promise<void>;
+  stopAgent(taskId: string): Promise<void>;
+  taskPatch(taskId: string): Promise<string>;
+  confirmTask(taskId: string, message: string): Promise<{ ok: boolean; error: string | null }>;
+  onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
+  onAgentDone(listener: (message: AgentDone) => void): () => void;
 }

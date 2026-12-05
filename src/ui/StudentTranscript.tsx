@@ -1,24 +1,200 @@
 import { useEffect, useRef } from 'react';
+import { formatTokens, isRealProvider } from '../core/live';
 import { studentTranscript } from '../core/transcript';
 import type { Agent, ClassroomState } from '../core/types';
 import type { StudentNote } from '../useClassroom';
+import type { RealAgents } from '../useRealAgents';
 import { Composer } from './Composer';
 import styles from './StudentTranscript.module.css';
 
-const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️' } as const;
+const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️', Buscar: '🔎', Otra: '🧩' } as const;
 
 interface Props {
   state: ClassroomState;
   agent: Agent;
   notes: StudentNote[];
   onSend: (text: string) => void;
+  real: RealAgents;
+  onSetReal: (real: boolean) => void;
 }
 
 /**
  * La sesión de un alumno, como la conversación de un agente en la app de
  * Claude o de Codex: lo que va haciendo en vivo y una caja para intervenir.
  */
-export function StudentTranscript({ state, agent, notes, onSend }: Props) {
+export function StudentTranscript({ state, agent, notes, onSend, real, onSetReal }: Props) {
+  return (
+    <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
+      <ModeBar state={state} agent={agent} real={real} onSetReal={onSetReal} />
+      {agent.real ? (
+        <RealSession state={state} agent={agent} real={real} />
+      ) : (
+        <SimulatedSession state={state} agent={agent} notes={notes} onSend={onSend} />
+      )}
+    </section>
+  );
+}
+
+/**
+ * Simulado o real. Para hacerlo real hacen falta la app de escritorio, el CLI
+ * de su IA instalado, un repositorio elegido y el alumno libre.
+ */
+function ModeBar({
+  state,
+  agent,
+  real,
+  onSetReal,
+}: {
+  state: ClassroomState;
+  agent: Agent;
+  real: RealAgents;
+  onSetReal: (real: boolean) => void;
+}) {
+  const provider = state.providers.find((p) => p.id === agent.providerId);
+  const cli = isRealProvider(agent.providerId) ? real.clis?.[agent.providerId] : undefined;
+  const busy = agent.currentTaskId !== null;
+  const blocker = !real.available
+    ? 'Los alumnos reales solo funcionan en la app de escritorio.'
+    : !isRealProvider(agent.providerId)
+      ? `${provider?.name ?? 'Esta IA'} aún no puede tener alumnos reales.`
+      : !cli?.version
+        ? `No encuentro el CLI de ${provider?.name ?? agent.providerId}. Instálalo e inicia sesión en tu terminal.`
+        : !real.repo
+          ? 'Elige el repositorio del proyecto en la pestaña Proyecto.'
+          : null;
+
+  return (
+    <div className={styles.modeBar} data-testid="modo-alumno">
+      <div className={styles.seg} role="group" aria-label="Modo del alumno">
+        <button
+          type="button"
+          aria-pressed={!agent.real}
+          disabled={busy}
+          onClick={() => onSetReal(false)}
+        >
+          Simulado
+        </button>
+        <button
+          type="button"
+          aria-pressed={agent.real}
+          disabled={busy || (blocker !== null && !agent.real)}
+          onClick={() => onSetReal(true)}
+        >
+          Real
+        </button>
+      </div>
+      <span className={styles.modeInfo}>
+        {agent.real && cli?.version
+          ? `${provider?.name} CLI ${cli.version} · trabaja en una rama aparte de tu repositorio`
+          : (blocker ??
+            (busy
+              ? 'Termina su tarea antes de cambiar de modo.'
+              : 'Listo para trabajar de verdad.'))}
+      </span>
+    </div>
+  );
+}
+
+/** La sesión de un alumno real: lo que cuenta su CLI, tarea a tarea. */
+function RealSession({
+  state,
+  agent,
+  real,
+}: {
+  state: ClassroomState;
+  agent: Agent;
+  real: RealAgents;
+}) {
+  const tasks = state.tasks.filter((t) => t.agentId === agent.id && t.real);
+  const listRef = useRef<HTMLOListElement>(null);
+  const total = tasks.reduce((n, t) => n + (real.live[t.id]?.length ?? 0), 0);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [total]);
+
+  return (
+    <>
+      <ol ref={listRef} className={styles.entries} data-testid="transcripcion">
+        {tasks.length === 0 && (
+          <li className={styles.empty}>
+            {agent.name} es real y está esperando. Cuando el profesor le dé una tarea, aquí verás en
+            vivo lo que hace su CLI.
+          </li>
+        )}
+        {tasks.map((task) => (
+          <li key={task.id} className={styles.taskBlock}>
+            <p className={styles.taskTitle}>
+              {task.id} · {task.title}
+              {task.usage && (
+                <span className={styles.usage}>
+                  {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} entrada ·{' '}
+                  {formatTokens(task.usage.outputTokens)} salida
+                </span>
+              )}
+            </p>
+            <ol className={styles.inner}>
+              {(real.live[task.id] ?? []).map(({ id, event }) =>
+                event.kind === 'mensaje' ? (
+                  <li key={id} className={styles.message}>
+                    <span className={styles.avatar} aria-hidden="true">
+                      {agent.animal}
+                    </span>
+                    <p>{event.text}</p>
+                  </li>
+                ) : event.kind === 'herramienta' ? (
+                  <li key={id} className={styles.tool} data-tool={event.tool}>
+                    <span aria-hidden="true">{TOOL_ICONS[event.tool]}</span>
+                    <span className={styles.toolName}>{event.tool}</span>
+                    <code className={styles.target}>{event.target}</code>
+                    <span className={styles.detail}>{event.detail}</span>
+                  </li>
+                ) : event.kind === 'aviso' ? (
+                  <li key={id} className={styles.notice}>
+                    {event.text}
+                  </li>
+                ) : null,
+              )}
+            </ol>
+            {task.status === 'en_marcha' && (
+              <div className={styles.working} data-testid="trabajando">
+                <span
+                  className={styles.pulse}
+                  style={{ background: agent.color }}
+                  aria-hidden="true"
+                />
+                Trabajando en {task.id}…
+                <button type="button" className={styles.stop} onClick={() => real.stop(task.id)}>
+                  Parar
+                </button>
+              </div>
+            )}
+            {task.failure && task.status === 'idea' && (
+              <p className={styles.failure}>No pudo terminar: {task.failure}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className={styles.realNote}>
+        A un alumno real no se le escribe mientras trabaja: lo que necesite, pídeselo al profesor
+        como tarea nueva.
+      </p>
+    </>
+  );
+}
+
+function SimulatedSession({
+  state,
+  agent,
+  notes,
+  onSend,
+}: {
+  state: ClassroomState;
+  agent: Agent;
+  notes: StudentNote[];
+  onSend: (text: string) => void;
+}) {
   const entries = studentTranscript(state, agent.id);
   const notesAt = (position: number) => notes.filter((n) => n.position === position);
   const task = state.tasks.find((t) => t.id === agent.currentTaskId);
@@ -31,7 +207,7 @@ export function StudentTranscript({ state, agent, notes, onSend }: Props) {
   }, [entries.length, notes.length]);
 
   return (
-    <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
+    <>
       <ol ref={listRef} className={styles.entries} data-testid="transcripcion">
         {entries.length === 0 && (
           <li className={styles.empty}>
@@ -76,7 +252,7 @@ export function StudentTranscript({ state, agent, notes, onSend }: Props) {
         placeholder={`Escribe a ${agent.name}… (las tareas nuevas, mejor al profesor)`}
         onSend={onSend}
       />
-    </section>
+    </>
   );
 }
 

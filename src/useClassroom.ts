@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
-import { reducer } from './core/engine';
+import { interruptRealTasks, reducer } from './core/engine';
 import { answerTeacher, type TaskDraft } from './core/teacherBot';
 import { answerStudent, studentTranscript } from './core/transcript';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import { desktopBridge } from './desktop';
+import { useRealAgents } from './useRealAgents';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -35,11 +36,11 @@ export const SAVE_DELAY_MS = 400;
 type HookAction =
   | Parameters<typeof reducer>[1]
   | { type: 'reset'; now: number }
-  | { type: 'load'; state: ClassroomState };
+  | { type: 'load'; now: number; state: ClassroomState };
 
 function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
   if (action.type === 'reset') return createDemoClassroom(action.now);
-  if (action.type === 'load') return action.state;
+  if (action.type === 'load') return interruptRealTasks(action.state, action.now);
   return reducer(state, action);
 }
 
@@ -76,7 +77,7 @@ export function useClassroom() {
       .loadClassroom()
       .then((saved) => {
         const parsed = ClassroomStateSchema.safeParse(saved);
-        if (parsed.success) send({ type: 'load', state: parsed.data });
+        if (parsed.success) send({ type: 'load', now: Date.now(), state: parsed.data });
       })
       .catch((error: unknown) => console.error('No se pudo recuperar el aula', error))
       .finally(() => setLoaded(true));
@@ -103,8 +104,25 @@ export function useClassroom() {
     (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),
     [],
   );
+  const real = useRealAgents(state, send, loaded);
+
+  /** Aprobar una tarea real es confirmar sus cambios en su rama; si git falla, no se aprueba. */
   const approve = useCallback(
-    (taskId: string) => send({ type: 'approve', now: Date.now(), taskId }),
+    (taskId: string) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task?.real) {
+        send({ type: 'approve', now: Date.now(), taskId });
+        return;
+      }
+      void real.confirm(taskId, `${task.id}: ${task.title}`).then((ok) => {
+        if (ok) send({ type: 'approve', now: Date.now(), taskId });
+      });
+    },
+    [state.tasks, real],
+  );
+  const setAgentReal = useCallback(
+    (agentId: string, isReal: boolean) =>
+      send({ type: 'setAgentReal', now: Date.now(), agentId, real: isReal }),
     [],
   );
   const addProvider = useCallback(
@@ -174,6 +192,8 @@ export function useClassroom() {
     approve,
     addProvider,
     reset,
+    real,
+    setAgentReal,
   };
 }
 

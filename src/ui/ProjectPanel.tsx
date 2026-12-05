@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { touchedFiles } from '../core/engine';
+import { formatTokens } from '../core/live';
+import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
 import styles from './ProjectPanel.module.css';
@@ -8,6 +10,7 @@ interface Props {
   state: ClassroomState;
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
+  real: RealAgents;
 }
 
 interface FileRow {
@@ -29,7 +32,7 @@ const RECENT_LOG = 12;
  * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
  * toda la clase. Todo lo que pide tu visto bueno vive aquí, nunca en el chat.
  */
-export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
+export function ProjectPanel({ state, selectedAgentId, onApprove, real }: Props) {
   const [tab, setTab] = useState<Tab>('revisar');
   const [showAllLog, setShowAllLog] = useState(false);
   const selected = state.agents.find((a) => a.id === selectedAgentId);
@@ -84,7 +87,13 @@ export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
             <section aria-label="Para revisar" data-testid="panel-revision">
               {review.length === 0 && <p className={styles.empty}>Nada pendiente de revisar.</p>}
               {review.map((task) => (
-                <ReviewItem key={task.id} task={task} state={state} onApprove={onApprove} />
+                <ReviewItem
+                  key={task.id}
+                  task={task}
+                  state={state}
+                  onApprove={onApprove}
+                  real={real}
+                />
               ))}
             </section>
             <section aria-label="En marcha">
@@ -96,6 +105,8 @@ export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
             </section>
           </>
         )}
+
+        {tab === 'proyecto' && <RepoBox real={real} />}
 
         {tab === 'proyecto' && (
           <section aria-label="Archivos del proyecto">
@@ -186,17 +197,25 @@ function TaskBlock({
   );
 }
 
-/** Una entrega para revisar: plegada, con el botón de aprobar siempre a mano. */
+/**
+ * Una entrega para revisar, con el botón de aprobar siempre a mano. Si la hizo
+ * un alumno real, enseña su resumen, sus tokens y sus cambios de verdad.
+ */
 function ReviewItem({
   task,
   state,
   onApprove,
+  real,
 }: {
   task: Task;
   state: ClassroomState;
   onApprove: (taskId: string) => void;
+  real: RealAgents;
 }) {
   const agent = state.agents.find((a) => a.id === task.agentId);
+  const [patch, setPatch] = useState<string | null>(null);
+  const error = real.taskErrors[task.id];
+
   return (
     <div className={styles.review} data-testid={`revision-${task.id}`}>
       <details open>
@@ -204,12 +223,80 @@ function ReviewItem({
           <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
           <span className={styles.tag}>en revisión</span>
         </summary>
-        <TaskBlock task={task} state={state} bare />
+        {task.real ? (
+          <div className={styles.task}>
+            {task.summary && <p className={styles.description}>{task.summary}</p>}
+            {task.branch && <p className={styles.branch}>{task.branch}</p>}
+            <ul className={styles.diff}>
+              {task.changes.map((change) => (
+                <li key={change.path} className={styles.change}>
+                  <span className={styles.path}>{change.path}</span>
+                  <span className={styles.plus}>+{change.added}</span>
+                  <span className={styles.minus}>−{change.removed}</span>
+                </li>
+              ))}
+            </ul>
+            {task.usage && (
+              <p className={styles.usage}>
+                {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} tokens de entrada (
+                {formatTokens(task.usage.cachedTokens)} en caché) ·{' '}
+                {formatTokens(task.usage.outputTokens)} de salida
+                {task.usage.costUsd !== null && ` · ~${task.usage.costUsd.toFixed(2)} $ estimado`}
+              </p>
+            )}
+            {patch !== null && <pre className={styles.patch}>{patch || 'Sin cambios.'}</pre>}
+          </div>
+        ) : (
+          <TaskBlock task={task} state={state} bare />
+        )}
       </details>
-      <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
-        Aprobar
-      </button>
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.actions}>
+        <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
+          {task.real ? 'Aprobar y confirmar' : 'Aprobar'}
+        </button>
+        {task.real && (
+          <button
+            type="button"
+            className={styles.more}
+            onClick={() => {
+              if (patch !== null) setPatch(null);
+              else void real.patch(task.id).then(setPatch);
+            }}
+          >
+            {patch === null ? 'Ver cambios' : 'Ocultar cambios'}
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Dónde trabajan los alumnos reales: tu repositorio, en ramas aparte. */
+function RepoBox({ real }: { real: RealAgents }) {
+  if (!real.available) {
+    return (
+      <section aria-label="Repositorio">
+        <h3 className={styles.heading}>Repositorio</h3>
+        <p className={styles.empty}>
+          En el navegador todo es simulado. Abre la app de escritorio para usar alumnos reales.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Repositorio" data-testid="repositorio">
+      <h3 className={styles.heading}>Repositorio</h3>
+      <p className={styles.branch}>{real.repo ?? 'Ninguno elegido'}</p>
+      {real.repoError && <p className={styles.error}>{real.repoError}</p>}
+      <button type="button" className={styles.more} onClick={() => void real.chooseRepo()}>
+        {real.repo ? 'Cambiar…' : 'Elegir…'}
+      </button>
+      <p className={styles.empty} style={{ marginTop: 8 }}>
+        Cada tarea real trabaja en su propia rama y carpeta; tu copia de trabajo no se toca. Al
+        aprobar, se confirma en esa rama y la fusionas tú.
+      </p>
+    </section>
   );
 }
 

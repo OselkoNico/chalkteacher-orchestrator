@@ -23,6 +23,7 @@ export function createEmptyClassroom(): ClassroomState {
         speed: 12,
         currentTaskId: null,
         wakeCount: 0,
+        real: false,
       },
       {
         id: 'codex-1',
@@ -35,6 +36,7 @@ export function createEmptyClassroom(): ClassroomState {
         speed: 10,
         currentTaskId: null,
         wakeCount: 0,
+        real: false,
       },
       {
         id: 'codex-2',
@@ -47,6 +49,7 @@ export function createEmptyClassroom(): ClassroomState {
         speed: 20,
         currentTaskId: null,
         wakeCount: 0,
+        real: false,
       },
     ],
     tasks: [],
