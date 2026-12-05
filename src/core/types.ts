@@ -69,6 +69,8 @@ export const TaskSchema = z.object({
   dependsOn: z.array(z.string()),
   /** Zona del proyecto que toca. Dos tareas de la misma zona nunca van a la vez. */
   zone: z.string(),
+  /** Archivos del proyecto que va a tocar. En la maqueta son inventados. */
+  files: z.array(z.string()),
   scheduledAt: z.number().nullable(),
   progress: z.number().min(0).max(100),
   branch: z.string().nullable(),
@@ -108,6 +110,10 @@ export const NewTaskInputSchema = z
     assignedAgentId: z.string().min(1).nullable(),
     dependsOn: z.array(z.string()).max(10),
     zone: z.string().trim().min(1, 'Indica la zona del proyecto').max(60),
+    files: z
+      .array(z.string().regex(/^[\w./-]{1,120}$/, 'Ruta de archivo no válida'))
+      .max(20)
+      .optional(),
     start: z.enum(['idea', 'ahora', 'programada']),
     scheduledAt: z.number().nullable(),
   })
