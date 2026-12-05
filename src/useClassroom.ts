@@ -3,7 +3,8 @@ import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
 import { answerTeacher, type TaskDraft } from './core/teacherBot';
 import { answerStudent, studentTranscript } from './core/transcript';
-import type { ClassroomState } from './core/types';
+import { ClassroomStateSchema, type ClassroomState } from './core/types';
+import { desktopBridge } from './desktop';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -28,10 +29,17 @@ export interface StudentNote {
   at: number;
 }
 
-type HookAction = Parameters<typeof reducer>[1] | { type: 'reset'; now: number };
+/** Tiempo que espera tras un cambio antes de guardarlo en la app de escritorio. */
+export const SAVE_DELAY_MS = 400;
+
+type HookAction =
+  | Parameters<typeof reducer>[1]
+  | { type: 'reset'; now: number }
+  | { type: 'load'; state: ClassroomState };
 
 function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
   if (action.type === 'reset') return createDemoClassroom(action.now);
+  if (action.type === 'load') return action.state;
   return reducer(state, action);
 }
 
@@ -58,11 +66,38 @@ export function useClassroom() {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [studentNotes, setStudentNotes] = useState<Record<string, StudentNote[]>>({});
 
+  // En la app de escritorio, el aula se recupera de SQLite al abrir y se guarda
+  // tras cada cambio. En el navegador no hay puente y no se guarda nada.
+  const [loaded, setLoaded] = useState(() => desktopBridge() === undefined);
   useEffect(() => {
-    if (paused) return;
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    bridge
+      .loadClassroom()
+      .then((saved) => {
+        const parsed = ClassroomStateSchema.safeParse(saved);
+        if (parsed.success) send({ type: 'load', state: parsed.data });
+      })
+      .catch((error: unknown) => console.error('No se pudo recuperar el aula', error))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge || !loaded) return;
+    const timer = window.setTimeout(() => {
+      bridge.saveClassroom(state).catch((error: unknown) => {
+        console.error('No se pudo guardar el aula', error);
+      });
+    }, SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [state, loaded]);
+
+  useEffect(() => {
+    if (paused || !loaded) return;
     const timer = window.setInterval(() => send({ type: 'tick', now: Date.now() }), TICK_MS);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, loaded]);
 
   const activateIdea = useCallback(
     (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),

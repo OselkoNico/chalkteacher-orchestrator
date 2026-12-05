@@ -60,6 +60,12 @@ El motor es una función pura `reducer(estado, acción) → estado nuevo`. **El 
 2. Si otra tarea en marcha usa la misma zona del proyecto → bloqueada (las tareas de la misma zona van en secuencia).
 3. Si tiene alumno asignado y está libre → la coge él. Si no tiene, la coge el primer alumno libre de su IA, en orden de pupitre.
 
+## App de escritorio
+
+`npm run app` abre Chalkteacher como app de Mac (Electron). El aula se guarda en SQLite, en la carpeta de datos de la app, y se recupera al reabrir. `npm run package` deja la app compilada en `out/`.
+
+Medidas de seguridad de la ventana: sandbox, aislamiento de contexto y sin Node; la interfaz se sirve por `app://aula`, no por `file://`; no se abren ventanas nuevas ni se navega fuera; no se conceden permisos; el IPC tiene solo dos canales (cargar y guardar), que solo acepta la propia interfaz y que validan todo con Zod; y los fusibles de Electron desactivan `RunAsNode`, `NODE_OPTIONS` y el inspector, y exigen cargar la app desde su `asar` con comprobación de integridad.
+
 ## Comandos
 
 | Comando            | Qué hace                                                                |
@@ -67,6 +73,8 @@ El motor es una función pura `reducer(estado, acción) → estado nuevo`. **El 
 | `npm run dev`      | Arranca la demo                                                         |
 | `npm test`         | Pruebas del motor                                                       |
 | `npm run test:e2e` | Pruebas de navegador (`npx playwright install chromium` la primera vez) |
+| `npm run app`      | Abre la app de escritorio                                               |
+| `npm run test:app` | Compila la app y prueba el guardado en SQLite al cerrar y reabrir       |
 | `npm run check`    | Tipos, lint, formato y pruebas, como en la CI                           |
 
 ## Seguridad
