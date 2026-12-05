@@ -1,112 +1,140 @@
 .sidebar {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.75rem 0.6rem;
+  gap: 6px;
+  padding: 12px 10px;
 }
 
-.brand {
-  padding: 0 0.4rem 0.4rem;
-  font-size: 1.15rem;
-  color: var(--tiza-amarilla);
-}
-
+/* El profesor: siempre arriba, en una tarjeta propia. */
 .teacher {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.3rem;
-  border: 2px solid var(--tiza-amarilla);
-  border-radius: 12px;
-  background: var(--pizarra-oscura);
-}
-
-.board {
-  padding: 0.3rem;
-  border: 2px dashed var(--tiza-suave);
-  border-radius: 12px;
-}
-
-/* Una fila de la barra: compacta, de ancho completo y alineada a la izquierda. */
-.row {
-  width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 10px;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem 0.45rem;
-  border: 0;
-  border-radius: 8px;
+  padding: 10px;
+  border-radius: var(--radio);
+  background: var(--superficie-2);
+  border: 1px solid var(--linea-2);
   text-align: left;
 }
 
-.row:hover {
-  background: rgb(243 241 231 / 6%);
+.teacher[aria-current='page'] {
+  border-color: transparent;
+  box-shadow: var(--brillo);
 }
 
-.row[aria-current='page'] {
-  background: rgb(243 241 231 / 12%);
-  box-shadow: inset 3px 0 0 var(--accent, var(--tiza-amarilla));
-}
-
-.animal {
-  font-size: 1.4rem;
-  line-height: 1;
-}
-
-.icon {
-  width: 1.4rem;
-  text-align: center;
-  color: var(--tiza-suave);
+.owl {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(160deg, var(--pizarra), var(--pizarra-oscura));
+  border: 1px solid var(--linea-2);
 }
 
 .body {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
 .teacher-name {
-  color: var(--tiza-amarilla);
+  font-weight: 600;
+  font-size: 13.5px;
 }
 
 .sub {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--tiza-suave);
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--texto-suave);
   white-space: nowrap;
 }
 
-.badge {
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--tiza-amarilla);
-  color: var(--pizarra-oscura);
-  font-size: 0.75rem;
+.pulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tiza-verde);
+  box-shadow: 0 0 8px var(--tiza-verde);
 }
 
-.controls {
+/* La pizarra en miniatura: la única pieza verde de la barra. */
+.mini {
+  display: block;
+  margin-top: 4px;
+  padding: 10px 10px 9px;
+  text-align: left;
+  border-radius: var(--radio);
+  border: 1px solid rgb(0 0 0 / 40%);
+  background: linear-gradient(170deg, var(--pizarra), var(--pizarra-oscura));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 4%);
+  color: var(--tiza);
+  font-family: var(--letra-tiza);
+}
+
+.mini:hover {
+  background: linear-gradient(170deg, #284234, var(--pizarra-oscura));
+}
+
+.mini[aria-current='page'] {
+  box-shadow: var(--brillo);
+}
+
+.mini-head {
   display: flex;
-  gap: 0.3rem;
-  padding: 0.2rem 0.15rem 0.1rem;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
-.controls button {
-  flex: 1;
-  padding: 0.1rem 0.3rem;
-  font-size: 0.75rem;
+.mini-head small {
+  font: 11px var(--letra-mono);
+  opacity: 0.6;
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: 52px repeat(4, 1fr);
+  gap: 3px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.mini-label {
+  font: 10px var(--letra-mono);
+  opacity: 0.55;
+}
+
+.mini-provider {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.zero {
+  opacity: 0.25;
+}
+
+.review {
+  color: var(--tiza-amarilla);
 }
 
 .heading {
-  margin-top: 0.6rem;
-  padding: 0 0.4rem;
-  font-size: 0.75rem;
-  color: var(--tiza-suave);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 6px 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--texto-tenue);
 }
 
 .seats {
@@ -115,52 +143,97 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 2px;
+}
+
+/* Un alumno: avatar con su punto de estado, nombre, IA y anillo de progreso. */
+.student {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 9px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.student:hover {
+  background: var(--superficie);
+}
+
+.student[aria-current='page'] {
+  background: var(--superficie-2);
+  box-shadow: inset 2px 0 0 var(--ia);
+}
+
+.avatar {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linea-2);
+  font-size: 16px;
 }
 
 .name-row {
   display: flex;
-  justify-content: space-between;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 13px;
 }
 
 .provider {
-  font-size: 0.72rem;
+  padding: 0 5px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font: 500 10px var(--letra-mono);
+  color: var(--ia);
+  opacity: 0.85;
+}
+
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Cuatro estados, como en Orca: trabajando, para revisar, esperando y libre. */
 .dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  border: 1px solid var(--tiza-suave);
+  border: 2px solid var(--barra);
+  background: var(--texto-tenue);
 }
 
 .dot[data-status='trabajando'] {
-  border-color: #8fd3b6;
-  background: #8fd3b6;
+  background: var(--tiza-verde);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
 .dot[data-status='para_revisar'] {
-  border-color: var(--tiza-amarilla);
   background: var(--tiza-amarilla);
 }
 
 .dot[data-status='esperando'] {
-  border-color: var(--tiza-rosa);
   background: var(--tiza-rosa);
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.35;
+    opacity: 0.4;
   }
 }
 
-.model {
-  font-size: 0.7rem;
-  color: var(--tiza-suave);
-  opacity: 0.8;
+.ring {
+  width: 22px;
+  height: 22px;
 }

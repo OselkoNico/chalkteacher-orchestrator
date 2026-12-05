@@ -35,9 +35,21 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
             if (e.key === 'Enter' && !e.shiftKey) submit(e);
           }}
         />
-        <button type="submit" className={styles.send}>
-          Enviar
-        </button>
+        <div className={styles.tools}>
+          <span className={styles.hint}>Intro envía · Mayúsculas + Intro, nueva línea</span>
+          <button type="submit" className={styles.send} aria-label="Enviar" title="Enviar">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+          </button>
+        </div>
       </form>
     </div>
   );

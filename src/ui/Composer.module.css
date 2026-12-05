@@ -1,39 +1,72 @@
 .dock {
-  padding: 0 max(1rem, calc((100% - 760px) / 2)) 1rem;
+  padding: 10px max(20px, calc((100% - 700px) / 2)) 18px;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 9px;
 }
 
-/* La caja de escribir, como una tarjeta de tiza. */
+/* La caja de escribir flota sobre el fondo, como en Hermes o Linear. */
 .composer {
   display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  border: 2px solid var(--tiza-suave);
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 10px 14px;
+  border: 1px solid var(--linea-2);
   border-radius: 14px;
-  background: var(--pizarra-oscura);
+  background: var(--superficie);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
 }
 
 .composer:focus-within {
-  border-color: var(--tiza-amarilla);
+  border-color: rgb(244 224 122 / 45%);
 }
 
 .composer textarea {
-  flex: 1;
   min-width: 0;
   resize: none;
   border: none;
   background: transparent;
-  font: inherit;
-  color: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.composer textarea::placeholder {
+  color: var(--texto-tenue);
 }
 
 .composer textarea:focus-visible {
   outline: none;
 }
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  font-size: 11.5px;
+  color: var(--texto-tenue);
+}
+
 .send {
-  border-style: solid;
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tiza-amarilla);
+  color: var(--tinta-amarilla);
+}
+
+.send:hover {
+  background: #f8e994;
+}
+
+.send svg {
+  width: 15px;
+  height: 15px;
 }
