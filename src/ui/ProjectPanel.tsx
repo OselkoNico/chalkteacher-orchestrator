@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react';
+import { touchedFiles } from '../core/engine';
+import type { Agent, ClassroomState, Task } from '../core/types';
+import { ActionLog } from './ActionLog';
+import styles from './ProjectPanel.module.css';
+
+interface Props {
+  state: ClassroomState;
+  selectedAgentId: string | null;
+  onApprove: (taskId: string) => void;
+}
+
+interface FileRow {
+  path: string;
+  /** Alumno que lo está tocando ahora, si hay alguno. */
+  touchingAgent: Agent | undefined;
+  /** Ya cambiado en una tarea entregada o terminada. */
+  changed: boolean;
+}
+
+/**
+ * Columna derecha: el proyecto y lo que va tocando cada alumno. Si hay un
+ * alumno elegido a la izquierda, solo se ve su trabajo.
+ */
+export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
+  const selected = state.agents.find((a) => a.id === selectedAgentId);
+  const mine = (task: Task) => selected === undefined || task.agentId === selected.id;
+
+  const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
+  const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
+  const files = projectFiles(state, state.tasks.filter(mine));
+
+  return (
+    <aside className={styles.panel} aria-label="Proyecto">
+      <h2 className={styles.title}>
+        {selected ? `${selected.animal} Trabajo de ${selected.name}` : 'Proyecto'}
+      </h2>
+
+      <section aria-label="Archivos del proyecto">
+        <h3 className={styles.heading}>Archivos</h3>
+        {files.length === 0 ? (
+          <p className={styles.empty}>Ningún archivo en uso.</p>
+        ) : (
+          <ul className={styles.files} data-testid="archivos-proyecto">
+            {files.map((file) => (
+              <li key={file.path} className={styles.file}>
+                <span className={styles.path}>{file.path}</span>
+                {file.touchingAgent ? (
+                  <span title={`Lo está tocando ${file.touchingAgent.name}`}>
+                    ✎ {file.touchingAgent.animal}
+                  </span>
+                ) : (
+                  file.changed && (
+                    <span className={styles.changed} title="Cambiado">
+                      ✓
+                    </span>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label="En marcha">
+        <h3 className={styles.heading}>En marcha</h3>
+        {running.length === 0 && <p className={styles.empty}>Nadie trabajando.</p>}
+        {running.map((task) => (
+          <TaskBlock key={task.id} task={task} state={state} />
+        ))}
+      </section>
+
+      <section aria-label="Para revisar" data-testid="panel-revision">
+        <h3 className={styles.heading}>Para revisar</h3>
+        {review.length === 0 && <p className={styles.empty}>Nada pendiente.</p>}
+        {review.map((task) => (
+          <TaskBlock key={task.id} task={task} state={state}>
+            <button type="button" onClick={() => onApprove(task.id)}>
+              Aprobar
+            </button>
+          </TaskBlock>
+        ))}
+      </section>
+
+      <section aria-label="Actividad" className={styles.activity}>
+        <h3 className={styles.heading}>Actividad</h3>
+        <ActionLog log={state.log} />
+      </section>
+    </aside>
+  );
+}
+
+function TaskBlock({
+  task,
+  state,
+  children,
+}: {
+  task: Task;
+  state: ClassroomState;
+  children?: ReactNode;
+}) {
+  const agent = state.agents.find((a) => a.id === task.agentId);
+  const touched = touchedFiles(task);
+  return (
+    <article className={styles.task} data-testid={`panel-${task.id}`}>
+      <header className={styles.taskHead}>
+        <span aria-hidden="true">{agent?.animal}</span>
+        <strong>{task.id}</strong> {task.title}
+      </header>
+      {task.branch && <p className={styles.branch}>{task.branch}</p>}
+      <ul className={styles.diff}>
+        {task.files.map((path) => (
+          <li key={path} className={touched.includes(path) ? styles.touched : styles.pending}>
+            {touched.includes(path) ? '± ' : '· '}
+            {path}
+          </li>
+        ))}
+      </ul>
+      {task.status === 'en_marcha' && (
+        <progress className={styles.progress} max={100} value={task.progress} />
+      )}
+      {children}
+    </article>
+  );
+}
+
+/** Los archivos que aparecen en estas tareas, sin repetir y ordenados. */
+function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
+  const rows = new Map<string, FileRow>();
+  for (const task of tasks) {
+    const touched = touchedFiles(task);
+    for (const path of task.files) {
+      const row = rows.get(path) ?? { path, touchingAgent: undefined, changed: false };
+      if (task.status === 'en_marcha' && touched.includes(path)) {
+        row.touchingAgent = state.agents.find((a) => a.id === task.agentId);
+      }
+      if (task.status === 'en_revision' || task.status === 'terminada') row.changed = true;
+      rows.set(path, row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.path.localeCompare(b.path));
+}

@@ -2,9 +2,11 @@
 
 Orquestador de agentes de IA para escritorio, con la metáfora de un aula:
 
-- **El profesor** (Profesor Búho, la mascota orquestadora) está siempre arriba.
-- **Los alumnos** son los agentes (Claude, Codex…). Cada uno tiene su pupitre fijo y nunca se reordena.
-- **La pizarra** es el tablero de tareas, con una sección por IA.
+La pantalla tiene tres columnas:
+
+- **A la izquierda, los agentes.** El profesor (Profesor Búho, la mascota orquestadora) va siempre el primero. Debajo, los alumnos (Claude, Codex…), cada uno en su pupitre fijo, que nunca se reordena. Al pulsar un alumno, el panel derecho enseña solo su trabajo.
+- **En el centro, el chat con el profesor**, o la pizarra en su pestaña. La pizarra es el tablero de tareas, con una sección por IA. El profesor de la demo es simulado y entiende «¿Cómo va?», «Nueva tarea: … para Codex en login», «Aprueba T1», «Activa T4» y «¿Qué archivos tocan?». En el chat solo hay conversación: las revisiones están en la pizarra y en el panel derecho.
+- **A la derecha, el proyecto**: los archivos que tocan los alumnos, lo que está en marcha, lo que espera tu revisión (con su botón «Aprobar») y la actividad.
 
 > Fase 1: **maqueta en el navegador con agentes falsos**. Todavía no se conecta a ninguna IA real.
 
@@ -20,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Abre <http://127.0.0.1:5173>. La demo solo escucha en tu ordenador.
+Abre <http://127.0.0.1:5174>. La demo solo escucha en tu ordenador.
 
 ## Qué enseña la demo
 
@@ -44,8 +46,9 @@ src/
     types.ts       ← tipos y esquemas de Zod (validan lo que entra)
     engine.ts      ← el reparto: quién coge qué y por qué algo espera
     demo.ts        ← el aula de ejemplo
-    engine.test.ts ← pruebas del motor (Vitest)
-  useClassroom.ts  ← une el motor con React y mueve el reloj
+    teacherBot.ts  ← el profesor simulado del chat: entiende órdenes y se las pasa al motor
+    *.test.ts      ← pruebas del motor y del profesor (Vitest)
+  useClassroom.ts  ← une el motor con React, mueve el reloj y guarda el chat
   ui/              ← componentes y estilos (CSS Modules)
 e2e/               ← pruebas de navegador (Playwright)
 ```
