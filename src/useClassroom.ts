@@ -1,36 +1,104 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
-import type { ClassroomState } from './core/types';
+import { answerTeacher, type TaskDraft } from './core/teacherBot';
+import { answerStudent, studentTranscript } from './core/transcript';
+import { ClassroomStateSchema, type ClassroomState } from './core/types';
+import { desktopBridge } from './desktop';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
 
-type HookAction = Parameters<typeof reducer>[1] | { type: 'reset'; now: number };
+/** Máximo de mensajes que guarda el chat. */
+export const MAX_CHAT_MESSAGES = 200;
+
+export interface ChatMessage {
+  id: number;
+  from: 'tu' | 'profesor';
+  text: string;
+  at: number;
+}
+
+/** Lo que le escribes a un alumno en su sesión, y lo que contesta. */
+export interface StudentNote {
+  id: number;
+  /** Posición en su transcripción cuando lo escribiste: ahí se intercala. */
+  position: number;
+  text: string;
+  reply: string;
+  at: number;
+}
+
+/** Tiempo que espera tras un cambio antes de guardarlo en la app de escritorio. */
+export const SAVE_DELAY_MS = 400;
+
+type HookAction =
+  | Parameters<typeof reducer>[1]
+  | { type: 'reset'; now: number }
+  | { type: 'load'; state: ClassroomState };
 
 function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
   if (action.type === 'reset') return createDemoClassroom(action.now);
+  if (action.type === 'load') return action.state;
   return reducer(state, action);
+}
+
+function welcome(now: number): ChatMessage[] {
+  return [
+    {
+      id: 1,
+      from: 'profesor',
+      text: '¡Hola, Osel! Cuéntame qué quieres hacer, o usa las sugerencias de abajo.',
+      at: now,
+    },
+  ];
 }
 
 /**
  * Une el motor puro con React: guarda el estado, avanza el reloj y ofrece las
- * acciones del profesor a los componentes.
+ * acciones del profesor y su chat a los componentes.
  */
 export function useClassroom() {
   const [state, send] = useReducer(hookReducer, undefined, () => createDemoClassroom(Date.now()));
   const [paused, setPaused] = useState(false);
+  const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
+  /** La tarea que se está preparando con el profesor, si hay una. */
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [studentNotes, setStudentNotes] = useState<Record<string, StudentNote[]>>({});
+
+  // En la app de escritorio, el aula se recupera de SQLite al abrir y se guarda
+  // tras cada cambio. En el navegador no hay puente y no se guarda nada.
+  const [loaded, setLoaded] = useState(() => desktopBridge() === undefined);
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    bridge
+      .loadClassroom()
+      .then((saved) => {
+        const parsed = ClassroomStateSchema.safeParse(saved);
+        if (parsed.success) send({ type: 'load', state: parsed.data });
+      })
+      .catch((error: unknown) => console.error('No se pudo recuperar el aula', error))
+      .finally(() => setLoaded(true));
+  }, []);
 
   useEffect(() => {
-    if (paused) return;
+    const bridge = desktopBridge();
+    if (!bridge || !loaded) return;
+    const timer = window.setTimeout(() => {
+      bridge.saveClassroom(state).catch((error: unknown) => {
+        console.error('No se pudo guardar el aula', error);
+      });
+    }, SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [state, loaded]);
+
+  useEffect(() => {
+    if (paused || !loaded) return;
     const timer = window.setInterval(() => send({ type: 'tick', now: Date.now() }), TICK_MS);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, loaded]);
 
-  const createTask = useCallback(
-    (input: unknown) => send({ type: 'createTask', now: Date.now(), input }),
-    [],
-  );
   const activateIdea = useCallback(
     (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),
     [],
@@ -43,13 +111,65 @@ export function useClassroom() {
     (name: string) => send({ type: 'addProvider', now: Date.now(), input: { name } }),
     [],
   );
-  const reset = useCallback(() => send({ type: 'reset', now: Date.now() }), []);
+  const reset = useCallback(() => {
+    const now = Date.now();
+    send({ type: 'reset', now });
+    setChat(welcome(now));
+    setDraft(null);
+    setStudentNotes({});
+  }, []);
+
+  /**
+   * Manda un mensaje al profesor. Si la conversación termina en una orden, el
+   * motor la vuelve a validar antes de ejecutarla. En el chat solo hay
+   * conversación: los avisos van a la pizarra y al panel del proyecto.
+   */
+  const sendToTeacher = useCallback(
+    (text: string) => {
+      const now = Date.now();
+      const answer = answerTeacher(state, text, draft ?? undefined);
+      if (answer.command) send({ ...answer.command, now });
+      setDraft(answer.draft ?? null);
+      setChat((current) => {
+        const lastId = current.at(-1)?.id ?? 0;
+        const next: ChatMessage[] = [
+          ...current,
+          { id: lastId + 1, from: 'tu', text: text.trim(), at: now },
+          { id: lastId + 2, from: 'profesor', text: answer.reply, at: now },
+        ];
+        return next.slice(-MAX_CHAT_MESSAGES);
+      });
+    },
+    [state, draft],
+  );
+
+  /** Manda un mensaje a la sesión de un alumno. En la maqueta contesta solo. */
+  const sendToStudent = useCallback(
+    (agentId: string, text: string) => {
+      const note: Omit<StudentNote, 'id'> = {
+        position: studentTranscript(state, agentId).length,
+        text: text.trim(),
+        reply: answerStudent(state, agentId, text),
+        at: Date.now(),
+      };
+      setStudentNotes((all) => {
+        const notes = all[agentId] ?? [];
+        const next = [...notes, { ...note, id: (notes.at(-1)?.id ?? 0) + 1 }];
+        return { ...all, [agentId]: next.slice(-MAX_CHAT_MESSAGES) };
+      });
+    },
+    [state],
+  );
 
   return {
     state,
+    studentNotes,
+    sendToStudent,
     paused,
     setPaused,
-    createTask,
+    chat,
+    draft,
+    sendToTeacher,
     activateIdea,
     approve,
     addProvider,

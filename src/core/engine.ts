@@ -98,12 +98,17 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
   const task: Task = {
     id,
     title: data.title,
+    description: data.description ?? '',
+    doneWhen: data.doneWhen ?? '',
+    limits: data.limits ?? '',
+    budget: data.budget ?? 'medio',
     providerId: data.providerId,
     assignedAgentId: data.assignedAgentId,
     agentId: null,
     status,
     dependsOn: [...new Set(data.dependsOn)],
     zone: data.zone,
+    files: data.files ?? [`src/${slugify(data.zone) || 'general'}/index.ts`],
     scheduledAt: data.start === 'programada' ? data.scheduledAt : null,
     progress: 0,
     branch: null,
@@ -284,6 +289,42 @@ function agentName(state: ClassroomState, id: string): string {
 
 function providerName(state: ClassroomState, id: string): string {
   return state.providers.find((p) => p.id === id)?.name ?? id;
+}
+
+/**
+ * Archivos que el alumno ya ha tocado. Los agentes falsos los van tocando en
+ * orden según avanza su progreso; los reales informarán de verdad.
+ */
+export function touchedFiles(task: Task): string[] {
+  if (task.status === 'en_revision' || task.status === 'terminada') return task.files;
+  if (task.status !== 'en_marcha') return [];
+  const count = Math.ceil((task.progress / 100) * task.files.length);
+  return task.files.slice(0, Math.max(1, count));
+}
+
+export type AgentStatus = 'trabajando' | 'para_revisar' | 'esperando' | 'libre';
+
+export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
+  trabajando: 'Trabajando',
+  para_revisar: 'Para revisar',
+  esperando: 'Esperando',
+  libre: 'Libre',
+};
+
+/**
+ * Estado de un alumno para la barra lateral, de más a menos urgente para ti:
+ * trabajando, con una entrega para revisar, esperando una tarea suya
+ * bloqueada, o libre.
+ */
+export function agentStatus(state: ClassroomState, agent: Agent): AgentStatus {
+  if (agent.currentTaskId !== null) return 'trabajando';
+  if (state.tasks.some((t) => t.agentId === agent.id && t.status === 'en_revision')) {
+    return 'para_revisar';
+  }
+  if (state.tasks.some((t) => t.assignedAgentId === agent.id && t.status === 'bloqueada')) {
+    return 'esperando';
+  }
+  return 'libre';
 }
 
 function taskNumber(task: Task): number {

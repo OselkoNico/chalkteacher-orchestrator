@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('aula', () => {
-  test('el profesor está arriba y los alumnos en su orden fijo', async ({ page }) => {
+  test('el profesor va primero y los alumnos en su orden fijo', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Profesor Búho' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Profesor Búho/ })).toBeVisible();
 
-    const seats = page.getByRole('list').first().getByRole('listitem');
+    const seats = page.getByTestId('pupitres').getByRole('listitem');
     await expect(seats).toHaveCount(3);
     const orderBefore = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
     expect(orderBefore).toEqual(['alumno-claude-1', 'alumno-codex-1', 'alumno-codex-2']);
@@ -20,16 +20,67 @@ test.describe('aula', () => {
 
     // Claude entrega T2 y su pupitre sigue en el mismo sitio.
     await expect(page.getByTestId('alumno-claude-1').getByTestId('estado-alumno')).toHaveText(
-      'Libre',
+      'Para revisar',
       { timeout: 15_000 },
     );
     const orderAfter = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
     expect(orderAfter).toEqual(orderBefore);
   });
 
+  test('la tarea se prepara conversando con el profesor', async ({ page }) => {
+    await page.goto('/');
+    const input = page.getByLabel('Mensaje para el profesor');
+    const say = async (text: string) => {
+      await input.fill(text);
+      await input.press('Enter');
+    };
+    await say('Nueva tarea: arreglar el login');
+    await expect(page.getByTestId('borrador-tarea')).toContainText('qué hay que hacer');
+    await say('Que el botón de entrar funcione con Enter y avise si falla.');
+    await say('Las pruebas del login pasan.');
+    await say('para Codex en login');
+    await say('los que hagan falta');
+    await say('nada');
+    await say('normal');
+    await expect(page.getByTestId('chat')).toContainText('¿La apunto en la pizarra?');
+    await say('sí');
+
+    const chat = page.getByTestId('chat');
+    await expect(chat).toContainText('Apuntado en la pizarra: «arreglar el login»');
+    await expect(page.getByTestId('borrador-tarea')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Pizarra/ }).click();
+    await expect(page.getByTestId('tarea-T6')).toContainText('avise si falla');
+  });
+
+  test('al pulsar un alumno se ve lo que hace y se le puede escribir', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pupitre 2: Tortuga' }).click();
+    const transcript = page.getByTestId('transcripcion');
+    await expect(transcript).toContainText('Empiezo T1');
+    await expect(transcript).toContainText('src/portada/Hero.tsx');
+    await expect(page.getByTestId('trabajando')).toBeVisible();
+
+    const input = page.getByLabel('Mensaje para Tortuga');
+    await input.fill('Usa frases cortas');
+    await input.press('Enter');
+    await expect(transcript.locator('[data-from="tu"]')).toHaveText('Usa frases cortas');
+    await expect(transcript).toContainText('lo tengo en cuenta para T1');
+  });
+
+  test('el panel del proyecto enseña archivos y deja aprobar', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('archivos-proyecto')).toContainText('src/portada/Hero.tsx');
+
+    const review = page.getByTestId('panel-revision');
+    await expect(review.getByTestId('revision-T1')).toBeVisible({ timeout: 15_000 });
+    await review.getByTestId('revision-T1').getByRole('button', { name: 'Aprobar' }).click();
+    await expect(review.getByTestId('revision-T1')).toHaveCount(0);
+  });
+
   test('en la pizarra, la dependiente espera y arranca al aprobar', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Pizarra' }).click();
+    await page.getByRole('button', { name: /Pizarra/ }).click();
 
     await expect(page.getByTestId('seccion-claude')).toBeVisible();
     await expect(page.getByTestId('seccion-codex')).toBeVisible();
@@ -42,19 +93,9 @@ test.describe('aula', () => {
     await expect(page.getByTestId('tarea-T3')).toHaveAttribute('data-status', 'en_marcha');
   });
 
-  test('el profesor crea una tarea y se puede añadir otra IA', async ({ page }) => {
+  test('se puede añadir otra IA a la pizarra', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: '+ Nueva tarea' }).click();
-    const form = page.getByRole('form', { name: 'Nueva tarea' });
-    await form.locator('input[name="titulo"]').fill('Probar el formulario');
-    await form.locator('select[name="ia"]').selectOption('codex');
-    await form.locator('input[name="zona"]').fill('formulario');
-    await form.getByRole('radio', { name: 'Idea para más adelante' }).check();
-    await form.getByRole('button', { name: 'Escribir en la pizarra' }).click();
-
-    await page.getByRole('button', { name: 'Pizarra' }).click();
-    await expect(page.getByTestId('tarea-T6')).toHaveAttribute('data-status', 'idea');
-
+    await page.getByRole('button', { name: /Pizarra/ }).click();
     await page.getByPlaceholder('p. ej. OpenCode').fill('OpenCode');
     await page.getByRole('button', { name: 'Añadir', exact: true }).click();
     await expect(page.getByTestId('seccion-opencode')).toBeVisible();
@@ -67,7 +108,9 @@ test.describe('aula', () => {
     });
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto('/');
-    await page.getByRole('button', { name: 'Pizarra' }).click();
+    await page.getByLabel('Mensaje para el profesor').fill('¿Cómo va?');
+    await page.getByLabel('Mensaje para el profesor').press('Enter');
+    await page.getByRole('button', { name: /Pizarra/ }).click();
     await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
   });
