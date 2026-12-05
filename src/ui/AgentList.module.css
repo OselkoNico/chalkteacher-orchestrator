@@ -21,6 +21,12 @@
   background: var(--pizarra-oscura);
 }
 
+.board {
+  padding: 0.3rem;
+  border: 2px dashed var(--tiza-suave);
+  border-radius: 12px;
+}
+
 /* Una fila de la barra: compacta, de ancho completo y alineada a la izquierda. */
 .row {
   width: 100%;
