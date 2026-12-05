@@ -97,3 +97,9 @@
   align-items: center;
   flex-wrap: wrap;
 }
+
+.description {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  color: var(--tiza-suave);
+}

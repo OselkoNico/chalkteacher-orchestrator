@@ -29,6 +29,10 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   terminada: 'Terminada',
 };
 
+/** Cuánto puede gastar un alumno en una tarea. Con agentes reales se traducirá a pasos y tokens. */
+export const BudgetSchema = z.enum(['bajo', 'medio', 'alto']);
+export type Budget = z.infer<typeof BudgetSchema>;
+
 export const EffortSchema = z.enum(['baja', 'media', 'alta']);
 export type Effort = z.infer<typeof EffortSchema>;
 
@@ -60,6 +64,13 @@ export type Agent = z.infer<typeof AgentSchema>;
 export const TaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  /** Qué hay que hacer, en palabras de la persona. Se construye hablando con el profesor. */
+  description: z.string(),
+  /** Cómo sabremos que está terminada. */
+  doneWhen: z.string(),
+  /** Lo que el alumno no debe hacer. */
+  limits: z.string(),
+  budget: BudgetSchema,
   providerId: z.string(),
   /** Alumno elegido por el profesor. Si es null, la coge el primero libre de su IA. */
   assignedAgentId: z.string().nullable(),
@@ -69,6 +80,8 @@ export const TaskSchema = z.object({
   dependsOn: z.array(z.string()),
   /** Zona del proyecto que toca. Dos tareas de la misma zona nunca van a la vez. */
   zone: z.string(),
+  /** Archivos del proyecto que va a tocar. En la maqueta son inventados. */
+  files: z.array(z.string()),
   scheduledAt: z.number().nullable(),
   progress: z.number().min(0).max(100),
   branch: z.string().nullable(),
@@ -78,24 +91,31 @@ export const TaskSchema = z.object({
 });
 export type Task = z.infer<typeof TaskSchema>;
 
-export type LogKind = 'info' | 'asignacion' | 'espera' | 'revision' | 'fin';
+export const LogKindSchema = z.enum(['info', 'asignacion', 'espera', 'revision', 'fin']);
+export type LogKind = z.infer<typeof LogKindSchema>;
 
-export interface LogEntry {
-  id: number;
-  at: number;
-  kind: LogKind;
-  text: string;
-}
+export const LogEntrySchema = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  kind: LogKindSchema,
+  text: z.string().max(2000),
+});
+export type LogEntry = z.infer<typeof LogEntrySchema>;
 
-export interface ClassroomState {
-  providers: Provider[];
+/**
+ * El estado entero del aula. El esquema valida lo que se guarda y lo que se
+ * lee de SQLite, y lo que cruza entre la ventana y el proceso principal.
+ */
+export const ClassroomStateSchema = z.object({
+  providers: z.array(ProviderSchema).max(50),
   /** El orden de este array es el orden de los pupitres. Nunca se reordena. */
-  agents: Agent[];
-  tasks: Task[];
-  log: LogEntry[];
-  nextTaskNumber: number;
-  nextLogId: number;
-}
+  agents: z.array(AgentSchema).max(200),
+  tasks: z.array(TaskSchema).max(5000),
+  log: z.array(LogEntrySchema).max(1000),
+  nextTaskNumber: z.number().int().min(1),
+  nextLogId: z.number().int().min(1),
+});
+export type ClassroomState = z.infer<typeof ClassroomStateSchema>;
 
 /**
  * Datos de una tarea nueva tal como llegan del formulario del profesor.
@@ -104,10 +124,18 @@ export interface ClassroomState {
 export const NewTaskInputSchema = z
   .object({
     title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
+    description: z.string().trim().max(2000).optional(),
+    doneWhen: z.string().trim().max(500).optional(),
+    limits: z.string().trim().max(500).optional(),
+    budget: BudgetSchema.optional(),
     providerId: z.string().min(1),
     assignedAgentId: z.string().min(1).nullable(),
     dependsOn: z.array(z.string()).max(10),
     zone: z.string().trim().min(1, 'Indica la zona del proyecto').max(60),
+    files: z
+      .array(z.string().regex(/^[\w./-]{1,120}$/, 'Ruta de archivo no válida'))
+      .max(20)
+      .optional(),
     start: z.enum(['idea', 'ahora', 'programada']),
     scheduledAt: z.number().nullable(),
   })

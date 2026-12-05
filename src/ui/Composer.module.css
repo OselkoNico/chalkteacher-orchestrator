@@ -1,0 +1,39 @@
+.dock {
+  padding: 0 max(1rem, calc((100% - 760px) / 2)) 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* La caja de escribir, como una tarjeta de tiza. */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 2px solid var(--tiza-suave);
+  border-radius: 14px;
+  background: var(--pizarra-oscura);
+}
+
+.composer:focus-within {
+  border-color: var(--tiza-amarilla);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.composer textarea:focus-visible {
+  outline: none;
+}
+
+.send {
+  border-style: solid;
+}

@@ -1,0 +1,166 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem 0.6rem;
+}
+
+.brand {
+  padding: 0 0.4rem 0.4rem;
+  font-size: 1.15rem;
+  color: var(--tiza-amarilla);
+}
+
+.teacher {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  border: 2px solid var(--tiza-amarilla);
+  border-radius: 12px;
+  background: var(--pizarra-oscura);
+}
+
+.board {
+  padding: 0.3rem;
+  border: 2px dashed var(--tiza-suave);
+  border-radius: 12px;
+}
+
+/* Una fila de la barra: compacta, de ancho completo y alineada a la izquierda. */
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.row:hover {
+  background: rgb(243 241 231 / 6%);
+}
+
+.row[aria-current='page'] {
+  background: rgb(243 241 231 / 12%);
+  box-shadow: inset 3px 0 0 var(--accent, var(--tiza-amarilla));
+}
+
+.animal {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.icon {
+  width: 1.4rem;
+  text-align: center;
+  color: var(--tiza-suave);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.teacher-name {
+  color: var(--tiza-amarilla);
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--tiza-suave);
+  white-space: nowrap;
+}
+
+.badge {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--tiza-amarilla);
+  color: var(--pizarra-oscura);
+  font-size: 0.75rem;
+}
+
+.controls {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.2rem 0.15rem 0.1rem;
+}
+
+.controls button {
+  flex: 1;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.heading {
+  margin-top: 0.6rem;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--tiza-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.provider {
+  font-size: 0.72rem;
+}
+
+/* Cuatro estados: trabajando, para revisar, esperando y libre. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--tiza-suave);
+}
+
+.dot[data-status='trabajando'] {
+  border-color: #8fd3b6;
+  background: #8fd3b6;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.dot[data-status='para_revisar'] {
+  border-color: var(--tiza-amarilla);
+  background: var(--tiza-amarilla);
+}
+
+.dot[data-status='esperando'] {
+  border-color: var(--tiza-rosa);
+  background: var(--tiza-rosa);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.model {
+  font-size: 0.7rem;
+  color: var(--tiza-suave);
+  opacity: 0.8;
+}
