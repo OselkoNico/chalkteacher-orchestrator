@@ -83,8 +83,10 @@ function TaskCard({
       </header>
       {task.description && <p className={styles.description}>{task.description}</p>}
       {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
+      {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}
       <ul className={styles.meta}>
         <li>Zona: {task.zone}</li>
+        <li>Presupuesto: {task.budget}</li>
         <li>
           {worker
             ? `${task.agentId ? 'Alumno' : 'Para'}: ${worker.animal} ${worker.name}`

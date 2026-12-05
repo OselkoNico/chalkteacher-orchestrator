@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
 import type { Agent, ClassroomState } from '../core/types';
 import type { Classroom } from '../useClassroom';
 import styles from './AgentList.module.css';
@@ -102,12 +104,14 @@ function StudentRow({
 }) {
   const provider = state.providers.find((p) => p.id === agent.providerId);
   const task = state.tasks.find((t) => t.id === agent.currentTaskId);
+  const status = agentStatus(state, agent);
 
   return (
     <li data-testid={`alumno-${agent.id}`}>
       <button
         type="button"
         className={styles.row}
+        style={{ '--accent': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
         aria-label={`Pupitre ${seat}: ${agent.name}`}
         onClick={onSelect}
@@ -126,12 +130,8 @@ function StudentRow({
             {agent.model} · {agent.effort}
           </span>
           <span className={styles.sub}>
-            <span
-              className={task ? styles.dotBusy : styles.dotFree}
-              style={task ? { background: agent.color } : undefined}
-              aria-hidden="true"
-            />
-            <span data-testid="estado-alumno">{task ? 'Trabajando' : 'Libre'}</span>
+            <span className={styles.dot} data-status={status} aria-hidden="true" />
+            <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
             {task && (
               <span>
                 {' '}

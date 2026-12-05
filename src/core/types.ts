@@ -29,6 +29,10 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   terminada: 'Terminada',
 };
 
+/** Cuánto puede gastar un alumno en una tarea. Con agentes reales se traducirá a pasos y tokens. */
+export const BudgetSchema = z.enum(['bajo', 'medio', 'alto']);
+export type Budget = z.infer<typeof BudgetSchema>;
+
 export const EffortSchema = z.enum(['baja', 'media', 'alta']);
 export type Effort = z.infer<typeof EffortSchema>;
 
@@ -64,6 +68,9 @@ export const TaskSchema = z.object({
   description: z.string(),
   /** Cómo sabremos que está terminada. */
   doneWhen: z.string(),
+  /** Lo que el alumno no debe hacer. */
+  limits: z.string(),
+  budget: BudgetSchema,
   providerId: z.string(),
   /** Alumno elegido por el profesor. Si es null, la coge el primero libre de su IA. */
   assignedAgentId: z.string().nullable(),
@@ -112,6 +119,8 @@ export const NewTaskInputSchema = z
     title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
     description: z.string().trim().max(2000).optional(),
     doneWhen: z.string().trim().max(500).optional(),
+    limits: z.string().trim().max(500).optional(),
+    budget: BudgetSchema.optional(),
     providerId: z.string().min(1),
     assignedAgentId: z.string().min(1).nullable(),
     dependsOn: z.array(z.string()).max(10),

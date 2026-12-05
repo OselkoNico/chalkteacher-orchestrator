@@ -100,3 +100,34 @@
 .activity {
   min-height: 0;
 }
+
+.review {
+  margin-bottom: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--tiza-amarilla);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.review-head {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.review details .task {
+  margin: 0.4rem 0 0;
+}
+
+.review > button {
+  align-self: flex-start;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.more {
+  margin-top: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.75rem;
+}

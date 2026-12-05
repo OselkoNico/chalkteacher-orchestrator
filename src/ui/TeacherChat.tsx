@@ -6,13 +6,17 @@ import styles from './TeacherChat.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
-const SUGGESTIONS = ['Nueva tarea', '¿Cómo va?', '¿Qué archivos tocan?'];
+const SUGGESTIONS = ['Nueva tarea', '¿Cómo va?', '¿Qué archivos tocan?', 'Ayuda'];
 
 const DRAFT_STEPS: Record<TaskDraft['step'], string> = {
   titulo: 'título',
   descripcion: 'qué hay que hacer',
   terminado: 'cuándo está terminada',
   reparto: 'quién y dónde',
+  archivos: 'qué archivos puede tocar',
+  limites: 'límites',
+  presupuesto: 'presupuesto',
+  confirmar: 'tu confirmación',
 };
 
 interface Props {

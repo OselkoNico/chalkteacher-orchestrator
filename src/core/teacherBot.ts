@@ -1,5 +1,5 @@
 import { touchedFiles, validateNewTask } from './engine';
-import { STATUS_LABELS, type ClassroomState, type NewTaskInput } from './types';
+import { STATUS_LABELS, type Budget, type ClassroomState, type NewTaskInput } from './types';
 
 /**
  * El Profesor Búho simulado. Entiende unas pocas órdenes escritas en el chat y
@@ -15,10 +15,22 @@ export type TeacherCommand =
 
 /** Una tarea a medio construir en la conversación con el profesor. */
 export interface TaskDraft {
-  step: 'titulo' | 'descripcion' | 'terminado' | 'reparto';
+  step:
+    | 'titulo'
+    | 'descripcion'
+    | 'terminado'
+    | 'reparto'
+    | 'archivos'
+    | 'limites'
+    | 'presupuesto'
+    | 'confirmar';
   title: string;
   description: string;
   doneWhen: string;
+  /** null: los que hagan falta en la zona. */
+  files: string[] | null;
+  limits: string;
+  budget: Budget;
   providerId: string | null;
   assignedAgentId: string | null;
   zone: string | null;
@@ -33,7 +45,7 @@ export interface TeacherAnswer {
 
 export const HELP_TEXT = [
   'Soy un profesor simulado: entiendo estas órdenes.',
-  '• «Nueva tarea» y te pregunto el título, qué hay que hacer, cuándo está terminada y para quién.',
+  '• «Nueva tarea» y preparamos juntos la ficha.',
   '• «¿Cómo va?» para ver qué hace cada alumno.',
   '• «Aprueba T1» o «Activa T4».',
   '• «¿Qué archivos tocan?» para ver los archivos en uso.',
@@ -46,7 +58,13 @@ const ASK_DONE_WHEN =
   '¿Cómo sabremos que está terminada? Por ejemplo «las pruebas pasan y el botón funciona en Safari». Si no lo tienes claro, di «da igual».';
 const ASK_ASSIGNMENT =
   '¿Quién la hace y en qué zona del proyecto? Por ejemplo «para Codex en login» o «para Zorro en pacientes». Si te da igual, di «da igual».';
+const ASK_FILES =
+  '¿Qué archivos puede tocar? Escríbelos separados por comas (p. ej. «src/login/Login.tsx, src/login/login.test.ts») o di «los que hagan falta».';
+const ASK_LIMITS =
+  '¿Hay algo que no deba hacer? Por ejemplo «no cambiar el diseño» o «no añadir dependencias». Si no, di «nada».';
+const ASK_BUDGET = '¿Cuánto puede gastar? «Poco», «normal» o «mucho».';
 const MIN_DESCRIPTION = 15;
+const FILE_PATH = /^[\w./-]{1,120}$/;
 
 export function answerTeacher(
   state: ClassroomState,
@@ -96,6 +114,9 @@ function startDraft(state: ClassroomState, rest: string): TeacherAnswer {
     title: '',
     description: '',
     doneWhen: '',
+    files: null,
+    limits: '',
+    budget: 'medio',
     providerId: null,
     assignedAgentId: null,
     zone: null,
@@ -134,32 +155,103 @@ function continueDraft(state: ClassroomState, draft: TaskDraft, text: string): T
       return { reply: ASK_DONE_WHEN, draft: { ...draft, step: 'terminado', description: text } };
     }
     case 'terminado': {
-      const doneWhen = /^da igual\b/.test(normalize(text)) ? '' : text;
+      const doneWhen = isWhatever(text) ? '' : text;
       const next: TaskDraft = { ...draft, step: 'reparto', doneWhen };
-      if (next.providerId !== null && next.zone !== null) return finishDraft(state, next);
+      if (next.providerId !== null && next.zone !== null) {
+        return { reply: ASK_FILES, draft: { ...next, step: 'archivos' } };
+      }
       return { reply: ASK_ASSIGNMENT, draft: next };
     }
     case 'reparto': {
       const parsed = parseAssignment(state, text, true);
-      return finishDraft(state, {
-        ...draft,
-        providerId: parsed.providerId ?? draft.providerId,
-        assignedAgentId: parsed.assignedAgentId ?? draft.assignedAgentId,
-        zone: parsed.zone ?? draft.zone,
-      });
+      return {
+        reply: ASK_FILES,
+        draft: {
+          ...draft,
+          step: 'archivos',
+          providerId: parsed.providerId ?? draft.providerId,
+          assignedAgentId: parsed.assignedAgentId ?? draft.assignedAgentId,
+          zone: parsed.zone ?? draft.zone,
+        },
+      };
+    }
+    case 'archivos': {
+      if (/^(los que hagan falta|da igual|cualquiera|todos)\b/.test(normalize(text))) {
+        return { reply: ASK_LIMITS, draft: { ...draft, step: 'limites', files: null } };
+      }
+      const files = text.split(/[,\s]+/).filter((f) => f !== '');
+      if (files.length === 0 || files.length > 20 || !files.every((f) => FILE_PATH.test(f))) {
+        return { reply: `No reconozco esas rutas. ${ASK_FILES}`, draft };
+      }
+      return { reply: ASK_LIMITS, draft: { ...draft, step: 'limites', files } };
+    }
+    case 'limites': {
+      const limits = /^(nada|ninguno|ninguna|no)$/.test(normalize(text)) ? '' : text;
+      return { reply: ASK_BUDGET, draft: { ...draft, step: 'presupuesto', limits } };
+    }
+    case 'presupuesto': {
+      const budget = parseBudget(text);
+      if (!budget) return { reply: ASK_BUDGET, draft };
+      const next: TaskDraft = { ...draft, step: 'confirmar', budget };
+      return {
+        reply: `${cardSummary(state, next)}\n\n¿La apunto en la pizarra? (sí / cancela)`,
+        draft: next,
+      };
+    }
+    case 'confirmar': {
+      if (/^(si|vale|ok|adelante|apuntala)\b/.test(normalize(text)))
+        return finishDraft(state, draft);
+      return { reply: 'Dime «sí» para apuntarla o «cancela» para olvidarla.', draft };
     }
   }
 }
 
+function isWhatever(text: string): boolean {
+  return /^(da igual|no se|nada)\b/.test(normalize(text));
+}
+
+function parseBudget(text: string): Budget | null {
+  const plain = normalize(text);
+  if (/\b(poco|bajo|barato)\b/.test(plain)) return 'bajo';
+  if (/\b(mucho|alto)\b/.test(plain)) return 'alto';
+  if (/\b(normal|medio|da igual)\b/.test(plain)) return 'medio';
+  return null;
+}
+
+function defaultProvider(state: ClassroomState): string {
+  return state.providers.some((p) => p.id === 'codex') ? 'codex' : (state.providers[0]?.id ?? '');
+}
+
+/** La ficha tal como quedará en la pizarra, para que la confirmes. */
+function cardSummary(state: ClassroomState, draft: TaskDraft): string {
+  const providerId = draft.providerId ?? defaultProvider(state);
+  const agent = state.agents.find((a) => a.id === draft.assignedAgentId);
+  const provider = state.providers.find((p) => p.id === providerId);
+  const who = agent
+    ? `${agent.animal} ${agent.name}`
+    : `el primero libre de ${provider?.name ?? providerId}`;
+  return [
+    'Esta es la ficha:',
+    `• Título: ${draft.title}`,
+    `• Qué hay que hacer: ${draft.description}`,
+    `• Terminada cuando: ${draft.doneWhen || 'sin criterio'}`,
+    `• Para: ${who}, zona «${draft.zone ?? 'general'}»`,
+    `• Archivos: ${draft.files ? draft.files.join(', ') : 'los que hagan falta en la zona'}`,
+    `• Límites: ${draft.limits || 'ninguno'}`,
+    `• Presupuesto: ${draft.budget}`,
+  ].join('\n');
+}
+
 function finishDraft(state: ClassroomState, draft: TaskDraft): TeacherAnswer {
-  const providerId =
-    draft.providerId ??
-    (state.providers.some((p) => p.id === 'codex') ? 'codex' : (state.providers[0]?.id ?? ''));
+  const providerId = draft.providerId ?? defaultProvider(state);
   const zone = draft.zone ?? 'general';
   const input: NewTaskInput = {
     title: draft.title,
     description: draft.description,
     doneWhen: draft.doneWhen,
+    limits: draft.limits,
+    budget: draft.budget,
+    ...(draft.files ? { files: draft.files } : {}),
     providerId,
     assignedAgentId: draft.assignedAgentId,
     dependsOn: [],

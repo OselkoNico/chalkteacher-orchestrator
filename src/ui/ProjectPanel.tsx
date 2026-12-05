@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { touchedFiles } from '../core/engine';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
@@ -23,7 +23,11 @@ interface FileRow {
  * alumno elegido a la izquierda, se ve solo su trabajo; el historial es
  * siempre el de toda la clase.
  */
+/** Entradas del historial que se ven sin desplegar. */
+const RECENT_LOG = 8;
+
 export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
+  const [showAllLog, setShowAllLog] = useState(false);
   const selected = state.agents.find((a) => a.id === selectedAgentId);
   const mine = (task: Task) => selected === undefined || task.agentId === selected.id;
 
@@ -75,17 +79,18 @@ export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
         <h3 className={styles.heading}>Para revisar</h3>
         {review.length === 0 && <p className={styles.empty}>Nada pendiente.</p>}
         {review.map((task) => (
-          <TaskBlock key={task.id} task={task} state={state}>
-            <button type="button" onClick={() => onApprove(task.id)}>
-              Aprobar
-            </button>
-          </TaskBlock>
+          <ReviewItem key={task.id} task={task} state={state} onApprove={onApprove} />
         ))}
       </section>
 
       <section aria-label="Historial" className={styles.activity}>
         <h3 className={styles.heading}>Historial de toda la clase</h3>
-        <ActionLog log={state.log} />
+        <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
+        {state.log.length > RECENT_LOG && (
+          <button type="button" className={styles.more} onClick={() => setShowAllLog((v) => !v)}>
+            {showAllLog ? 'Ver solo lo último' : `Ver todo (${state.log.length})`}
+          </button>
+        )}
       </section>
     </aside>
   );
@@ -110,6 +115,7 @@ function TaskBlock({
       </header>
       {task.description && <p className={styles.description}>{task.description}</p>}
       {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
+      {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}
       {task.branch && <p className={styles.branch}>{task.branch}</p>}
       <ul className={styles.diff}>
         {task.files.map((path) => (
@@ -124,6 +130,32 @@ function TaskBlock({
       )}
       {children}
     </article>
+  );
+}
+
+/** Una entrega para revisar: plegada, con el botón de aprobar siempre a mano. */
+function ReviewItem({
+  task,
+  state,
+  onApprove,
+}: {
+  task: Task;
+  state: ClassroomState;
+  onApprove: (taskId: string) => void;
+}) {
+  const agent = state.agents.find((a) => a.id === task.agentId);
+  return (
+    <div className={styles.review} data-testid={`revision-${task.id}`}>
+      <details>
+        <summary className={styles.reviewHead}>
+          <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
+        </summary>
+        <TaskBlock task={task} state={state} />
+      </details>
+      <button type="button" onClick={() => onApprove(task.id)}>
+        Aprobar
+      </button>
+    </div>
   );
 }
 
