@@ -108,7 +108,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     title: 'Chalkteacher',
-    backgroundColor: '#2f4a3a',
+    backgroundColor: '#0b0f0d',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

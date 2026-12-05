@@ -6,11 +6,14 @@ import { TeacherChat } from './ui/TeacherChat';
 import { StudentTranscript } from './ui/StudentTranscript';
 import { Blackboard } from './ui/Blackboard';
 import { ProjectPanel } from './ui/ProjectPanel';
+import { TopBar } from './ui/TopBar';
+import { StatusBar } from './ui/StatusBar';
 
 /**
- * Disposición: barra lateral con los agentes, el
- * centro para la conversación (lo principal) y un panel estrecho del proyecto
- * que se puede ocultar.
+ * Disposición: barra de arriba con los mandos de la
+ * clase, barra lateral con los agentes, el centro para la conversación (lo
+ * principal), un panel estrecho del proyecto que se puede ocultar y una barra
+ * de estado abajo. La pizarra ocupa todo el centro y pliega el panel.
  */
 export function App() {
   const classroom = useClassroom();
@@ -21,14 +24,18 @@ export function App() {
   // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
   const student = state.agents.find((a) => a.id === view);
   const current: View = student || view === 'pizarra' ? view : 'profesor';
+  const onBoard = current === 'pizarra';
+  const panelVisible = showPanel && !onBoard;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
 
   return (
-    <div className={styles.frame}>
-      <div className={showPanel ? styles.board : `${styles.board} ${styles.noPanel}`}>
-        <aside className={styles.sidebar}>
-          <AgentList classroom={classroom} view={current} onSelect={setView} />
+    <div className={styles.app}>
+      <TopBar classroom={classroom} />
+
+      <div className={panelVisible ? styles.main : `${styles.main} ${styles.noPanel}`}>
+        <aside className={styles.rail}>
+          <AgentList state={state} view={current} onSelect={setView} />
         </aside>
 
         <main className={styles.pane}>
@@ -38,12 +45,10 @@ export function App() {
                 <>
                   <span aria-hidden="true">{student.animal}</span> {student.name}
                 </>
-              ) : current === 'pizarra' ? (
+              ) : onBoard ? (
                 'Pizarra'
               ) : (
-                <>
-                  <span aria-hidden="true">🦉</span> Profesor Búho
-                </>
+                'Profesor Búho'
               )}
             </h2>
             <span className={styles.paneMeta}>
@@ -54,18 +59,25 @@ export function App() {
                     `esfuerzo ${student.effort}`,
                     studentTask?.branch ?? 'sin rama',
                   ].join(' · ')
-                : current === 'pizarra'
+                : onBoard
                   ? 'Una sección por IA'
                   : 'Orquestador (simulado)'}
             </span>
-            <button
-              type="button"
-              className={styles.panelToggle}
-              aria-pressed={showPanel}
-              onClick={() => setShowPanel((v) => !v)}
-            >
-              {showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
-            </button>
+            {!onBoard && (
+              <button
+                type="button"
+                className={styles.panelToggle}
+                aria-pressed={showPanel}
+                aria-label={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
+                title={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
+                onClick={() => setShowPanel((v) => !v)}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M15 4v16" />
+                </svg>
+              </button>
+            )}
           </header>
 
           <div className={styles.paneBody}>
@@ -76,10 +88,8 @@ export function App() {
                 notes={classroom.studentNotes[student.id] ?? []}
                 onSend={(text) => classroom.sendToStudent(student.id, text)}
               />
-            ) : current === 'pizarra' ? (
-              <div className={styles.scroll}>
-                <Blackboard classroom={classroom} />
-              </div>
+            ) : onBoard ? (
+              <Blackboard classroom={classroom} />
             ) : (
               <TeacherChat
                 chat={classroom.chat}
@@ -90,7 +100,7 @@ export function App() {
           </div>
         </main>
 
-        {showPanel && (
+        {panelVisible && (
           <aside className={styles.panel}>
             <ProjectPanel
               state={state}
@@ -100,6 +110,8 @@ export function App() {
           </aside>
         )}
       </div>
+
+      <StatusBar state={state} paused={classroom.paused} />
     </div>
   );
 }
