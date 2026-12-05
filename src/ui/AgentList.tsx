@@ -1,38 +1,73 @@
 import type { Agent, ClassroomState } from '../core/types';
+import type { Classroom } from '../useClassroom';
 import styles from './AgentList.module.css';
 
+/** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
+export type View = 'profesor' | 'pizarra' | (string & {});
+
 interface Props {
-  state: ClassroomState;
-  /** Alumno elegido para ver su trabajo en el panel derecho. null es el profesor (todo). */
-  selectedAgentId: string | null;
-  onSelect: (agentId: string | null) => void;
+  classroom: Classroom;
+  view: View;
+  onSelect: (view: View) => void;
 }
 
 /**
- * Columna izquierda: el profesor siempre el primero y, debajo, los pupitres en
- * el orden del array de alumnos, que nunca se reordena.
+ * Barra lateral, como en Orca o Hermes: el profesor siempre el primero, con
+ * los mandos de la clase y la pizarra; debajo, los alumnos en el orden del
+ * array, que nunca se reordena.
  */
-export function AgentList({ state, selectedAgentId, onSelect }: Props) {
+export function AgentList({ classroom, view, onSelect }: Props) {
+  const { state, paused, setPaused, reset } = classroom;
+  const reviewCount = state.tasks.filter((t) => t.status === 'en_revision').length;
+
   return (
-    <nav className={styles.list} aria-label="Agentes">
+    <nav className={styles.sidebar} aria-label="Agentes">
+      <h1 className={styles.brand}>Chalkteacher</h1>
+
       <section className={styles.teacher} aria-label="Profesor">
-        <span className={styles.mascot} aria-hidden="true">
-          🦉
-        </span>
-        <div className={styles.body}>
-          <h2 className={styles.teacherName}>Profesor Búho</h2>
-          <span className={styles.summary} data-testid="resumen-profesor">
-            {summary(state)}
+        <button
+          type="button"
+          className={styles.row}
+          aria-current={view === 'profesor' ? 'page' : undefined}
+          onClick={() => onSelect('profesor')}
+        >
+          <span className={styles.animal} aria-hidden="true">
+            🦉
           </span>
-          {selectedAgentId !== null && (
-            <button type="button" className={styles.showAll} onClick={() => onSelect(null)}>
-              Ver el trabajo de todos
-            </button>
+          <span className={styles.body}>
+            <span className={styles.teacherName}>Profesor Búho</span>
+            <span className={styles.sub} data-testid="resumen-profesor">
+              {summary(state)}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className={styles.row}
+          aria-current={view === 'pizarra' ? 'page' : undefined}
+          onClick={() => onSelect('pizarra')}
+        >
+          <span className={styles.icon} aria-hidden="true">
+            ▦
+          </span>
+          <span className={styles.body}>Pizarra</span>
+          {reviewCount > 0 && (
+            <span className={styles.badge} title="Tareas para revisar">
+              {reviewCount}
+            </span>
           )}
+        </button>
+        <div className={styles.controls}>
+          <button type="button" onClick={() => setPaused(!paused)}>
+            {paused ? '▶ Reanudar' : '⏸ Pausar'}
+          </button>
+          <button type="button" onClick={reset} title="Reiniciar demo">
+            ↺ Reiniciar
+          </button>
         </div>
       </section>
 
-      <h3 className={styles.heading}>Pupitres</h3>
+      <h2 className={styles.heading}>Alumnos</h2>
       <ol className={styles.seats} data-testid="pupitres">
         {state.agents.map((agent, index) => (
           <StudentRow
@@ -40,8 +75,8 @@ export function AgentList({ state, selectedAgentId, onSelect }: Props) {
             agent={agent}
             seat={index + 1}
             state={state}
-            selected={selectedAgentId === agent.id}
-            onSelect={() => onSelect(selectedAgentId === agent.id ? null : agent.id)}
+            current={view === agent.id}
+            onSelect={() => onSelect(agent.id)}
           />
         ))}
       </ol>
@@ -53,13 +88,13 @@ function StudentRow({
   agent,
   seat,
   state,
-  selected,
+  current,
   onSelect,
 }: {
   agent: Agent;
   seat: number;
   state: ClassroomState;
-  selected: boolean;
+  current: boolean;
   onSelect: () => void;
 }) {
   const provider = state.providers.find((p) => p.id === agent.providerId);
@@ -69,9 +104,8 @@ function StudentRow({
     <li data-testid={`alumno-${agent.id}`}>
       <button
         type="button"
-        className={styles.student}
-        style={{ borderColor: selected ? agent.color : undefined }}
-        aria-pressed={selected}
+        className={styles.row}
+        aria-current={current ? 'page' : undefined}
         aria-label={`Pupitre ${seat}: ${agent.name}`}
         onClick={onSelect}
       >
@@ -80,31 +114,24 @@ function StudentRow({
         </span>
         <span className={styles.body}>
           <span className={styles.nameRow}>
-            <strong>{agent.name}</strong>
+            <span>{agent.name}</span>
             <span className={styles.provider} style={{ color: provider?.color }}>
               {provider?.name ?? agent.providerId}
             </span>
           </span>
-          <span className={styles.status}>
+          <span className={styles.sub}>
             <span
               className={task ? styles.dotBusy : styles.dotFree}
               style={task ? { background: agent.color } : undefined}
               aria-hidden="true"
             />
             <span data-testid="estado-alumno">{task ? 'Trabajando' : 'Libre'}</span>
-            {task && <span className={styles.taskId}> · {task.id}</span>}
-          </span>
-          {task && (
-            <progress
-              className={styles.progress}
-              max={100}
-              value={task.progress}
-              aria-label={`Progreso de ${task.id}`}
-            />
-          )}
-          <span className={styles.meta}>
-            {agent.model} · esfuerzo {agent.effort} · despertado {agent.wakeCount}{' '}
-            {agent.wakeCount === 1 ? 'vez' : 'veces'}
+            {task && (
+              <span>
+                {' '}
+                · {task.id} · {task.progress} %
+              </span>
+            )}
           </span>
         </span>
       </button>
@@ -114,12 +141,8 @@ function StudentRow({
 
 function summary(state: ClassroomState): string {
   const count = (status: string) => state.tasks.filter((t) => t.status === status).length;
-  const working = count('en_marcha');
+  const parts = [`${count('en_marcha')} trabajando`];
   const waiting = count('bloqueada');
-  const review = count('en_revision');
-
-  const parts = [`${working} trabajando`];
   if (waiting > 0) parts.push(`${waiting} esperando`);
-  if (review > 0) parts.push(`${review} para revisar`);
   return parts.join(' · ');
 }

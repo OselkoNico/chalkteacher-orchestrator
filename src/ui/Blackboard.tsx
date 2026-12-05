@@ -81,6 +81,8 @@ function TaskCard({
       <header className={styles.cardHead}>
         <strong>{task.id}</strong> {task.title}
       </header>
+      {task.description && <p className={styles.description}>{task.description}</p>}
+      {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
       <ul className={styles.meta}>
         <li>Zona: {task.zone}</li>
         <li>

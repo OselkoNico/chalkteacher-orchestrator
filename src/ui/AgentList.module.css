@@ -1,36 +1,56 @@
-.list {
+.sidebar {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.4rem;
+  padding: 0.75rem 0.6rem;
 }
 
-/* Botón base de las filas: ocupa todo el ancho y alinea a la izquierda. */
-.teacher,
-.student {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  text-align: left;
-  padding: 0.55rem 0.6rem;
-  border-radius: 10px;
+.brand {
+  padding: 0 0.4rem 0.4rem;
+  font-size: 1.15rem;
+  color: var(--tiza-amarilla);
 }
 
 .teacher {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem;
   border: 2px solid var(--tiza-amarilla);
+  border-radius: 12px;
   background: var(--pizarra-oscura);
 }
 
-.show-all {
-  align-self: flex-start;
-  margin-top: 0.3rem;
-  padding: 0.1rem 0.5rem;
-  font-size: 0.75rem;
+/* Una fila de la barra: compacta, de ancho completo y alineada a la izquierda. */
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
 }
 
-.mascot {
-  font-size: 2.2rem;
+.row:hover {
+  background: rgb(243 241 231 / 6%);
+}
+
+.row[aria-current='page'] {
+  background: rgb(243 241 231 / 12%);
+  box-shadow: inset 3px 0 0 var(--tiza-amarilla);
+}
+
+.animal {
+  font-size: 1.4rem;
   line-height: 1;
+}
+
+.icon {
+  width: 1.4rem;
+  text-align: center;
+  color: var(--tiza-suave);
 }
 
 .body {
@@ -38,22 +58,46 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
 }
 
 .teacher-name {
-  font-size: 1.15rem;
   color: var(--tiza-amarilla);
 }
 
-.summary {
-  font-size: 0.8rem;
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
   color: var(--tiza-suave);
+  white-space: nowrap;
+}
+
+.badge {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--tiza-amarilla);
+  color: var(--pizarra-oscura);
+  font-size: 0.75rem;
+}
+
+.controls {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.2rem 0.15rem 0.1rem;
+}
+
+.controls button {
+  flex: 1;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .heading {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
+  margin-top: 0.6rem;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
   color: var(--tiza-suave);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -65,27 +109,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-}
-
-.student {
-  border: 2px solid transparent;
-  background: var(--pizarra-clara);
-}
-
-.student:hover,
-.student:focus-visible {
-  border-style: dashed;
-  border-color: var(--tiza-suave);
-}
-
-.student[aria-pressed='true'] {
-  border-style: solid;
-}
-
-.animal {
-  font-size: 1.7rem;
-  line-height: 1;
+  gap: 0.1rem;
 }
 
 .name-row {
@@ -95,38 +119,17 @@
 }
 
 .provider {
-  font-size: 0.8rem;
-}
-
-.status {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  font-size: 0.72rem;
 }
 
 .dot-busy,
 .dot-free {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .dot-free {
   border: 1px solid var(--tiza-suave);
-}
-
-.task-id {
-  color: var(--tiza-suave);
-}
-
-.progress {
-  width: 100%;
-  height: 6px;
-  accent-color: var(--tiza-amarilla);
-}
-
-.meta {
-  font-size: 0.7rem;
-  color: var(--tiza-suave);
 }

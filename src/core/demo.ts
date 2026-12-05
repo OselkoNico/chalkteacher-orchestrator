@@ -60,6 +60,8 @@ export function createDemoClassroom(now: number): ClassroomState {
   const tasks: NewTaskInput[] = [
     {
       title: 'Texto de portada del porfolio',
+      description:
+        'Reescribir el titular y la entradilla de la portada para que expliquen en una frase a qué me dedico.',
       providerId: 'codex',
       assignedAgentId: 'codex-1',
       dependsOn: [],
@@ -70,6 +72,8 @@ export function createDemoClassroom(now: number): ClassroomState {
     },
     {
       title: 'Ficha de Gestión de Pacientes',
+      description:
+        'Pantalla con los datos de un paciente, su historial de citas y un botón para editar, con pruebas.',
       providerId: 'claude',
       assignedAgentId: null,
       dependsOn: [],
@@ -84,6 +88,8 @@ export function createDemoClassroom(now: number): ClassroomState {
     },
     {
       title: 'Revisar el cambio de la portada',
+      description:
+        'Leer el cambio de T1 y comprobar que los textos son claros y no rompen el diseño.',
       providerId: 'claude',
       assignedAgentId: null,
       dependsOn: ['T1'],
@@ -94,6 +100,7 @@ export function createDemoClassroom(now: number): ClassroomState {
     },
     {
       title: 'Modo oscuro para la pizarra',
+      description: 'Probar una variante más oscura del verde de la pizarra para trabajar de noche.',
       providerId: 'codex',
       assignedAgentId: null,
       dependsOn: [],
@@ -104,6 +111,8 @@ export function createDemoClassroom(now: number): ClassroomState {
     },
     {
       title: 'Actualizar dependencias',
+      description:
+        'Subir las dependencias a la última versión estable y comprobar que todo sigue pasando.',
       providerId: 'codex',
       assignedAgentId: null,
       dependsOn: [],
