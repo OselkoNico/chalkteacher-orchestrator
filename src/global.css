@@ -1,0 +1,77 @@
+/* Paleta del aula: pizarra verde, tiza y marco de madera. */
+:root {
+  --pizarra: #2f4a3a;
+  --pizarra-oscura: #243a2d;
+  --pizarra-clara: #3b5a47;
+  --tiza: #f3f1e7;
+  --tiza-suave: #c9cfc4;
+  --tiza-amarilla: #f6e27f;
+  --tiza-rosa: #f2a7b5;
+  --tiza-azul: #a9d6f5;
+  --madera: #8a5a33;
+  --madera-oscura: #5e3a1f;
+  --letra-tiza: 'Chalkboard SE', 'Chalkboard', 'Comic Neue', 'Segoe Print', cursive;
+
+  color-scheme: dark;
+  font-family: var(--letra-tiza);
+  color: var(--tiza);
+  background: var(--madera-oscura);
+  line-height: 1.4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: transparent;
+  border: 2px dashed var(--tiza-suave);
+  border-radius: 8px;
+  padding: 0.3rem 0.8rem;
+}
+
+button:hover,
+button:focus-visible {
+  border-style: solid;
+  border-color: var(--tiza);
+}
+
+input,
+select {
+  background: var(--pizarra-oscura);
+  border: 1px solid var(--tiza-suave);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--tiza-amarilla);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

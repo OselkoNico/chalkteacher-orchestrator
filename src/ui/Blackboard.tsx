@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react';
+import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
+import type { Classroom } from '../useClassroom';
+import styles from './Blackboard.module.css';
+
+const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+/** La pizarra: una sección por IA, con una columna por estado. */
+export function Blackboard({ classroom }: { classroom: Classroom }) {
+  const { state, addProvider } = classroom;
+  const [newProvider, setNewProvider] = useState('');
+
+  function handleAddProvider(event: FormEvent) {
+    event.preventDefault();
+    if (newProvider.trim() === '') return;
+    addProvider(newProvider);
+    setNewProvider('');
+  }
+
+  return (
+    <div className={styles.blackboard}>
+      {state.providers.map((provider) => (
+        <section
+          key={provider.id}
+          className={styles.section}
+          aria-label={`Sección de ${provider.name}`}
+          data-testid={`seccion-${provider.id}`}
+        >
+          <h2 className={styles.sectionTitle} style={{ color: provider.color }}>
+            {provider.name}
+          </h2>
+          <div className={styles.columns}>
+            {TASK_STATUSES.map((status) => {
+              const tasks = state.tasks.filter(
+                (t) => t.providerId === provider.id && t.status === status,
+              );
+              return (
+                <div key={status} className={styles.column} data-status={status}>
+                  <h3 className={styles.columnTitle}>
+                    {STATUS_LABELS[status]} <span className={styles.count}>{tasks.length}</span>
+                  </h3>
+                  {tasks.map((task) => (
+                    <TaskCard key={task.id} task={task} state={state} classroom={classroom} />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <form className={styles.addProvider} onSubmit={handleAddProvider}>
+        <label>
+          Añadir otra IA al aula{' '}
+          <input
+            value={newProvider}
+            onChange={(e) => setNewProvider(e.target.value)}
+            placeholder="p. ej. OpenCode"
+            maxLength={30}
+          />
+        </label>
+        <button type="submit">Añadir</button>
+      </form>
+    </div>
+  );
+}
+
+function TaskCard({
+  task,
+  state,
+  classroom,
+}: {
+  task: Task;
+  state: ClassroomState;
+  classroom: Classroom;
+}) {
+  const worker = state.agents.find((a) => a.id === (task.agentId ?? task.assignedAgentId));
+
+  return (
+    <article className={styles.card} data-testid={`tarea-${task.id}`} data-status={task.status}>
+      <header className={styles.cardHead}>
+        <strong>{task.id}</strong> {task.title}
+      </header>
+      <ul className={styles.meta}>
+        <li>Zona: {task.zone}</li>
+        <li>
+          {worker
+            ? `${task.agentId ? 'Alumno' : 'Para'}: ${worker.animal} ${worker.name}`
+            : 'Para: el primero libre'}
+        </li>
+        {task.dependsOn.length > 0 && <li>Depende de: {task.dependsOn.join(', ')}</li>}
+        {task.scheduledAt !== null && task.status === 'programada' && (
+          <li>A las {timeFormat.format(task.scheduledAt)}</li>
+        )}
+        {task.waitingReason && <li className={styles.waiting}>Espera: {task.waitingReason}</li>}
+        {task.branch && <li className={styles.branch}>{task.branch}</li>}
+      </ul>
+      {task.status === 'en_marcha' && (
+        <progress className={styles.progress} max={100} value={task.progress} />
+      )}
+      {task.status === 'idea' && (
+        <button type="button" onClick={() => classroom.activateIdea(task.id)}>
+          Activar
+        </button>
+      )}
+      {task.status === 'en_revision' && (
+        <button type="button" onClick={() => classroom.approve(task.id)}>
+          Aprobar
+        </button>
+      )}
+    </article>
+  );
+}

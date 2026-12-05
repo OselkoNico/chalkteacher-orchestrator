@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import { createDemoClassroom, createEmptyClassroom } from './demo';
+import { MAX_LOG_ENTRIES, reducer, validateNewTask, type Action } from './engine';
+import type { ClassroomState, NewTaskInput } from './types';
+
+const T0 = 1_000_000;
+
+function newTask(overrides: Partial<NewTaskInput> = {}): NewTaskInput {
+  return {
+    title: 'Tarea de prueba',
+    providerId: 'codex',
+    assignedAgentId: null,
+    dependsOn: [],
+    zone: 'zona-a',
+    start: 'ahora',
+    scheduledAt: null,
+    ...overrides,
+  };
+}
+
+function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
+  return actions.reduce(reducer, state);
+}
+
+function ticks(state: ClassroomState, count: number, from = T0): ClassroomState {
+  let s = state;
+  for (let i = 1; i <= count; i++) s = reducer(s, { type: 'tick', now: from + i * 1000 });
+  return s;
+}
+
+function task(state: ClassroomState, id: string) {
+  const found = state.tasks.find((t) => t.id === id);
+  if (!found) throw new Error(`No existe ${id}`);
+  return found;
+}
+
+function agent(state: ClassroomState, id: string) {
+  const found = state.agents.find((a) => a.id === id);
+  if (!found) throw new Error(`No existe ${id}`);
+  return found;
+}
+
+describe('reparto de tareas', () => {
+  it('dos tareas independientes avanzan a la vez', () => {
+    const s = createDemoClassroom(T0);
+    expect(task(s, 'T1').status).toBe('en_marcha');
+    expect(task(s, 'T2').status).toBe('en_marcha');
+    expect(task(s, 'T1').agentId).toBe('codex-1');
+    expect(task(s, 'T2').agentId).toBe('claude-1');
+  });
+
+  it('una tarea dependiente espera sin despertar a ningún agente', () => {
+    let s = createDemoClassroom(T0);
+    const wakesBefore = s.agents.map((a) => a.wakeCount);
+
+    expect(task(s, 'T3').status).toBe('bloqueada');
+    expect(task(s, 'T3').waitingReason).toContain('T1');
+
+    // Claude termina T2 y queda libre, pero T3 sigue esperando a T1.
+    s = ticks(s, 9);
+    expect(task(s, 'T2').status).toBe('en_revision');
+    expect(agent(s, 'claude-1').currentTaskId).toBeNull();
+    expect(task(s, 'T3').status).toBe('bloqueada');
+    expect(s.agents.map((a) => a.wakeCount)).toEqual(wakesBefore);
+  });
+
+  it('la dependiente arranca cuando apruebas la tarea de la que depende', () => {
+    let s = ticks(createDemoClassroom(T0), 10);
+    expect(task(s, 'T1').status).toBe('en_revision');
+    expect(task(s, 'T3').status).toBe('bloqueada');
+
+    s = run(s, { type: 'approve', now: T0 + 11_000, taskId: 'T1' });
+    expect(task(s, 'T1').status).toBe('terminada');
+    expect(task(s, 'T3').status).toBe('en_marcha');
+    expect(task(s, 'T3').agentId).toBe('claude-1');
+  });
+
+  it('nunca adjudica la misma tarea dos veces ni da dos tareas a un alumno', () => {
+    let s = createEmptyClassroom();
+    for (let i = 0; i < 5; i++) {
+      s = run(s, {
+        type: 'createTask',
+        now: T0,
+        input: newTask({ title: `Tarea ${i}`, zone: `z${i}` }),
+      });
+    }
+    // Hay dos alumnos de Codex: solo dos tareas en marcha.
+    const running = s.tasks.filter((t) => t.status === 'en_marcha');
+    expect(running).toHaveLength(2);
+    expect(new Set(running.map((t) => t.agentId)).size).toBe(2);
+
+    for (const a of s.agents) {
+      const owned = s.tasks.filter((t) => t.status === 'en_marcha' && t.agentId === a.id);
+      expect(owned.length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('dos tareas de la misma zona van en secuencia', () => {
+    const s = run(
+      createEmptyClassroom(),
+      { type: 'createTask', now: T0, input: newTask({ title: 'Primera', zone: 'login' }) },
+      { type: 'createTask', now: T0, input: newTask({ title: 'Segunda', zone: 'login' }) },
+    );
+    expect(task(s, 'T1').status).toBe('en_marcha');
+    expect(task(s, 'T2').status).toBe('bloqueada');
+    expect(task(s, 'T2').waitingReason).toContain('login');
+    // Pingüino está libre, pero no se le despierta.
+    expect(agent(s, 'codex-2').wakeCount).toBe(0);
+  });
+
+  it('una tarea asignada a un alumno ocupado le espera aunque haya otro libre', () => {
+    const s = run(
+      createEmptyClassroom(),
+      { type: 'createTask', now: T0, input: newTask({ assignedAgentId: 'codex-1', zone: 'a' }) },
+      { type: 'createTask', now: T0, input: newTask({ assignedAgentId: 'codex-1', zone: 'b' }) },
+    );
+    expect(task(s, 'T1').agentId).toBe('codex-1');
+    expect(task(s, 'T2').status).toBe('lista');
+    expect(agent(s, 'codex-2').currentTaskId).toBeNull();
+  });
+
+  it('una tarea sin asignar la coge el primer alumno libre de su IA', () => {
+    const s = run(
+      createEmptyClassroom(),
+      { type: 'createTask', now: T0, input: newTask({ assignedAgentId: 'codex-1', zone: 'a' }) },
+      { type: 'createTask', now: T0, input: newTask({ zone: 'b' }) },
+    );
+    expect(task(s, 'T2').agentId).toBe('codex-2');
+  });
+});
+
+describe('ideas y tareas programadas', () => {
+  it('una idea no arranca hasta que la activas', () => {
+    let s = ticks(createDemoClassroom(T0), 30);
+    expect(task(s, 'T4').status).toBe('idea');
+
+    s = run(s, { type: 'activateIdea', now: T0 + 31_000, taskId: 'T4' });
+    expect(task(s, 'T4').status).not.toBe('idea');
+  });
+
+  it('una programada pasa a la pizarra cuando llega su hora', () => {
+    let s = createDemoClassroom(T0);
+    expect(task(s, 'T5').status).toBe('programada');
+    s = ticks(s, 19);
+    expect(task(s, 'T5').status).toBe('programada');
+    s = ticks(s, 1, T0 + 19_000);
+    expect(task(s, 'T5').status).toBe('en_marcha');
+  });
+});
+
+describe('aulas y pupitres', () => {
+  it('los alumnos nunca cambian de pupitre', () => {
+    let s = createDemoClassroom(T0);
+    const order = s.agents.map((a) => a.id);
+    s = ticks(s, 15);
+    s = run(s, { type: 'approve', now: T0 + 16_000, taskId: 'T1' });
+    s = ticks(s, 15, T0 + 16_000);
+    expect(s.agents.map((a) => a.id)).toEqual(order);
+  });
+
+  it('añadir una IA crea su sección y un alumno al final', () => {
+    const s = run(createEmptyClassroom(), {
+      type: 'addProvider',
+      now: T0,
+      input: { name: 'OpenCode' },
+    });
+    expect(s.providers.map((p) => p.id)).toEqual(['claude', 'codex', 'opencode']);
+    expect(s.agents.at(-1)?.providerId).toBe('opencode');
+  });
+
+  it('no repite una IA que ya existe', () => {
+    const s = run(createEmptyClassroom(), {
+      type: 'addProvider',
+      now: T0,
+      input: { name: 'Claude' },
+    });
+    expect(s.providers).toHaveLength(2);
+  });
+});
+
+describe('validación y robustez', () => {
+  it('rechaza datos que no cumplen el esquema', () => {
+    const s = createEmptyClassroom();
+    expect(validateNewTask(s, { title: 'x' }).ok).toBe(false);
+    expect(validateNewTask(s, newTask({ title: '  ' })).ok).toBe(false);
+    expect(validateNewTask(s, newTask({ start: 'programada', scheduledAt: null })).ok).toBe(false);
+  });
+
+  it('rechaza referencias a cosas que no existen', () => {
+    const s = createEmptyClassroom();
+    expect(validateNewTask(s, newTask({ providerId: 'otra' })).ok).toBe(false);
+    expect(validateNewTask(s, newTask({ assignedAgentId: 'claude-1' })).ok).toBe(false);
+    expect(validateNewTask(s, newTask({ dependsOn: ['T99'] })).ok).toBe(false);
+  });
+
+  it('una acción inválida no crea la tarea', () => {
+    const s = run(createEmptyClassroom(), { type: 'createTask', now: T0, input: { hola: 1 } });
+    expect(s.tasks).toHaveLength(0);
+  });
+
+  it('no modifica el estado que recibe', () => {
+    const s = createDemoClassroom(T0);
+    const copy = structuredClone(s);
+    reducer(s, { type: 'tick', now: T0 + 1000 });
+    expect(s).toEqual(copy);
+  });
+
+  it('el registro no crece sin límite', () => {
+    let s = createEmptyClassroom();
+    for (let i = 0; i < MAX_LOG_ENTRIES + 50; i++) {
+      s = run(s, { type: 'createTask', now: T0, input: { malo: true } });
+    }
+    expect(s.log).toHaveLength(MAX_LOG_ENTRIES);
+  });
+});

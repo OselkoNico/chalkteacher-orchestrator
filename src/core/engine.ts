@@ -1,0 +1,300 @@
+import {
+  NewProviderInputSchema,
+  NewTaskInputSchema,
+  type Agent,
+  type ClassroomState,
+  type LogKind,
+  type Task,
+} from './types';
+
+/**
+ * El motor del aula: funciones puras que reciben el estado y una acción y
+ * devuelven el estado nuevo. Aquí no hay modelos de IA: el reparto lo decide
+ * este código, así que esperar no gasta ni una llamada ni un token.
+ */
+
+export type Action =
+  | { type: 'tick'; now: number }
+  | { type: 'createTask'; now: number; input: unknown }
+  | { type: 'activateIdea'; now: number; taskId: string }
+  | { type: 'approve'; now: number; taskId: string }
+  | { type: 'addProvider'; now: number; input: unknown };
+
+/** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
+export const MAX_LOG_ENTRIES = 200;
+
+export function reducer(state: ClassroomState, action: Action): ClassroomState {
+  // Trabajamos sobre una copia: el estado de entrada nunca se modifica.
+  const draft = structuredClone(state);
+
+  switch (action.type) {
+    case 'tick':
+      releaseScheduledTasks(draft, action.now);
+      advanceRunningTasks(draft, action.now);
+      break;
+    case 'createTask':
+      createTask(draft, action.input, action.now);
+      break;
+    case 'activateIdea':
+      activateIdea(draft, action.taskId, action.now);
+      break;
+    case 'approve':
+      approveTask(draft, action.taskId, action.now);
+      break;
+    case 'addProvider':
+      addProvider(draft, action.input, action.now);
+      break;
+  }
+
+  // Después de cualquier cambio, la app revisa la pizarra y reparte.
+  dispatch(draft, action.now);
+  return draft;
+}
+
+// ---------------------------------------------------------------------------
+// Validación de tareas nuevas
+// ---------------------------------------------------------------------------
+
+export type ValidationResult = { ok: true } | { ok: false; errors: string[] };
+
+/** Comprueba el formulario contra el esquema y contra el estado actual del aula. */
+export function validateNewTask(state: ClassroomState, input: unknown): ValidationResult {
+  const parsed = NewTaskInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, errors: parsed.error.issues.map((issue) => issue.message) };
+  }
+  const data = parsed.data;
+  const errors: string[] = [];
+
+  if (!state.providers.some((p) => p.id === data.providerId)) {
+    errors.push('Esa IA no existe en el aula');
+  }
+  if (data.assignedAgentId !== null) {
+    const agent = state.agents.find((a) => a.id === data.assignedAgentId);
+    if (!agent) errors.push('Ese alumno no existe');
+    else if (agent.providerId !== data.providerId) errors.push('Ese alumno no es de esa IA');
+  }
+  for (const depId of data.dependsOn) {
+    if (!state.tasks.some((t) => t.id === depId)) errors.push(`La tarea ${depId} no existe`);
+  }
+  return errors.length === 0 ? { ok: true } : { ok: false, errors };
+}
+
+function createTask(draft: ClassroomState, input: unknown, now: number): void {
+  const check = validateNewTask(draft, input);
+  if (!check.ok) {
+    addLog(draft, now, 'info', `Tarea rechazada: ${check.errors.join('; ')}`);
+    return;
+  }
+  // validateNewTask ya lo ha comprobado; parse no puede fallar aquí.
+  const data = NewTaskInputSchema.parse(input);
+
+  const id = `T${draft.nextTaskNumber}`;
+  draft.nextTaskNumber += 1;
+
+  const status =
+    data.start === 'idea' ? 'idea' : data.start === 'programada' ? 'programada' : 'lista';
+
+  const task: Task = {
+    id,
+    title: data.title,
+    providerId: data.providerId,
+    assignedAgentId: data.assignedAgentId,
+    agentId: null,
+    status,
+    dependsOn: [...new Set(data.dependsOn)],
+    zone: data.zone,
+    scheduledAt: data.start === 'programada' ? data.scheduledAt : null,
+    progress: 0,
+    branch: null,
+    waitingReason: null,
+    createdAt: now,
+  };
+  draft.tasks.push(task);
+
+  const who = task.assignedAgentId
+    ? `para ${agentName(draft, task.assignedAgentId)}`
+    : `en la sección de ${providerName(draft, task.providerId)}`;
+  addLog(draft, now, 'info', `El profesor escribe ${id} «${task.title}» ${who} (${status}).`);
+}
+
+// ---------------------------------------------------------------------------
+// Acciones del profesor
+// ---------------------------------------------------------------------------
+
+function activateIdea(draft: ClassroomState, taskId: string, now: number): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== 'idea') return;
+  task.status = 'lista';
+  addLog(draft, now, 'info', `El profesor activa la idea ${task.id}.`);
+}
+
+function approveTask(draft: ClassroomState, taskId: string, now: number): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== 'en_revision') return;
+  task.status = 'terminada';
+  addLog(draft, now, 'fin', `El profesor aprueba ${task.id}. Terminada.`);
+}
+
+const PROVIDER_COLORS = ['#c9a0dc', '#f4a259', '#8ecae6', '#ffd166', '#ef8a8a', '#a7c957'];
+const ANIMALS = ['🦊', '🐢', '🐧', '🐨', '🐼', '🦔', '🐸', '🐙'];
+
+function addProvider(draft: ClassroomState, input: unknown, now: number): void {
+  const parsed = NewProviderInputSchema.safeParse(input);
+  if (!parsed.success) return;
+  const name = parsed.data.name;
+  const id = slugify(name);
+  if (id === '' || draft.providers.some((p) => p.id === id)) return;
+
+  const color = PROVIDER_COLORS[draft.providers.length % PROVIDER_COLORS.length] ?? '#ffffff';
+  draft.providers.push({ id, name, color });
+
+  // Cada IA nueva llega con un alumno falso para poder probarla.
+  const animal = ANIMALS[draft.agents.length % ANIMALS.length] ?? '🐾';
+  draft.agents.push({
+    id: `${id}-1`,
+    name: `${name} 1`,
+    animal,
+    color,
+    providerId: id,
+    model: 'simulado',
+    effort: 'media',
+    speed: 15,
+    currentTaskId: null,
+    wakeCount: 0,
+  });
+  addLog(draft, now, 'info', `Se suma ${name} al aula con un alumno nuevo.`);
+}
+
+// ---------------------------------------------------------------------------
+// El paso del tiempo
+// ---------------------------------------------------------------------------
+
+/** Las tareas programadas cuya hora ha llegado pasan a «lista». */
+function releaseScheduledTasks(draft: ClassroomState, now: number): void {
+  for (const task of draft.tasks) {
+    if (task.status === 'programada' && task.scheduledAt !== null && task.scheduledAt <= now) {
+      task.status = 'lista';
+      addLog(draft, now, 'info', `Llega la hora de ${task.id}: pasa a la pizarra como lista.`);
+    }
+  }
+}
+
+/** Los alumnos falsos avanzan su tarea. Al llegar a 100 la entregan para revisión. */
+function advanceRunningTasks(draft: ClassroomState, now: number): void {
+  for (const agent of draft.agents) {
+    if (agent.currentTaskId === null) continue;
+    const task = draft.tasks.find((t) => t.id === agent.currentTaskId);
+    if (!task || task.status !== 'en_marcha') continue;
+
+    task.progress = Math.min(100, task.progress + agent.speed);
+    if (task.progress === 100) {
+      task.status = 'en_revision';
+      agent.currentTaskId = null;
+      addLog(draft, now, 'revision', `${agent.name} entrega ${task.id}. Espera tu revisión.`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// El reparto
+// ---------------------------------------------------------------------------
+
+/**
+ * Recorre las tareas en orden de creación y decide, para cada una que pueda
+ * arrancar, si espera (y por qué) o qué alumno la coge. Un solo sitio decide
+ * quién trabaja, así una tarea nunca se adjudica dos veces.
+ */
+export function dispatch(draft: ClassroomState, now: number): void {
+  const pending = draft.tasks
+    .filter((t) => t.status === 'lista' || t.status === 'bloqueada')
+    .sort((a, b) => a.createdAt - b.createdAt || taskNumber(a) - taskNumber(b));
+
+  for (const task of pending) {
+    const reason = waitingReasonFor(draft, task);
+    if (reason !== null) {
+      if (task.status !== 'bloqueada' || task.waitingReason !== reason) {
+        addLog(draft, now, 'espera', `${task.id} espera: ${reason}. Nadie se despierta.`);
+      }
+      task.status = 'bloqueada';
+      task.waitingReason = reason;
+      continue;
+    }
+
+    if (task.status === 'bloqueada') {
+      addLog(draft, now, 'info', `${task.id} ya puede empezar.`);
+    }
+    task.status = 'lista';
+    task.waitingReason = null;
+
+    const agent = findFreeAgent(draft, task);
+    if (agent) startTask(draft, task, agent, now);
+  }
+}
+
+/** Devuelve por qué una tarea no puede empezar todavía, o null si puede. */
+function waitingReasonFor(state: ClassroomState, task: Task): string | null {
+  const unfinished = task.dependsOn.filter((depId) => {
+    const dep = state.tasks.find((t) => t.id === depId);
+    return dep?.status !== 'terminada';
+  });
+  if (unfinished.length > 0) return `depende de ${unfinished.join(', ')}`;
+
+  const sameZone = state.tasks.find(
+    (t) => t.id !== task.id && t.status === 'en_marcha' && t.zone === task.zone,
+  );
+  if (sameZone) return `la zona «${task.zone}» la está usando ${sameZone.id}`;
+
+  return null;
+}
+
+function findFreeAgent(state: ClassroomState, task: Task): Agent | undefined {
+  if (task.assignedAgentId !== null) {
+    const agent = state.agents.find((a) => a.id === task.assignedAgentId);
+    return agent && agent.currentTaskId === null ? agent : undefined;
+  }
+  // El primero libre de su IA, siguiendo el orden de los pupitres.
+  return state.agents.find((a) => a.providerId === task.providerId && a.currentTaskId === null);
+}
+
+function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number): void {
+  task.status = 'en_marcha';
+  task.agentId = agent.id;
+  task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
+  agent.currentTaskId = task.id;
+  agent.wakeCount += 1;
+  addLog(draft, now, 'asignacion', `${agent.name} coge ${task.id} en la rama ${task.branch}.`);
+}
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+function addLog(draft: ClassroomState, at: number, kind: LogKind, text: string): void {
+  draft.log.push({ id: draft.nextLogId, at, kind, text });
+  draft.nextLogId += 1;
+  if (draft.log.length > MAX_LOG_ENTRIES) {
+    draft.log.splice(0, draft.log.length - MAX_LOG_ENTRIES);
+  }
+}
+
+function agentName(state: ClassroomState, id: string): string {
+  return state.agents.find((a) => a.id === id)?.name ?? id;
+}
+
+function providerName(state: ClassroomState, id: string): string {
+  return state.providers.find((p) => p.id === id)?.name ?? id;
+}
+
+function taskNumber(task: Task): number {
+  return Number(task.id.slice(1));
+}
+
+export function slugify(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
