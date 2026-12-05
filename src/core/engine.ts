@@ -104,6 +104,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     status,
     dependsOn: [...new Set(data.dependsOn)],
     zone: data.zone,
+    files: data.files ?? [`src/${slugify(data.zone) || 'general'}/index.ts`],
     scheduledAt: data.start === 'programada' ? data.scheduledAt : null,
     progress: 0,
     branch: null,
@@ -284,6 +285,17 @@ function agentName(state: ClassroomState, id: string): string {
 
 function providerName(state: ClassroomState, id: string): string {
   return state.providers.find((p) => p.id === id)?.name ?? id;
+}
+
+/**
+ * Archivos que el alumno ya ha tocado. Los agentes falsos los van tocando en
+ * orden según avanza su progreso; los reales informarán de verdad.
+ */
+export function touchedFiles(task: Task): string[] {
+  if (task.status === 'en_revision' || task.status === 'terminada') return task.files;
+  if (task.status !== 'en_marcha') return [];
+  const count = Math.ceil((task.progress / 100) * task.files.length);
+  return task.files.slice(0, Math.max(1, count));
 }
 
 function taskNumber(task: Task): number {
