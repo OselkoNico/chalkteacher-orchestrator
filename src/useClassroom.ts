@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
-import { answerTeacher, HELP_TEXT, type TaskDraft } from './core/teacherBot';
+import { answerTeacher, type TaskDraft } from './core/teacherBot';
 import { answerStudent, studentTranscript } from './core/transcript';
 import type { ClassroomState } from './core/types';
 
@@ -36,7 +36,14 @@ function hookReducer(state: ClassroomState, action: HookAction): ClassroomState 
 }
 
 function welcome(now: number): ChatMessage[] {
-  return [{ id: 1, from: 'profesor', text: `¡Hola, Osel! ${HELP_TEXT}`, at: now }];
+  return [
+    {
+      id: 1,
+      from: 'profesor',
+      text: '¡Hola, Osel! Cuéntame qué quieres hacer, o usa las sugerencias de abajo.',
+      at: now,
+    },
+  ];
 }
 
 /**

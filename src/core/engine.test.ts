@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoClassroom, createEmptyClassroom } from './demo';
-import { MAX_LOG_ENTRIES, reducer, validateNewTask, type Action } from './engine';
+import { agentStatus, MAX_LOG_ENTRIES, reducer, validateNewTask, type Action } from './engine';
 import type { ClassroomState, NewTaskInput } from './types';
 
 const T0 = 1_000_000;
@@ -211,5 +211,24 @@ describe('validación y robustez', () => {
       s = run(s, { type: 'createTask', now: T0, input: { malo: true } });
     }
     expect(s.log).toHaveLength(MAX_LOG_ENTRIES);
+  });
+});
+
+describe('estado de cada alumno', () => {
+  it('distingue trabajando, para revisar, esperando y libre', () => {
+    let state = createDemoClassroom(T0);
+    expect(agentStatus(state, agent(state, 'codex-1'))).toBe('trabajando');
+    expect(agentStatus(state, agent(state, 'codex-2'))).toBe('libre');
+
+    state = ticks(state, 12); // Tortuga entrega T1.
+    expect(agentStatus(state, agent(state, 'codex-1'))).toBe('para_revisar');
+
+    // Una tarea asignada a Pingüino que depende de otra sin terminar.
+    state = run(state, {
+      type: 'createTask',
+      now: T0 + 20_000,
+      input: newTask({ assignedAgentId: 'codex-2', dependsOn: ['T4'] }),
+    });
+    expect(agentStatus(state, agent(state, 'codex-2'))).toBe('esperando');
   });
 });

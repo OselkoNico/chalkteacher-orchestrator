@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoClassroom } from './demo';
 import { reducer, touchedFiles } from './engine';
-import { answerTeacher } from './teacherBot';
+import { answerTeacher, type TaskDraft } from './teacherBot';
 import type { ClassroomState, Task } from './types';
 
 const T0 = 1_000_000;
@@ -10,6 +10,17 @@ function ticks(state: ClassroomState, count: number): ClassroomState {
   let s = state;
   for (let i = 1; i <= count; i++) s = reducer(s, { type: 'tick', now: T0 + i * 1000 });
   return s;
+}
+
+/** Manda varios mensajes seguidos al profesor y devuelve la última respuesta. */
+function talk(state: ClassroomState, messages: string[]) {
+  let draft: TaskDraft | undefined;
+  let answer = answerTeacher(state, '');
+  for (const message of messages) {
+    answer = answerTeacher(state, message, draft);
+    draft = answer.draft;
+  }
+  return answer;
 }
 
 describe('profesor simulado', () => {
@@ -27,55 +38,58 @@ describe('profesor simulado', () => {
     expect(answer.reply).toContain('Esperando: T3');
   });
 
-  it('construye la tarea conversando: título, descripción y reparto', () => {
+  it('construye la ficha conversando y la confirma antes de apuntarla', () => {
     const state = createDemoClassroom(T0);
-    const first = answerTeacher(state, 'Nueva tarea');
-    expect(first.reply).toContain('¿Cómo la llamamos?');
-    expect(first.command).toBeUndefined();
+    const steps: [string, string][] = [
+      ['Nueva tarea', '¿Cómo la llamamos?'],
+      ['Arreglar el login', '¿Qué hay que hacer exactamente?'],
+      ['Que el botón de entrar funcione con Enter y avise si falla.', '¿Cómo sabremos'],
+      ['Las pruebas del login pasan.', '¿Quién la hace'],
+      ['en login para Claude', '¿Qué archivos puede tocar?'],
+      ['src/login/Login.tsx, src/login/login.test.ts', '¿Hay algo que no deba hacer?'],
+      ['No añadir dependencias', '¿Cuánto puede gastar?'],
+      ['poco', '¿La apunto en la pizarra?'],
+    ];
+    let draft: TaskDraft | undefined;
+    for (const [message, expected] of steps) {
+      const answer = answerTeacher(state, message, draft);
+      expect(answer.reply).toContain(expected);
+      expect(answer.command).toBeUndefined();
+      draft = answer.draft;
+    }
+    expect(draft?.step).toBe('confirmar');
 
-    const second = answerTeacher(state, 'Arreglar el login', first.draft);
-    expect(second.reply).toContain('¿Qué hay que hacer exactamente?');
-
-    const third = answerTeacher(
-      state,
-      'Que el botón de entrar funcione con Enter y muestre el error si falla.',
-      second.draft,
-    );
-    expect(third.reply).toContain('¿Cómo sabremos que está terminada?');
-
-    const fourth = answerTeacher(state, 'Las pruebas del login pasan.', third.draft);
-    expect(fourth.reply).toContain('¿Quién la hace');
-    expect(fourth.command).toBeUndefined();
-
-    const last = answerTeacher(state, 'en login para Claude', fourth.draft);
+    const last = answerTeacher(state, 'sí', draft);
     expect(last.draft).toBeUndefined();
     expect(last.command).toEqual({
       type: 'createTask',
       input: expect.objectContaining({
         title: 'Arreglar el login',
-        description: 'Que el botón de entrar funcione con Enter y muestre el error si falla.',
+        description: 'Que el botón de entrar funcione con Enter y avise si falla.',
         doneWhen: 'Las pruebas del login pasan.',
         providerId: 'claude',
         assignedAgentId: null,
         zone: 'login',
+        files: ['src/login/Login.tsx', 'src/login/login.test.ts'],
+        limits: 'No añadir dependencias',
+        budget: 'bajo',
       }),
     });
   });
 
-  it('si el título ya dice quién y dónde, solo falta la descripción', () => {
-    const state = createDemoClassroom(T0);
-    const first = answerTeacher(state, 'nueva tarea: pulir textos para Pingüino en portada');
-    const second = answerTeacher(state, 'Revisar faltas y acortar frases largas.', first.draft);
-    const last = answerTeacher(state, 'da igual', second.draft);
-    expect(last.command).toEqual({
-      type: 'createTask',
-      input: expect.objectContaining({
-        title: 'pulir textos',
-        providerId: 'codex',
-        assignedAgentId: 'codex-2',
-        zone: 'portada',
-      }),
-    });
+  it('la ficha resume todo antes de confirmar', () => {
+    const answer = talk(createDemoClassroom(T0), [
+      'nueva tarea: pulir textos para Pingüino en portada',
+      'Revisar faltas y acortar frases largas.',
+      'da igual',
+      'los que hagan falta',
+      'nada',
+      'normal',
+    ]);
+    expect(answer.reply).toContain('• Para: 🐧 Pingüino, zona «portada»');
+    expect(answer.reply).toContain('• Archivos: los que hagan falta en la zona');
+    expect(answer.reply).toContain('• Límites: ninguno');
+    expect(answer.reply).toContain('• Presupuesto: medio');
   });
 
   it('pide más detalle si la descripción es muy corta y deja cancelar', () => {
@@ -90,27 +104,57 @@ describe('profesor simulado', () => {
     expect(cancel.command).toBeUndefined();
   });
 
-  it('«da igual» deja la tarea para el primero libre de Codex', () => {
+  it('rechaza rutas raras y presupuestos que no entiende', () => {
     const state = createDemoClassroom(T0);
-    let answer = answerTeacher(state, 'nueva tarea: limpiar estilos');
-    answer = answerTeacher(state, 'Quitar las clases CSS que ya no se usan.', answer.draft);
-    answer = answerTeacher(state, 'El CSS compila y la app se ve igual.', answer.draft);
-    answer = answerTeacher(state, 'da igual', answer.draft);
-    expect(answer.command).toEqual({
-      type: 'createTask',
-      input: expect.objectContaining({ providerId: 'codex', zone: 'general' }),
-    });
+    const files = talk(state, [
+      'nueva tarea: limpiar estilos',
+      'Quitar las clases CSS que ya no se usan.',
+      'El CSS compila.',
+      'da igual',
+      '../../etc/passwd; rm',
+    ]);
+    expect(files.reply).toContain('No reconozco esas rutas');
+    expect(files.draft?.step).toBe('archivos');
+
+    const budget = talk(state, [
+      'nueva tarea: limpiar estilos',
+      'Quitar las clases CSS que ya no se usan.',
+      'El CSS compila.',
+      'da igual',
+      'todos',
+      'nada',
+      'un montón de euros',
+    ]);
+    expect(budget.draft?.step).toBe('presupuesto');
   });
 
-  it('la tarea creada pasa por el motor con su descripción', () => {
+  it('no apunta nada sin un «sí»', () => {
+    const steps = [
+      'nueva tarea: limpiar estilos',
+      'Quitar las clases CSS que ya no se usan.',
+      'El CSS compila.',
+      'da igual',
+      'todos',
+      'nada',
+      'mucho',
+      'espera',
+    ];
+    const answer = talk(createDemoClassroom(T0), steps);
+    expect(answer.command).toBeUndefined();
+    expect(answer.draft?.step).toBe('confirmar');
+  });
+
+  it('la tarea creada pasa por el motor con toda la ficha', () => {
     const state = createDemoClassroom(T0);
-    let answer = answerTeacher(state, 'nueva tarea: tests del login para Codex en login');
-    answer = answerTeacher(
-      state,
+    const answer = talk(state, [
+      'nueva tarea: tests del login para Codex en login',
       'Cubrir el caso de contraseña vacía y la incorrecta.',
-      answer.draft,
-    );
-    answer = answerTeacher(state, 'Las dos pruebas nuevas pasan.', answer.draft);
+      'Las dos pruebas nuevas pasan.',
+      'src/login/login.test.ts',
+      'No tocar el componente',
+      'mucho',
+      'sí',
+    ]);
     if (answer.command?.type !== 'createTask') throw new Error('Esperaba una orden');
     const next = reducer(state, { type: 'createTask', now: T0, input: answer.command.input });
     expect(next.tasks.at(-1)).toMatchObject({
@@ -119,6 +163,9 @@ describe('profesor simulado', () => {
       description: 'Cubrir el caso de contraseña vacía y la incorrecta.',
       doneWhen: 'Las dos pruebas nuevas pasan.',
       zone: 'login',
+      files: ['src/login/login.test.ts'],
+      limits: 'No tocar el componente',
+      budget: 'alto',
     });
   });
 
@@ -164,6 +211,8 @@ describe('archivos tocados', () => {
     title: 'x',
     description: '',
     doneWhen: '',
+    limits: '',
+    budget: 'medio',
     providerId: 'codex',
     assignedAgentId: null,
     agentId: 'codex-1',

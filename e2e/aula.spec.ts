@@ -20,7 +20,7 @@ test.describe('aula', () => {
 
     // Claude entrega T2 y su pupitre sigue en el mismo sitio.
     await expect(page.getByTestId('alumno-claude-1').getByTestId('estado-alumno')).toHaveText(
-      'Libre',
+      'Para revisar',
       { timeout: 15_000 },
     );
     const orderAfter = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
@@ -39,6 +39,11 @@ test.describe('aula', () => {
     await say('Que el botón de entrar funcione con Enter y avise si falla.');
     await say('Las pruebas del login pasan.');
     await say('para Codex en login');
+    await say('los que hagan falta');
+    await say('nada');
+    await say('normal');
+    await expect(page.getByTestId('chat')).toContainText('¿La apunto en la pizarra?');
+    await say('sí');
 
     const chat = page.getByTestId('chat');
     await expect(chat).toContainText('Apuntado en la pizarra: «arreglar el login»');
@@ -68,9 +73,9 @@ test.describe('aula', () => {
     await expect(page.getByTestId('archivos-proyecto')).toContainText('src/portada/Hero.tsx');
 
     const review = page.getByTestId('panel-revision');
-    await expect(review.getByTestId('panel-T1')).toBeVisible({ timeout: 15_000 });
-    await review.getByTestId('panel-T1').getByRole('button', { name: 'Aprobar' }).click();
-    await expect(review.getByTestId('panel-T1')).toHaveCount(0);
+    await expect(review.getByTestId('revision-T1')).toBeVisible({ timeout: 15_000 });
+    await review.getByTestId('revision-T1').getByRole('button', { name: 'Aprobar' }).click();
+    await expect(review.getByTestId('revision-T1')).toHaveCount(0);
   });
 
   test('en la pizarra, la dependiente espera y arranca al aprobar', async ({ page }) => {
