@@ -1,16 +1,26 @@
 import { useEffect, useRef } from 'react';
 import { studentTranscript } from '../core/transcript';
 import type { Agent, ClassroomState } from '../core/types';
+import type { StudentNote } from '../useClassroom';
+import { Composer } from './Composer';
 import styles from './StudentTranscript.module.css';
 
 const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️' } as const;
 
+interface Props {
+  state: ClassroomState;
+  agent: Agent;
+  notes: StudentNote[];
+  onSend: (text: string) => void;
+}
+
 /**
- * Lo que está haciendo un alumno, en vivo y en solo lectura, como la
- * conversación de un agente en la app de Claude o de Codex.
+ * La sesión de un alumno, como la conversación de un agente en la app de
+ * Claude o de Codex: lo que va haciendo en vivo y una caja para intervenir.
  */
-export function StudentTranscript({ state, agent }: { state: ClassroomState; agent: Agent }) {
+export function StudentTranscript({ state, agent, notes, onSend }: Props) {
   const entries = studentTranscript(state, agent.id);
+  const notesAt = (position: number) => notes.filter((n) => n.position === position);
   const task = state.tasks.find((t) => t.id === agent.currentTaskId);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -18,7 +28,7 @@ export function StudentTranscript({ state, agent }: { state: ClassroomState; age
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [entries.length]);
+  }, [entries.length, notes.length]);
 
   return (
     <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
@@ -29,7 +39,10 @@ export function StudentTranscript({ state, agent }: { state: ClassroomState; age
             que va haciendo.
           </li>
         )}
-        {entries.map((entry) =>
+        {entries.map((entry, index) => [
+          ...notesAt(index).map((note) => (
+            <NoteItems key={`nota-${note.id}`} note={note} agent={agent} />
+          )),
           entry.kind === 'mensaje' ? (
             <li key={entry.key} className={styles.message}>
               <span className={styles.avatar} aria-hidden="true">
@@ -45,7 +58,12 @@ export function StudentTranscript({ state, agent }: { state: ClassroomState; age
               <span className={styles.detail}>{entry.detail}</span>
             </li>
           ),
-        )}
+        ])}
+        {notes
+          .filter((n) => n.position >= entries.length)
+          .map((note) => (
+            <NoteItems key={`nota-${note.id}`} note={note} agent={agent} />
+          ))}
         {task && (
           <li className={styles.working} data-testid="trabajando">
             <span className={styles.pulse} style={{ background: agent.color }} aria-hidden="true" />
@@ -53,7 +71,28 @@ export function StudentTranscript({ state, agent }: { state: ClassroomState; age
           </li>
         )}
       </ol>
-      <p className={styles.footer}>Solo lectura. Las órdenes se le dan al profesor.</p>
+      <Composer
+        label={`Mensaje para ${agent.name}`}
+        placeholder={`Escribe a ${agent.name}… (las tareas nuevas, mejor al profesor)`}
+        onSend={onSend}
+      />
     </section>
+  );
+}
+
+/** Tu mensaje y la respuesta del alumno, dentro de su transcripción. */
+function NoteItems({ note, agent }: { note: StudentNote; agent: Agent }) {
+  return (
+    <>
+      <li className={styles.mine} data-from="tu">
+        <p>{note.text}</p>
+      </li>
+      <li className={styles.message}>
+        <span className={styles.avatar} aria-hidden="true">
+          {agent.animal}
+        </span>
+        <p>{note.reply}</p>
+      </li>
+    </>
   );
 }

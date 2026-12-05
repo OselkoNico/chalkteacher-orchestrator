@@ -119,6 +119,9 @@ function StudentRow({
               {provider?.name ?? agent.providerId}
             </span>
           </span>
+          <span className={styles.model}>
+            {agent.model} · {agent.effort}
+          </span>
           <span className={styles.sub}>
             <span
               className={task ? styles.dotBusy : styles.dotFree}

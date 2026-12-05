@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
 import { answerTeacher, HELP_TEXT, type TaskDraft } from './core/teacherBot';
+import { answerStudent, studentTranscript } from './core/transcript';
 import type { ClassroomState } from './core/types';
 
 /** Cada cuánto avanza el reloj de la clase. */
@@ -14,6 +15,16 @@ export interface ChatMessage {
   id: number;
   from: 'tu' | 'profesor';
   text: string;
+  at: number;
+}
+
+/** Lo que le escribes a un alumno en su sesión, y lo que contesta. */
+export interface StudentNote {
+  id: number;
+  /** Posición en su transcripción cuando lo escribiste: ahí se intercala. */
+  position: number;
+  text: string;
+  reply: string;
   at: number;
 }
 
@@ -38,6 +49,7 @@ export function useClassroom() {
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
   /** La tarea que se está preparando con el profesor, si hay una. */
   const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [studentNotes, setStudentNotes] = useState<Record<string, StudentNote[]>>({});
 
   useEffect(() => {
     if (paused) return;
@@ -62,6 +74,7 @@ export function useClassroom() {
     send({ type: 'reset', now });
     setChat(welcome(now));
     setDraft(null);
+    setStudentNotes({});
   }, []);
 
   /**
@@ -88,8 +101,28 @@ export function useClassroom() {
     [state, draft],
   );
 
+  /** Manda un mensaje a la sesión de un alumno. En la maqueta contesta solo. */
+  const sendToStudent = useCallback(
+    (agentId: string, text: string) => {
+      const note: Omit<StudentNote, 'id'> = {
+        position: studentTranscript(state, agentId).length,
+        text: text.trim(),
+        reply: answerStudent(state, agentId, text),
+        at: Date.now(),
+      };
+      setStudentNotes((all) => {
+        const notes = all[agentId] ?? [];
+        const next = [...notes, { ...note, id: (notes.at(-1)?.id ?? 0) + 1 }];
+        return { ...all, [agentId]: next.slice(-MAX_CHAT_MESSAGES) };
+      });
+    },
+    [state],
+  );
+
   return {
     state,
+    studentNotes,
+    sendToStudent,
     paused,
     setPaused,
     chat,

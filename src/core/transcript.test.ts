@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoClassroom } from './demo';
 import { reducer } from './engine';
-import { studentTranscript, type TranscriptEntry } from './transcript';
+import { answerStudent, studentTranscript, type TranscriptEntry } from './transcript';
 import type { ClassroomState } from './types';
 
 const T0 = 1_000_000;
@@ -46,5 +46,23 @@ describe('transcripción del alumno', () => {
   it('las claves no se repiten', () => {
     const entries = studentTranscript(ticks(createDemoClassroom(T0), 12), 'codex-1');
     expect(new Set(entries.map((e) => e.key)).size).toBe(entries.length);
+  });
+});
+
+describe('hablar con un alumno', () => {
+  it('trabajando, lo tiene en cuenta para su tarea', () => {
+    const reply = answerStudent(createDemoClassroom(T0), 'codex-1', 'usa frases cortas');
+    expect(reply).toContain('lo tengo en cuenta para T1');
+    expect(reply).toContain('src/portada/Hero.tsx');
+  });
+
+  it('libre, manda las tareas nuevas al profesor', () => {
+    expect(answerStudent(createDemoClassroom(T0), 'codex-2', 'hola')).toContain(
+      'pídesela al profesor',
+    );
+  });
+
+  it('no inventa alumnos', () => {
+    expect(answerStudent(createDemoClassroom(T0), 'nadie', 'hola')).toContain('ya no está');
   });
 });

@@ -70,7 +70,12 @@ export function App() {
 
           <div className={styles.paneBody}>
             {student ? (
-              <StudentTranscript state={state} agent={student} />
+              <StudentTranscript
+                state={state}
+                agent={student}
+                notes={classroom.studentNotes[student.id] ?? []}
+                onSend={(text) => classroom.sendToStudent(student.id, text)}
+              />
             ) : current === 'pizarra' ? (
               <div className={styles.scroll}>
                 <Blackboard classroom={classroom} />

@@ -133,3 +133,9 @@
 .dot-free {
   border: 1px solid var(--tiza-suave);
 }
+
+.model {
+  font-size: 0.7rem;
+  color: var(--tiza-suave);
+  opacity: 0.8;
+}
