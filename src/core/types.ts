@@ -91,24 +91,31 @@ export const TaskSchema = z.object({
 });
 export type Task = z.infer<typeof TaskSchema>;
 
-export type LogKind = 'info' | 'asignacion' | 'espera' | 'revision' | 'fin';
+export const LogKindSchema = z.enum(['info', 'asignacion', 'espera', 'revision', 'fin']);
+export type LogKind = z.infer<typeof LogKindSchema>;
 
-export interface LogEntry {
-  id: number;
-  at: number;
-  kind: LogKind;
-  text: string;
-}
+export const LogEntrySchema = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  kind: LogKindSchema,
+  text: z.string().max(2000),
+});
+export type LogEntry = z.infer<typeof LogEntrySchema>;
 
-export interface ClassroomState {
-  providers: Provider[];
+/**
+ * El estado entero del aula. El esquema valida lo que se guarda y lo que se
+ * lee de SQLite, y lo que cruza entre la ventana y el proceso principal.
+ */
+export const ClassroomStateSchema = z.object({
+  providers: z.array(ProviderSchema).max(50),
   /** El orden de este array es el orden de los pupitres. Nunca se reordena. */
-  agents: Agent[];
-  tasks: Task[];
-  log: LogEntry[];
-  nextTaskNumber: number;
-  nextLogId: number;
-}
+  agents: z.array(AgentSchema).max(200),
+  tasks: z.array(TaskSchema).max(5000),
+  log: z.array(LogEntrySchema).max(1000),
+  nextTaskNumber: z.number().int().min(1),
+  nextLogId: z.number().int().min(1),
+});
+export type ClassroomState = z.infer<typeof ClassroomStateSchema>;
 
 /**
  * Datos de una tarea nueva tal como llegan del formulario del profesor.
