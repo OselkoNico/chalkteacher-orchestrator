@@ -18,15 +18,19 @@ interface FileRow {
   changed: boolean;
 }
 
-/**
- * Columna derecha: el proyecto y lo que va tocando cada alumno. Si hay un
- * alumno elegido a la izquierda, se ve solo su trabajo; el historial es
- * siempre el de toda la clase.
- */
-/** Entradas del historial que se ven sin desplegar. */
-const RECENT_LOG = 8;
+type Tab = 'revisar' | 'proyecto' | 'historial';
 
+/** Entradas del historial que se ven sin desplegar. */
+const RECENT_LOG = 12;
+
+/**
+ * Columna derecha, en tres pestañas: lo que hay que revisar (con lo que está
+ * en marcha), los archivos del proyecto y el historial. Si hay un alumno
+ * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
+ * toda la clase. Todo lo que pide tu visto bueno vive aquí, nunca en el chat.
+ */
 export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
+  const [tab, setTab] = useState<Tab>('revisar');
   const [showAllLog, setShowAllLog] = useState(false);
   const selected = state.agents.find((a) => a.id === selectedAgentId);
   const mine = (task: Task) => selected === undefined || task.agentId === selected.id;
@@ -35,63 +39,108 @@ export function ProjectPanel({ state, selectedAgentId, onApprove }: Props) {
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
   const files = projectFiles(state, state.tasks.filter(mine));
 
+  const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: 'revisar', label: 'Revisar', badge: review.length },
+    { id: 'proyecto', label: 'Proyecto' },
+    { id: 'historial', label: 'Historial' },
+  ];
+
   return (
     <aside className={styles.panel} aria-label="Proyecto">
-      <h2 className={styles.title}>
-        {selected ? `${selected.animal} Trabajo de ${selected.name}` : 'Proyecto'}
-      </h2>
-
-      <section aria-label="Archivos del proyecto">
-        <h3 className={styles.heading}>Archivos</h3>
-        {files.length === 0 ? (
-          <p className={styles.empty}>Ningún archivo en uso.</p>
-        ) : (
-          <ul className={styles.files} data-testid="archivos-proyecto">
-            {files.map((file) => (
-              <li key={file.path} className={styles.file}>
-                <span className={styles.path}>{file.path}</span>
-                {file.touchingAgent ? (
-                  <span title={`Lo está tocando ${file.touchingAgent.name}`}>
-                    ✎ {file.touchingAgent.animal}
-                  </span>
-                ) : (
-                  file.changed && (
-                    <span className={styles.changed} title="Cambiado">
-                      ✓
-                    </span>
-                  )
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="En marcha">
-        <h3 className={styles.heading}>En marcha</h3>
-        {running.length === 0 && <p className={styles.empty}>Nadie trabajando.</p>}
-        {running.map((task) => (
-          <TaskBlock key={task.id} task={task} state={state} />
-        ))}
-      </section>
-
-      <section aria-label="Para revisar" data-testid="panel-revision">
-        <h3 className={styles.heading}>Para revisar</h3>
-        {review.length === 0 && <p className={styles.empty}>Nada pendiente.</p>}
-        {review.map((task) => (
-          <ReviewItem key={task.id} task={task} state={state} onApprove={onApprove} />
-        ))}
-      </section>
-
-      <section aria-label="Historial" className={styles.activity}>
-        <h3 className={styles.heading}>Historial de toda la clase</h3>
-        <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
-        {state.log.length > RECENT_LOG && (
-          <button type="button" className={styles.more} onClick={() => setShowAllLog((v) => !v)}>
-            {showAllLog ? 'Ver solo lo último' : `Ver todo (${state.log.length})`}
+      <div className={styles.tabs} role="tablist" aria-label="Panel del proyecto">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`pestana-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            className={styles.tab}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+            {t.badge !== undefined && t.badge > 0 && (
+              <span className={styles.badge}>{t.badge}</span>
+            )}
           </button>
+        ))}
+      </div>
+
+      <div
+        className={styles.body}
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`pestana-${tab}`}
+      >
+        {selected && (
+          <p className={styles.filter}>
+            <span aria-hidden="true">{selected.animal}</span> Solo el trabajo de {selected.name}
+          </p>
         )}
-      </section>
+
+        {tab === 'revisar' && (
+          <>
+            <section aria-label="Para revisar" data-testid="panel-revision">
+              {review.length === 0 && <p className={styles.empty}>Nada pendiente de revisar.</p>}
+              {review.map((task) => (
+                <ReviewItem key={task.id} task={task} state={state} onApprove={onApprove} />
+              ))}
+            </section>
+            <section aria-label="En marcha">
+              <h3 className={styles.heading}>En marcha</h3>
+              {running.length === 0 && <p className={styles.empty}>Nadie trabajando.</p>}
+              {running.map((task) => (
+                <TaskBlock key={task.id} task={task} state={state} />
+              ))}
+            </section>
+          </>
+        )}
+
+        {tab === 'proyecto' && (
+          <section aria-label="Archivos del proyecto">
+            <h3 className={styles.heading}>Archivos</h3>
+            {files.length === 0 ? (
+              <p className={styles.empty}>Ningún archivo en uso.</p>
+            ) : (
+              <ul className={styles.files} data-testid="archivos-proyecto">
+                {files.map((file) => (
+                  <li key={file.path} className={styles.file}>
+                    <span className={styles.path}>{file.path}</span>
+                    {file.touchingAgent ? (
+                      <span title={`Lo está tocando ${file.touchingAgent.name}`}>
+                        ✎ {file.touchingAgent.animal}
+                      </span>
+                    ) : (
+                      file.changed && (
+                        <span className={styles.changed} title="Cambiado">
+                          ✓
+                        </span>
+                      )
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {tab === 'historial' && (
+          <section aria-label="Historial">
+            <h3 className={styles.heading}>Toda la clase</h3>
+            <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
+            {state.log.length > RECENT_LOG && (
+              <button
+                type="button"
+                className={styles.more}
+                onClick={() => setShowAllLog((v) => !v)}
+              >
+                {showAllLog ? 'Ver solo lo último' : `Ver todo (${state.log.length})`}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
     </aside>
   );
 }
@@ -100,19 +149,23 @@ function TaskBlock({
   task,
   state,
   children,
+  bare = false,
 }: {
   task: Task;
   state: ClassroomState;
   children?: ReactNode;
+  /** Sin cabecera, cuando ya la pone quien lo envuelve. */
+  bare?: boolean;
 }) {
   const agent = state.agents.find((a) => a.id === task.agentId);
   const touched = touchedFiles(task);
   return (
     <article className={styles.task} data-testid={`panel-${task.id}`}>
-      <header className={styles.taskHead}>
-        <span aria-hidden="true">{agent?.animal}</span>
-        <strong>{task.id}</strong> {task.title}
-      </header>
+      {!bare && (
+        <header className={styles.taskHead}>
+          <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
+        </header>
+      )}
       {task.description && <p className={styles.description}>{task.description}</p>}
       {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
       {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}
@@ -146,13 +199,14 @@ function ReviewItem({
   const agent = state.agents.find((a) => a.id === task.agentId);
   return (
     <div className={styles.review} data-testid={`revision-${task.id}`}>
-      <details>
+      <details open>
         <summary className={styles.reviewHead}>
           <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
+          <span className={styles.tag}>en revisión</span>
         </summary>
-        <TaskBlock task={task} state={state} />
+        <TaskBlock task={task} state={state} bare />
       </details>
-      <button type="button" onClick={() => onApprove(task.id)}>
+      <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
         Aprobar
       </button>
     </div>

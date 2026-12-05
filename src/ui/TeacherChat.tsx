@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Composer } from './Composer';
+import { Owl } from './Owl';
 import type { TaskDraft } from '../core/teacherBot';
 import type { ChatMessage } from '../useClassroom';
 import styles from './TeacherChat.module.css';
@@ -54,13 +55,17 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
             data-from={message.from}
           >
             {message.from === 'profesor' && (
-              <span className={styles.avatar} aria-hidden="true">
-                🦉
+              <span className={styles.avatar}>
+                <Owl size={20} />
               </span>
             )}
             <div className={styles.bubble}>
+              {message.from === 'profesor' && (
+                <span className={styles.who}>
+                  Profesor Búho · <time>{timeFormat.format(message.at)}</time>
+                </span>
+              )}
               <p className={styles.text}>{message.text}</p>
-              <time className={styles.time}>{timeFormat.format(message.at)}</time>
             </div>
           </li>
         ))}

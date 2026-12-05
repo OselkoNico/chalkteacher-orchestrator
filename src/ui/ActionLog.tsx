@@ -14,7 +14,8 @@ export function ActionLog({ log }: { log: LogEntry[] }) {
     <ol className={styles.list} aria-label="Registro de acciones">
       {latestFirst.map((entry) => (
         <li key={entry.id} className={styles[entry.kind]}>
-          <time className={styles.time}>{timeFormat.format(entry.at)}</time> {entry.text}
+          <time className={styles.time}>{timeFormat.format(entry.at)}</time>
+          <span>{entry.text}</span>
         </li>
       ))}
     </ol>

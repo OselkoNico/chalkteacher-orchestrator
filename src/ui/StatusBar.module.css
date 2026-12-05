@@ -1,0 +1,28 @@
+.status {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px;
+  border-top: 1px solid var(--linea);
+  background: var(--barra);
+  font: 11px var(--letra-mono);
+  color: var(--texto-tenue);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ok {
+  color: var(--tiza-verde);
+}
+
+.idle {
+  color: var(--texto-suave);
+}
+
+.attention {
+  color: var(--tiza-amarilla);
+}
+
+.right {
+  margin-left: auto;
+}

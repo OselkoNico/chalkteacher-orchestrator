@@ -1,78 +1,50 @@
 import type { CSSProperties } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
-import type { Agent, ClassroomState } from '../core/types';
-import type { Classroom } from '../useClassroom';
+import type { Agent, ClassroomState, TaskStatus } from '../core/types';
+import { Owl } from './Owl';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
 export type View = 'profesor' | 'pizarra' | (string & {});
 
 interface Props {
-  classroom: Classroom;
+  state: ClassroomState;
   view: View;
   onSelect: (view: View) => void;
 }
 
 /**
- * Barra lateral: el profesor siempre el primero, con
- * los mandos de la clase; debajo, la pizarra en su propio bloque y los alumnos en el orden del
- * array, que nunca se reordena.
+ * Barra lateral: el profesor siempre el primero; debajo,
+ * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
+ * reordena.
  */
-export function AgentList({ classroom, view, onSelect }: Props) {
-  const { state, paused, setPaused, reset } = classroom;
-  const reviewCount = state.tasks.filter((t) => t.status === 'en_revision').length;
-
+export function AgentList({ state, view, onSelect }: Props) {
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
-      <h1 className={styles.brand}>Chalkteacher</h1>
-
-      <section className={styles.teacher} aria-label="Profesor">
-        <button
-          type="button"
-          className={styles.row}
-          aria-current={view === 'profesor' ? 'page' : undefined}
-          onClick={() => onSelect('profesor')}
-        >
-          <span className={styles.animal} aria-hidden="true">
-            🦉
+      <button
+        type="button"
+        className={styles.teacher}
+        aria-current={view === 'profesor' ? 'page' : undefined}
+        onClick={() => onSelect('profesor')}
+      >
+        <span className={styles.owl}>
+          <Owl />
+        </span>
+        <span className={styles.body}>
+          <span className={styles.teacherName}>Profesor Búho</span>
+          <span className={styles.sub} data-testid="resumen-profesor">
+            <span className={styles.pulse} aria-hidden="true" />
+            {summary(state)}
           </span>
-          <span className={styles.body}>
-            <span className={styles.teacherName}>Profesor Búho</span>
-            <span className={styles.sub} data-testid="resumen-profesor">
-              {summary(state)}
-            </span>
-          </span>
-        </button>
-        <div className={styles.controls}>
-          <button type="button" onClick={() => setPaused(!paused)}>
-            {paused ? '▶ Reanudar' : '⏸ Pausar'}
-          </button>
-          <button type="button" onClick={reset} title="Reiniciar demo">
-            ↺ Reiniciar
-          </button>
-        </div>
-      </section>
+        </span>
+      </button>
 
-      <section className={styles.board} aria-label="Pizarra">
-        <button
-          type="button"
-          className={styles.row}
-          aria-current={view === 'pizarra' ? 'page' : undefined}
-          onClick={() => onSelect('pizarra')}
-        >
-          <span className={styles.icon} aria-hidden="true">
-            ▦
-          </span>
-          <span className={styles.body}>Pizarra</span>
-          {reviewCount > 0 && (
-            <span className={styles.badge} title="Tareas para revisar">
-              {reviewCount}
-            </span>
-          )}
-        </button>
-      </section>
+      <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
 
-      <h2 className={styles.heading}>Alumnos</h2>
+      <h2 className={styles.heading}>
+        <span>Alumnos</span>
+        <span>{state.agents.length} pupitres</span>
+      </h2>
       <ol className={styles.seats} data-testid="pupitres">
         {state.agents.map((agent, index) => (
           <StudentRow
@@ -86,6 +58,68 @@ export function AgentList({ classroom, view, onSelect }: Props) {
         ))}
       </ol>
     </nav>
+  );
+}
+
+/** Columnas de la pizarra agrupadas para que quepan en la barra. */
+const MINI_COLUMNS: { label: string; statuses: TaskStatus[] }[] = [
+  { label: 'hacer', statuses: ['idea', 'programada', 'lista'] },
+  { label: 'marcha', statuses: ['en_marcha'] },
+  { label: 'bloq.', statuses: ['bloqueada'] },
+  { label: 'revisar', statuses: ['en_revision'] },
+];
+
+/** La pizarra en pequeño: cuántas tareas tiene cada IA en cada columna. */
+function MiniBoard({
+  state,
+  current,
+  onSelect,
+}: {
+  state: ClassroomState;
+  current: boolean;
+  onSelect: () => void;
+}) {
+  const open = state.tasks.filter((t) => t.status !== 'terminada').length;
+  return (
+    <button
+      type="button"
+      className={styles.mini}
+      aria-current={current ? 'page' : undefined}
+      onClick={onSelect}
+    >
+      <span className={styles.miniHead}>
+        <span>Pizarra</span>
+        <small>{open} tareas</small>
+      </span>
+      <span className={styles.miniGrid} aria-hidden="true">
+        <span />
+        {MINI_COLUMNS.map((c) => (
+          <span key={c.label} className={styles.miniLabel}>
+            {c.label}
+          </span>
+        ))}
+        {state.providers.map((provider) => [
+          <span key={provider.id} className={styles.miniProvider}>
+            {provider.name}
+          </span>,
+          ...MINI_COLUMNS.map((c) => {
+            const n = state.tasks.filter(
+              (t) => t.providerId === provider.id && c.statuses.includes(t.status),
+            ).length;
+            return (
+              <span
+                key={`${provider.id}-${c.label}`}
+                className={
+                  n === 0 ? styles.zero : c.label === 'revisar' ? styles.review : undefined
+                }
+              >
+                {n}
+              </span>
+            );
+          }),
+        ])}
+      </span>
+    </button>
   );
 }
 
@@ -110,38 +144,54 @@ function StudentRow({
     <li data-testid={`alumno-${agent.id}`}>
       <button
         type="button"
-        className={styles.row}
-        style={{ '--accent': provider?.color ?? agent.color } as CSSProperties}
+        className={styles.student}
+        style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
         aria-label={`Pupitre ${seat}: ${agent.name}`}
         onClick={onSelect}
       >
-        <span className={styles.animal} aria-hidden="true">
+        <span className={styles.avatar} aria-hidden="true">
           {agent.animal}
+          <i className={styles.dot} data-status={status} />
         </span>
         <span className={styles.body}>
           <span className={styles.nameRow}>
             <span>{agent.name}</span>
-            <span className={styles.provider} style={{ color: provider?.color }}>
-              {provider?.name ?? agent.providerId}
-            </span>
-          </span>
-          <span className={styles.model}>
-            {agent.model} · {agent.effort}
+            <span className={styles.provider}>{provider?.name ?? agent.providerId}</span>
           </span>
           <span className={styles.sub}>
-            <span className={styles.dot} data-status={status} aria-hidden="true" />
             <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
-            {task && (
-              <span>
-                {' '}
-                · {task.id} · {task.progress} %
-              </span>
-            )}
+            <span className={styles.detail}>
+              {' · '}
+              {task ? `${task.id} ${task.title}` : `${agent.model} · ${agent.effort}`}
+            </span>
           </span>
         </span>
+        {task && <Ring value={task.progress} />}
       </button>
     </li>
+  );
+}
+
+/** Anillo de progreso de la tarea en marcha. */
+function Ring({ value }: { value: number }) {
+  const r = 8;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className={styles.ring} viewBox="0 0 22 22" role="img" aria-label={`${value} %`}>
+      <circle cx="11" cy="11" r={r} fill="none" stroke="var(--linea-2)" strokeWidth="2.5" />
+      <circle
+        cx="11"
+        cy="11"
+        r={r}
+        fill="none"
+        stroke="var(--tiza-amarilla)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeDasharray={`${(value / 100) * length} ${length}`}
+        transform="rotate(-90 11 11)"
+      />
+    </svg>
   );
 }
 

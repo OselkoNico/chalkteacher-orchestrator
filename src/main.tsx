@@ -1,6 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+// Letras empaquetadas con la app: nada se descarga de internet (la CSP lo impide).
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '@fontsource/kalam/400.css';
+import '@fontsource/kalam/700.css';
+import '@fontsource/cabin-sketch/700.css';
 import './global.css';
 
 const root = document.getElementById('root');
