@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * Barra lateral: el profesor siempre el primero, con
- * los mandos de la clase y la pizarra; debajo, los alumnos en el orden del
+ * los mandos de la clase; debajo, la pizarra en su propio bloque y los alumnos en el orden del
  * array, que nunca se reordena.
  */
 export function AgentList({ classroom, view, onSelect }: Props) {
@@ -41,6 +41,17 @@ export function AgentList({ classroom, view, onSelect }: Props) {
             </span>
           </span>
         </button>
+        <div className={styles.controls}>
+          <button type="button" onClick={() => setPaused(!paused)}>
+            {paused ? '▶ Reanudar' : '⏸ Pausar'}
+          </button>
+          <button type="button" onClick={reset} title="Reiniciar demo">
+            ↺ Reiniciar
+          </button>
+        </div>
+      </section>
+
+      <section className={styles.board} aria-label="Pizarra">
         <button
           type="button"
           className={styles.row}
@@ -57,14 +68,6 @@ export function AgentList({ classroom, view, onSelect }: Props) {
             </span>
           )}
         </button>
-        <div className={styles.controls}>
-          <button type="button" onClick={() => setPaused(!paused)}>
-            {paused ? '▶ Reanudar' : '⏸ Pausar'}
-          </button>
-          <button type="button" onClick={reset} title="Reiniciar demo">
-            ↺ Reiniciar
-          </button>
-        </div>
       </section>
 
       <h2 className={styles.heading}>Alumnos</h2>
