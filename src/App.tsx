@@ -87,6 +87,8 @@ export function App() {
                 agent={student}
                 notes={classroom.studentNotes[student.id] ?? []}
                 onSend={(text) => classroom.sendToStudent(student.id, text)}
+                real={classroom.real}
+                onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
               />
             ) : onBoard ? (
               <Blackboard classroom={classroom} />
@@ -106,12 +108,13 @@ export function App() {
               state={state}
               selectedAgentId={student?.id ?? null}
               onApprove={classroom.approve}
+              real={classroom.real}
             />
           </aside>
         )}
       </div>
 
-      <StatusBar state={state} paused={classroom.paused} />
+      <StatusBar state={state} paused={classroom.paused} clis={classroom.real.clis} />
     </div>
   );
 }

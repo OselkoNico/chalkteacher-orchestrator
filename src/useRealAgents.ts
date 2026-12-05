@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import type { Action } from './core/engine';
+import {
+  AgentDoneMessageSchema,
+  AgentEventMessageSchema,
+  buildPrompt,
+  CliStatusSchema,
+  isRealProvider,
+  type CliStatus,
+  type LiveEvent,
+} from './core/live';
+import type { ClassroomState } from './core/types';
+import { desktopBridge } from './desktop';
+
+/** Lo que ha contado un alumno real en una tarea, en orden. */
+export interface LiveEntry {
+  id: number;
+  event: LiveEvent;
+}
+
+/** Máximo de entradas por tarea que se guardan en memoria. */
+const MAX_LIVE_ENTRIES = 500;
+
+/**
+ * Une el aula con los alumnos reales del proceso principal: lanza el CLI
+ * cuando el motor le da una tarea a un alumno real, recoge lo que cuenta y
+ * avisa al motor cuando termina. En el navegador no hay alumnos reales.
+ */
+export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loaded: boolean) {
+  const bridge = desktopBridge();
+  const [repo, setRepo] = useState<string | null>(null);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [clis, setClis] = useState<CliStatus | null>(null);
+  const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
+  const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
+  const started = useRef(new Set<string>());
+  const nextId = useRef(1);
+
+  useEffect(() => {
+    if (!bridge) return;
+    bridge.getRepo().then(setRepo, () => setRepo(null));
+    bridge.cliStatus().then(
+      (status) => setClis(CliStatusSchema.parse(status)),
+      () => setClis(null),
+    );
+
+    const offEvent = bridge.onAgentEvent((raw) => {
+      const message = AgentEventMessageSchema.safeParse(raw);
+      if (!message.success) return;
+      const { taskId, event } = message.data;
+      send({ type: 'realActivity', now: Date.now(), taskId, event });
+      setLive((all) => {
+        const entries = [...(all[taskId] ?? []), { id: nextId.current++, event }];
+        return { ...all, [taskId]: entries.slice(-MAX_LIVE_ENTRIES) };
+      });
+    });
+    const offDone = bridge.onAgentDone((raw) => {
+      const message = AgentDoneMessageSchema.safeParse(raw);
+      if (!message.success) return;
+      send({ type: 'realFinished', now: Date.now(), ...message.data });
+    });
+    return () => {
+      offEvent();
+      offDone();
+    };
+  }, [bridge, send]);
+
+  // Cada tarea real en marcha que aún no tiene su CLI, lo pone a trabajar. Solo una vez:
+  // una tarea sale de «lanzadas» cuando el estado ya dice que no está en marcha, no
+  // cuando llega el aviso de fin (podría colarse un repintado antiguo y relanzarla).
+  useEffect(() => {
+    if (!bridge || !loaded) return;
+    for (const id of started.current) {
+      if (state.tasks.find((t) => t.id === id)?.status !== 'en_marcha') started.current.delete(id);
+    }
+    for (const task of state.tasks) {
+      if (!task.real || task.status !== 'en_marcha' || started.current.has(task.id)) continue;
+      const agent = state.agents.find((a) => a.id === task.agentId);
+      if (!agent || !task.branch || !isRealProvider(task.providerId)) continue;
+      started.current.add(task.id);
+      bridge
+        .startAgent({
+          taskId: task.id,
+          providerId: task.providerId,
+          branch: task.branch,
+          prompt: buildPrompt(task),
+          effort: agent.effort,
+        })
+        .catch((error: unknown) => {
+          send({
+            type: 'realFinished',
+            now: Date.now(),
+            taskId: task.id,
+            result: { ok: false, summary: null, error: String(error), usage: null, files: [] },
+          });
+        });
+    }
+  }, [bridge, loaded, state, send]);
+
+  const chooseRepo = useCallback(async () => {
+    if (!bridge) return;
+    const picked = await bridge.chooseRepo();
+    setRepo(picked.path);
+    setRepoError(picked.error);
+  }, [bridge]);
+
+  const stop = useCallback((taskId: string) => void bridge?.stopAgent(taskId), [bridge]);
+
+  const patch = useCallback(
+    async (taskId: string) => (bridge ? bridge.taskPatch(taskId) : ''),
+    [bridge],
+  );
+
+  /** Confirma en git los cambios de una tarea real. Devuelve si salió bien. */
+  const confirm = useCallback(
+    async (taskId: string, message: string) => {
+      if (!bridge) return false;
+      const result = await bridge.confirmTask(taskId, message);
+      setTaskErrors((all) => {
+        const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
+        return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo confirmar.' };
+      });
+      return result.ok;
+    },
+    [bridge],
+  );
+
+  return {
+    available: bridge !== undefined,
+    repo,
+    repoError,
+    chooseRepo,
+    clis,
+    live,
+    taskErrors,
+    stop,
+    patch,
+    confirm,
+  };
+}
+
+export type RealAgents = ReturnType<typeof useRealAgents>;

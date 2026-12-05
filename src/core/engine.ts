@@ -1,3 +1,4 @@
+import { RunResultSchema, LiveEventSchema, isRealProvider } from './live';
 import {
   NewProviderInputSchema,
   NewTaskInputSchema,
@@ -18,7 +19,10 @@ export type Action =
   | { type: 'createTask'; now: number; input: unknown }
   | { type: 'activateIdea'; now: number; taskId: string }
   | { type: 'approve'; now: number; taskId: string }
-  | { type: 'addProvider'; now: number; input: unknown };
+  | { type: 'addProvider'; now: number; input: unknown }
+  | { type: 'setAgentReal'; now: number; agentId: string; real: boolean }
+  | { type: 'realActivity'; now: number; taskId: string; event: unknown }
+  | { type: 'realFinished'; now: number; taskId: string; result: unknown };
 
 /** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
 export const MAX_LOG_ENTRIES = 200;
@@ -43,6 +47,15 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'addProvider':
       addProvider(draft, action.input, action.now);
+      break;
+    case 'setAgentReal':
+      setAgentReal(draft, action.agentId, action.real, action.now);
+      break;
+    case 'realActivity':
+      realActivity(draft, action.taskId, action.event);
+      break;
+    case 'realFinished':
+      realFinished(draft, action.taskId, action.result, action.now);
       break;
   }
 
@@ -114,6 +127,11 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     branch: null,
     waitingReason: null,
     createdAt: now,
+    real: false,
+    usage: null,
+    changes: [],
+    summary: null,
+    failure: null,
   };
   draft.tasks.push(task);
 
@@ -131,6 +149,7 @@ function activateIdea(draft: ClassroomState, taskId: string, now: number): void 
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'idea') return;
   task.status = 'lista';
+  task.failure = null;
   addLog(draft, now, 'info', `El profesor activa la idea ${task.id}.`);
 }
 
@@ -167,6 +186,7 @@ function addProvider(draft: ClassroomState, input: unknown, now: number): void {
     speed: 15,
     currentTaskId: null,
     wakeCount: 0,
+    real: false,
   });
   addLog(draft, now, 'info', `Se suma ${name} al aula con un alumno nuevo.`);
 }
@@ -188,7 +208,8 @@ function releaseScheduledTasks(draft: ClassroomState, now: number): void {
 /** Los alumnos falsos avanzan su tarea. Al llegar a 100 la entregan para revisión. */
 function advanceRunningTasks(draft: ClassroomState, now: number): void {
   for (const agent of draft.agents) {
-    if (agent.currentTaskId === null) continue;
+    // Los reales avanzan con lo que cuenta su CLI, no con el reloj.
+    if (agent.currentTaskId === null || agent.real) continue;
     const task = draft.tasks.find((t) => t.id === agent.currentTaskId);
     if (!task || task.status !== 'en_marcha') continue;
 
@@ -266,6 +287,15 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
   task.status = 'en_marcha';
   task.agentId = agent.id;
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
+  task.real = agent.real;
+  task.failure = null;
+  if (agent.real) {
+    // Los archivos y el progreso los irá contando el propio alumno.
+    task.files = [];
+    task.progress = 0;
+    task.usage = null;
+    task.changes = [];
+  }
   agent.currentTaskId = task.id;
   agent.wakeCount += 1;
   addLog(draft, now, 'asignacion', `${agent.name} coge ${task.id} en la rama ${task.branch}.`);
@@ -274,6 +304,102 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
 // ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
+
+// --- Alumnos reales -------------------------------------------------------
+
+/** Solo se cambia de simulado a real (o al revés) con el alumno libre y de una IA que lo admita. */
+function setAgentReal(draft: ClassroomState, agentId: string, real: boolean, now: number): void {
+  const agent = draft.agents.find((a) => a.id === agentId);
+  if (!agent || agent.currentTaskId !== null || agent.real === real) return;
+  if (real && !isRealProvider(agent.providerId)) return;
+  agent.real = real;
+  addLog(
+    draft,
+    now,
+    'info',
+    real
+      ? `${agent.name} pasa a ser un alumno real: sus tareas las hará el CLI de verdad.`
+      : `${agent.name} vuelve a ser simulado.`,
+  );
+}
+
+/** Lo que va contando el alumno real mientras trabaja. */
+function realActivity(draft: ClassroomState, taskId: string, input: unknown): void {
+  const event = LiveEventSchema.safeParse(input);
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!event.success || !task || !task.real || task.status !== 'en_marcha') return;
+
+  if (event.data.kind === 'uso') task.usage = event.data.usage;
+  if (event.data.kind === 'herramienta') {
+    // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
+    task.progress = Math.min(90, task.progress + 3);
+    const path = event.data.target;
+    if (
+      event.data.tool === 'Editar' &&
+      path &&
+      !task.files.includes(path) &&
+      task.files.length < 100
+    ) {
+      task.files.push(path);
+    }
+  }
+}
+
+/** El CLI ha terminado: se entrega para revisar o, si falló, vuelve a ideas. */
+function realFinished(draft: ClassroomState, taskId: string, input: unknown, now: number): void {
+  const result = RunResultSchema.safeParse(input);
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!result.success || !task || !task.real || task.status !== 'en_marcha') return;
+  const agent = draft.agents.find((a) => a.id === task.agentId);
+  if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
+  const name = agent?.name ?? 'El alumno';
+
+  task.usage = result.data.usage ?? task.usage;
+  task.summary = result.data.summary;
+  if (result.data.ok && result.data.files.length > 0) {
+    task.status = 'en_revision';
+    task.progress = 100;
+    task.changes = result.data.files;
+    task.files = result.data.files.map((f) => f.path);
+    addLog(
+      draft,
+      now,
+      'revision',
+      `${name} entrega ${task.id} con cambios reales. Espera tu revisión.`,
+    );
+    return;
+  }
+
+  task.status = 'idea';
+  task.progress = 0;
+  task.failure = result.data.ok
+    ? 'Terminó sin cambiar ningún archivo.'
+    : (result.data.error ?? 'Falló sin explicar por qué.');
+  addLog(
+    draft,
+    now,
+    'info',
+    `${name} no pudo terminar ${task.id}: ${task.failure} Vuelve a ideas; actívala para reintentar.`,
+  );
+}
+
+/**
+ * Al abrir la app no hay ningún CLI trabajando: las tareas reales que estaban
+ * en marcha se quedaron a medias y vuelven a ideas para no lanzarlas dos veces.
+ */
+export function interruptRealTasks(state: ClassroomState, now: number): ClassroomState {
+  const draft = structuredClone(state);
+  for (const task of draft.tasks) {
+    if (!task.real || task.status !== 'en_marcha') continue;
+    const agent = draft.agents.find((a) => a.id === task.agentId);
+    if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
+    task.status = 'idea';
+    task.progress = 0;
+    task.failure = 'La app se cerró mientras trabajaba.';
+    addLog(draft, now, 'info', `${task.id} se quedó a medias al cerrar la app. Vuelve a ideas.`);
+  }
+  return draft;
+}
 
 function addLog(draft: ClassroomState, at: number, kind: LogKind, text: string): void {
   draft.log.push({ id: draft.nextLogId, at, kind, text });
@@ -296,6 +422,7 @@ function providerName(state: ClassroomState, id: string): string {
  * orden según avanza su progreso; los reales informarán de verdad.
  */
 export function touchedFiles(task: Task): string[] {
+  if (task.real) return task.files;
   if (task.status === 'en_revision' || task.status === 'terminada') return task.files;
   if (task.status !== 'en_marcha') return [];
   const count = Math.ceil((task.progress / 100) * task.files.length);

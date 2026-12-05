@@ -14,6 +14,9 @@ export const SCHEMA_VERSION = 1;
 export interface ClassroomStore {
   load(): ClassroomState | null;
   save(state: ClassroomState): void;
+  /** Ajustes sueltos de la app, como la carpeta del repositorio. */
+  getSetting(key: string): string | null;
+  setSetting(key: string, value: string): void;
   close(): void;
 }
 
@@ -76,6 +79,15 @@ export function openStore(file: string): ClassroomStore {
         db.exec('ROLLBACK');
         throw error;
       }
+    },
+
+    getSetting(key) {
+      const row = readValue.get(`ajuste:${key}`);
+      return row && typeof row['valor'] === 'string' ? row['valor'] : null;
+    },
+
+    setSetting(key, value) {
+      writeValue.run(`ajuste:${key}`, value);
     },
 
     close() {

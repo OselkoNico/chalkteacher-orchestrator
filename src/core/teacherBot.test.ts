@@ -225,6 +225,11 @@ describe('archivos tocados', () => {
     branch: null,
     waitingReason: null,
     createdAt: T0,
+    real: false,
+    usage: null,
+    changes: [],
+    summary: null,
+    failure: null,
   };
 
   it('va tocando archivos según avanza', () => {

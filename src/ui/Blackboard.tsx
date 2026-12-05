@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
+import { formatTokens } from '../core/live';
 import styles from './Blackboard.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -112,6 +113,15 @@ function TaskCard({
           <li>A las {timeFormat.format(task.scheduledAt)}</li>
         )}
         {task.waitingReason && <li className={styles.waiting}>Espera: {task.waitingReason}</li>}
+        {task.failure && <li className={styles.waiting}>Falló: {task.failure}</li>}
+        {task.usage && (
+          <li>
+            Tokens:{' '}
+            {formatTokens(
+              task.usage.inputTokens + task.usage.cachedTokens + task.usage.outputTokens,
+            )}
+          </li>
+        )}
         {task.branch && <li className={styles.branch}>{task.branch}</li>}
       </ul>
       {task.status === 'en_marcha' && (
@@ -119,7 +129,7 @@ function TaskCard({
       )}
       {task.status === 'idea' && (
         <button type="button" onClick={() => classroom.activateIdea(task.id)}>
-          Activar
+          {task.failure ? 'Reintentar' : 'Activar'}
         </button>
       )}
       {task.status === 'en_revision' && (

@@ -28,8 +28,17 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'undefined',
     );
     expect(await page.evaluate(() => Object.keys(window.chalk ?? {}).sort())).toEqual([
+      'chooseRepo',
+      'cliStatus',
+      'confirmTask',
+      'getRepo',
       'loadClassroom',
+      'onAgentDone',
+      'onAgentEvent',
       'saveClassroom',
+      'startAgent',
+      'stopAgent',
+      'taskPatch',
     ]);
 
     // Una tarea nueva, preparada con el profesor.

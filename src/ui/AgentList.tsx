@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
+import { formatTokens } from '../core/live';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
 import { Owl } from './Owl';
 import styles from './AgentList.module.css';
@@ -57,7 +58,43 @@ export function AgentList({ state, view, onSelect }: Props) {
           />
         ))}
       </ol>
+
+      <UsageBox state={state} />
     </nav>
+  );
+}
+
+/** Tokens que han gastado los alumnos reales de cada IA en esta aula. */
+function UsageBox({ state }: { state: ClassroomState }) {
+  const rows = state.providers
+    .map((provider) => {
+      const tasks = state.tasks.filter((t) => t.providerId === provider.id && t.usage);
+      const tokens = tasks.reduce(
+        (n, t) =>
+          n + (t.usage ? t.usage.inputTokens + t.usage.cachedTokens + t.usage.outputTokens : 0),
+        0,
+      );
+      return { provider, tokens };
+    })
+    .filter((row) => row.tokens > 0);
+  if (rows.length === 0) return null;
+  const max = Math.max(...rows.map((r) => r.tokens));
+
+  return (
+    <section className={styles.usage} aria-label="Consumo" data-testid="consumo">
+      <h2 className={styles.heading}>
+        <span>Consumo de los alumnos reales</span>
+      </h2>
+      {rows.map(({ provider, tokens }) => (
+        <div key={provider.id} className={styles.usageRow}>
+          <span>{provider.name}</span>
+          <span className={styles.bar}>
+            <i style={{ width: `${(tokens / max) * 100}%`, background: provider.color }} />
+          </span>
+          <em>{formatTokens(tokens)}</em>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -157,7 +194,10 @@ function StudentRow({
         <span className={styles.body}>
           <span className={styles.nameRow}>
             <span>{agent.name}</span>
-            <span className={styles.provider}>{provider?.name ?? agent.providerId}</span>
+            <span className={styles.provider} data-real={agent.real}>
+              {provider?.name ?? agent.providerId}
+              {agent.real && ' · real'}
+            </span>
           </span>
           <span className={styles.sub}>
             <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
