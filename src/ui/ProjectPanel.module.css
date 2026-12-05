@@ -1,27 +1,77 @@
 .panel {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 0.75rem 0.8rem;
 }
 
-.title {
-  font-size: 1rem;
-  color: var(--tiza-amarilla);
+/* Pestañas: Revisar va primero porque es lo que te necesita. */
+.tabs {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 12px;
+  border: 0;
+  border-radius: 0;
+  font-size: 12.5px;
+  color: var(--texto-suave);
+}
+
+.tab:hover {
+  background: transparent;
+  color: var(--texto);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--texto);
+  box-shadow: inset 0 -2px 0 var(--tiza-amarilla);
+}
+
+.badge {
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tiza-amarilla);
+  color: var(--tinta-amarilla);
+  font: 600 10px/16px var(--letra-mono);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+
+.filter {
+  margin: 0;
+  font-size: 12px;
+  color: var(--texto-suave);
 }
 
 .heading {
-  margin-bottom: 0.35rem;
-  font-size: 0.85rem;
-  color: var(--tiza-suave);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  margin: 0 2px 8px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--texto-tenue);
 }
 
 .empty {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--tiza-suave);
+  font-size: 12.5px;
+  color: var(--texto-suave);
 }
 
 .files,
@@ -29,16 +79,15 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-family: ui-monospace, monospace;
-  font-size: 0.75rem;
+  font: 11.5px/1.7 var(--letra-mono);
 }
 
 .file {
   display: flex;
   justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.15rem 0;
-  border-bottom: 1px dotted rgb(243 241 231 / 15%);
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--linea);
 }
 
 .path {
@@ -46,36 +95,41 @@
 }
 
 .changed {
-  color: #b8e0a0;
+  color: var(--tiza-verde);
 }
 
 .task {
-  margin-bottom: 0.5rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid rgb(243 241 231 / 25%);
-  border-radius: 8px;
-  background: var(--pizarra-oscura);
+  margin-bottom: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio);
+  background: var(--superficie);
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 5px;
 }
 
 .task-head {
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .description {
   margin: 0;
-  font-size: 0.78rem;
-  color: var(--tiza-suave);
+  font-size: 12px;
+  color: var(--texto-suave);
 }
 
 .branch {
   margin: 0;
-  font-family: ui-monospace, monospace;
-  font-size: 0.7rem;
+  font: 11.5px var(--letra-mono);
   color: var(--tiza-azul);
   overflow-wrap: anywhere;
+}
+
+.diff {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--fondo);
 }
 
 .touched {
@@ -83,51 +137,82 @@
 }
 
 .pending {
-  color: var(--tiza-suave);
+  color: var(--texto-tenue);
 }
 
 .progress {
   width: 100%;
-  height: 6px;
-  accent-color: var(--tiza-amarilla);
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--linea-2);
+  overflow: hidden;
 }
 
-.task button {
-  align-self: flex-start;
-  font-size: 0.85rem;
+.progress::-webkit-progress-bar {
+  background: var(--linea-2);
 }
 
-.activity {
-  min-height: 0;
+.progress::-webkit-progress-value {
+  background: var(--tiza-amarilla);
+  border-radius: 2px;
 }
 
+.progress::-moz-progress-bar {
+  background: var(--tiza-amarilla);
+}
+
+/* Una entrega para revisar: lo primero del panel, con su brillo de tiza. */
 .review {
-  margin-bottom: 0.5rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--tiza-amarilla);
-  border-radius: 8px;
+  margin-bottom: 10px;
+  padding: 11px 12px;
+  border: 1px solid rgb(244 224 122 / 35%);
+  border-radius: var(--radio);
+  background: var(--superficie);
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 8px;
 }
 
 .review-head {
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 13px;
+}
+
+.tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid rgb(244 224 122 / 45%);
+  border-radius: 999px;
+  font: 10.5px var(--letra-mono);
+  color: var(--tiza-amarilla);
+  white-space: nowrap;
 }
 
 .review details .task {
-  margin: 0.4rem 0 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.review > button {
+.approve {
   align-self: flex-start;
-  padding: 0.1rem 0.6rem;
-  font-size: 0.8rem;
+  padding: 4px 13px;
+  border: 0;
+  background: var(--tiza-amarilla);
+  color: var(--tinta-amarilla);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.approve:hover {
+  background: #f8e994;
 }
 
 .more {
-  margin-top: 0.4rem;
-  padding: 0.1rem 0.6rem;
-  font-size: 0.75rem;
+  margin-top: 8px;
+  padding: 2px 10px;
+  font-size: 12px;
 }

@@ -11,81 +11,90 @@
   overflow-y: auto;
   list-style: none;
   margin: 0;
-  padding: 1.25rem max(1rem, calc((100% - 760px) / 2));
+  padding: 26px max(20px, calc((100% - 700px) / 2)) 10px;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 6px;
 }
 
 .empty {
-  color: var(--tiza-suave);
+  color: var(--texto-suave);
 }
 
 .message {
   display: flex;
-  gap: 0.6rem;
-  margin-top: 0.6rem;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .message p {
   margin: 0;
-  padding-top: 0.15rem;
+  padding-top: 3px;
+  font-size: 14.5px;
+  line-height: 1.6;
 }
 
 .avatar {
-  font-size: 1.4rem;
-  line-height: 1.2;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linea-2);
+  font-size: 15px;
 }
 
 /* Cada herramienta, una línea compacta como en la app de Claude o Codex. */
 .tool {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
-  margin-left: 2.1rem;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid rgb(243 241 231 / 18%);
+  gap: 8px;
+  margin-left: 40px;
+  padding: 5px 10px;
+  border: 1px solid var(--linea);
   border-radius: 8px;
-  background: var(--pizarra-oscura);
-  font-size: 0.82rem;
+  background: var(--superficie);
+  font-size: 12.5px;
 }
 
 .tool-name {
-  color: var(--tiza-suave);
   min-width: 4.5rem;
+  color: var(--texto-suave);
 }
 
 .target {
-  font-family: ui-monospace, monospace;
-  font-size: 0.78rem;
+  font-size: 12px;
+  color: var(--tiza-azul);
   overflow-wrap: anywhere;
 }
 
 .detail {
   margin-left: auto;
-  font-family: ui-monospace, monospace;
-  font-size: 0.72rem;
-  color: var(--tiza-suave);
+  font: 11.5px var(--letra-mono);
+  color: var(--texto-tenue);
   white-space: nowrap;
 }
 
 .tool[data-tool='Editar'] .detail {
-  color: #b8e0a0;
+  color: var(--tiza-verde);
 }
 
 .working {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.6rem 0 0 2.1rem;
-  color: var(--tiza-suave);
-  font-size: 0.85rem;
+  gap: 8px;
+  margin: 12px 0 0 40px;
+  font-size: 13px;
+  color: var(--texto-suave);
 }
 
 .pulse {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  box-shadow: 0 0 8px currentcolor;
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -97,16 +106,17 @@
 
 .mine {
   align-self: flex-end;
-  max-width: 80%;
-  margin-top: 0.6rem;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid rgb(243 241 231 / 30%);
+  max-width: 78%;
+  margin-top: 12px;
+  padding: 9px 13px;
+  border: 1px solid var(--linea-2);
   border-radius: 14px 14px 4px;
-  background: var(--pizarra-clara);
+  background: var(--superficie-2);
 }
 
 .mine p {
   margin: 0;
+  font-size: 14.5px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

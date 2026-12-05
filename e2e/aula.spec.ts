@@ -70,8 +70,10 @@ test.describe('aula', () => {
 
   test('el panel del proyecto enseña archivos y deja aprobar', async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('tab', { name: 'Proyecto' }).click();
     await expect(page.getByTestId('archivos-proyecto')).toContainText('src/portada/Hero.tsx');
 
+    await page.getByRole('tab', { name: /Revisar/ }).click();
     const review = page.getByTestId('panel-revision');
     await expect(review.getByTestId('revision-T1')).toBeVisible({ timeout: 15_000 });
     await review.getByTestId('revision-T1').getByRole('button', { name: 'Aprobar' }).click();

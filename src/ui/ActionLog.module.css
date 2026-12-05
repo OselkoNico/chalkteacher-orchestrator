@@ -4,18 +4,24 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.78rem;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 8px;
 }
 
 .time {
-  color: var(--tiza-suave);
-  font-family: ui-monospace, monospace;
-  font-size: 0.75rem;
+  font: 11px/1.7 var(--letra-mono);
+  color: var(--texto-tenue);
 }
 
 .info {
-  color: var(--tiza);
+  color: var(--texto-suave);
 }
 
 .asignacion {
@@ -23,7 +29,7 @@
 }
 
 .espera {
-  color: var(--tiza-suave);
+  color: var(--texto-tenue);
 }
 
 .revision {
@@ -31,5 +37,5 @@
 }
 
 .fin {
-  color: #b8e0a0;
+  color: var(--tiza-verde);
 }

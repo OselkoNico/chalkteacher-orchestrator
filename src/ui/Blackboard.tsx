@@ -17,50 +17,65 @@ export function Blackboard({ classroom }: { classroom: Classroom }) {
     setNewProvider('');
   }
 
-  return (
-    <div className={styles.blackboard}>
-      {state.providers.map((provider) => (
-        <section
-          key={provider.id}
-          className={styles.section}
-          aria-label={`Sección de ${provider.name}`}
-          data-testid={`seccion-${provider.id}`}
-        >
-          <h2 className={styles.sectionTitle} style={{ color: provider.color }}>
-            {provider.name}
-          </h2>
-          <div className={styles.columns}>
-            {TASK_STATUSES.map((status) => {
-              const tasks = state.tasks.filter(
-                (t) => t.providerId === provider.id && t.status === status,
-              );
-              return (
-                <div key={status} className={styles.column} data-status={status}>
-                  <h3 className={styles.columnTitle}>
-                    {STATUS_LABELS[status]} <span className={styles.count}>{tasks.length}</span>
-                  </h3>
-                  {tasks.map((task) => (
-                    <TaskCard key={task.id} task={task} state={state} classroom={classroom} />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+  const count = (status: Task['status']) => state.tasks.filter((t) => t.status === status).length;
 
-      <form className={styles.addProvider} onSubmit={handleAddProvider}>
-        <label>
-          Añadir otra IA al aula{' '}
-          <input
-            value={newProvider}
-            onChange={(e) => setNewProvider(e.target.value)}
-            placeholder="p. ej. OpenCode"
-            maxLength={30}
-          />
-        </label>
-        <button type="submit">Añadir</button>
-      </form>
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.slate}>
+        {state.providers.map((provider) => (
+          <section
+            key={provider.id}
+            className={styles.section}
+            aria-label={`Sección de ${provider.name}`}
+            data-testid={`seccion-${provider.id}`}
+          >
+            <h2 className={styles.sectionTitle}>
+              {provider.name}
+              <small>
+                {state.agents
+                  .filter((a) => a.providerId === provider.id)
+                  .map((a) => `${a.animal} ${a.name}`)
+                  .join(' · ') || 'sin alumnos todavía'}
+              </small>
+            </h2>
+            <div className={styles.columns}>
+              {TASK_STATUSES.map((status) => {
+                const tasks = state.tasks.filter(
+                  (t) => t.providerId === provider.id && t.status === status,
+                );
+                return (
+                  <div key={status} className={styles.column} data-status={status}>
+                    <h3 className={styles.columnTitle}>
+                      {STATUS_LABELS[status]} <span className={styles.count}>{tasks.length}</span>
+                    </h3>
+                    {tasks.map((task) => (
+                      <TaskCard key={task.id} task={task} state={state} classroom={classroom} />
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+
+        <p className={styles.scribble}>
+          Hoy: {count('en_marcha')} en marcha, {count('en_revision')} para revisar y{' '}
+          {count('bloqueada')} esperando.
+        </p>
+
+        <form className={styles.addProvider} onSubmit={handleAddProvider}>
+          <label>
+            Añadir otra IA al aula{' '}
+            <input
+              value={newProvider}
+              onChange={(e) => setNewProvider(e.target.value)}
+              placeholder="p. ej. OpenCode"
+              maxLength={30}
+            />
+          </label>
+          <button type="submit">Añadir</button>
+        </form>
+      </div>
     </div>
   );
 }

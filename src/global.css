@@ -1,22 +1,52 @@
-/* Paleta del aula: pizarra verde, tiza y marco de madera. */
+/*
+ * Dirección «Tiza nocturna»: el aula de noche. La interfaz es grafito oscuro y
+ * sobrio; la pizarra es la única superficie verde y la única con letra de tiza.
+ * La tiza amarilla es el acento: lo activo, lo que hay que revisar y enviar.
+ */
 :root {
-  --pizarra: #2f4a3a;
-  --pizarra-oscura: #243a2d;
-  --pizarra-clara: #3b5a47;
-  --tiza: #f3f1e7;
-  --tiza-suave: #c9cfc4;
-  --tiza-amarilla: #f6e27f;
+  /* Superficies */
+  --fondo: #0b0f0d;
+  --barra: #0e1311;
+  --superficie: #121916;
+  --superficie-2: #17201c;
+  --linea: rgb(226 236 228 / 8%);
+  --linea-2: rgb(226 236 228 / 14%);
+
+  /* Texto */
+  --texto: #e9eee8;
+  --texto-suave: #8e9a92;
+  --texto-tenue: #5d6a62;
+
+  /* Tizas */
+  --tiza: #f1efe3;
+  --tiza-amarilla: #f4e07a;
+  --tinta-amarilla: #1b1a0e;
   --tiza-rosa: #f2a7b5;
-  --tiza-azul: #a9d6f5;
-  --madera: #8a5a33;
-  --madera-oscura: #5e3a1f;
-  --letra-tiza: 'Chalkboard SE', 'Chalkboard', 'Comic Neue', 'Segoe Print', cursive;
+  --tiza-azul: #9fd3f2;
+  --tiza-verde: #8fdcaa;
+
+  /* La pizarra */
+  --pizarra: #22392c;
+  --pizarra-oscura: #1b2e23;
+  --madera: #2a221b;
+
+  /* Forma */
+  --radio: 10px;
+  --brillo: 0 0 0 1px rgb(244 224 122 / 35%), 0 0 22px -4px rgb(244 224 122 / 45%);
+
+  /* Letras */
+  --letra: 'Geist Variable', system-ui, -apple-system, sans-serif;
+  --letra-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --letra-tiza: 'Kalam', 'Chalkboard SE', cursive;
+  --letra-tiza-titulo: 'Cabin Sketch', 'Kalam', cursive;
 
   color-scheme: dark;
-  font-family: var(--letra-tiza);
-  color: var(--tiza);
-  background: var(--madera-oscura);
-  line-height: 1.4;
+  font-family: var(--letra);
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--fondo);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -30,7 +60,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -38,23 +69,25 @@ select {
 button {
   cursor: pointer;
   background: transparent;
-  border: 2px dashed var(--tiza-suave);
-  border-radius: 8px;
-  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  padding: 0.25rem 0.75rem;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
 }
 
-button:hover,
-button:focus-visible {
-  border-style: solid;
-  border-color: var(--tiza);
+button:hover {
+  background: var(--superficie-2);
+  border-color: rgb(226 236 228 / 22%);
 }
 
 input,
 select {
-  background: var(--pizarra-oscura);
-  border: 1px solid var(--tiza-suave);
-  border-radius: 6px;
-  padding: 0.3rem 0.5rem;
+  background: var(--superficie);
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  padding: 0.3rem 0.55rem;
 }
 
 :focus-visible {
@@ -66,7 +99,15 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: normal;
+  font-weight: 600;
+}
+
+code {
+  font-family: var(--letra-mono);
+}
+
+::selection {
+  background: rgb(244 224 122 / 30%);
 }
 
 @media (prefers-reduced-motion: reduce) {

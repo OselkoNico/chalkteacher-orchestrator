@@ -1,80 +1,117 @@
-.blackboard {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+/* La pizarra: la pieza estrella. Única superficie verde, con marco y letra de tiza. */
+.wrap {
+  height: 100%;
+  padding: 18px 20px 20px;
+}
+
+.slate {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  padding: 16px 22px 18px;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 30% 0%, rgb(255 255 255 / 6%), transparent 55%),
+    linear-gradient(175deg, var(--pizarra), var(--pizarra-oscura));
+  box-shadow:
+    inset 0 0 60px rgb(0 0 0 / 45%),
+    0 0 0 1px rgb(0 0 0 / 50%),
+    0 0 0 7px var(--madera),
+    0 0 0 8px rgb(255 255 255 / 6%);
+  color: var(--tiza);
+  font-family: var(--letra-tiza);
 }
 
 .section {
-  border-bottom: 2px dashed var(--tiza-suave);
-  padding-bottom: 1rem;
+  padding: 8px 0 14px;
+  border-bottom: 2px dashed rgb(241 239 227 / 22%);
 }
 
 .section-title {
-  font-size: 1.4rem;
-  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 8px;
+  font: 700 26px/1.1 var(--letra-tiza-titulo);
+}
+
+.section-title small {
+  font: 400 14px var(--letra-tiza);
+  opacity: 0.65;
 }
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(7, minmax(170px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  gap: 12px;
   overflow-x: auto;
-  padding-bottom: 0.5rem;
+  padding: 10px 0 4px;
 }
 
 .column {
-  min-height: 90px;
-  border-left: 1px solid rgb(243 241 231 / 25%);
-  padding: 0 0.4rem;
+  min-height: 70px;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 10px;
 }
 
 .column-title {
-  font-size: 0.95rem;
-  color: var(--tiza-suave);
+  font-size: 15px;
+  font-weight: 400;
+  opacity: 0.75;
 }
 
 .count {
-  font-size: 0.8rem;
+  font-size: 13px;
+  opacity: 0.6;
 }
 
-/* Las fichas parecen papelitos pegados en la pizarra. */
+/* Las fichas, escritas a tiza dentro de un recuadro dibujado a mano. */
 .card {
-  background: var(--pizarra-clara);
-  border: 1px solid var(--tiza-suave);
-  border-radius: 6px;
-  padding: 0.45rem 0.55rem;
-  font-size: 0.85rem;
+  padding: 8px 10px;
+  border: 1.5px solid rgb(241 239 227 / 55%);
+  border-radius: 6px 9px 7px 8px;
+  background: rgb(255 255 255 / 3%);
+  font-size: 15px;
+  line-height: 1.3;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 4px;
+}
+
+.card[data-status='en_marcha'] {
+  border-color: var(--tiza-amarilla);
+  box-shadow: 0 0 14px -6px var(--tiza-amarilla);
 }
 
 .card[data-status='en_revision'] {
   border-color: var(--tiza-amarilla);
+  border-width: 2px;
 }
 
 .card[data-status='bloqueada'] {
+  border-color: var(--tiza-rosa);
   border-style: dashed;
-  opacity: 0.85;
 }
 
 .card[data-status='terminada'] {
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 .card-head {
   overflow-wrap: anywhere;
 }
 
+.card-head strong {
+  font-weight: 700;
+}
+
 .meta {
   list-style: none;
   margin: 0;
   padding: 0;
-  color: var(--tiza-suave);
-  font-size: 0.78rem;
+  font-size: 13px;
+  opacity: 0.72;
 }
 
 .waiting {
@@ -82,24 +119,78 @@
 }
 
 .branch {
-  font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
 
 .progress {
   width: 100%;
-  accent-color: var(--tiza-amarilla);
+  height: 3px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 15%);
+  overflow: hidden;
+}
+
+.progress::-webkit-progress-bar {
+  background: rgb(255 255 255 / 15%);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--tiza-amarilla);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--tiza-amarilla);
+}
+
+.card button,
+.add-provider button {
+  align-self: flex-start;
+  padding: 1px 12px;
+  border: 1.5px dashed rgb(241 239 227 / 60%);
+  border-radius: 7px;
+  font-family: var(--letra-tiza);
+  font-size: 14px;
+}
+
+.card button:hover,
+.add-provider button:hover {
+  border-style: solid;
+  background: rgb(255 255 255 / 6%);
+}
+
+.description {
+  margin: 0;
+  font-size: 13.5px;
+  opacity: 0.8;
+}
+
+/* Una nota del profesor escrita a mano en la pizarra. */
+.scribble {
+  margin: 18px 0 0;
+  font-size: 20px;
+  opacity: 0.85;
+  transform: rotate(-1deg);
+  transform-origin: left;
 }
 
 .add-provider {
   display: flex;
-  gap: 0.5rem;
+  gap: 10px;
   align-items: center;
   flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 15px;
+  opacity: 0.85;
 }
 
-.description {
-  margin: 0.3rem 0 0;
-  font-size: 0.8rem;
-  color: var(--tiza-suave);
+.add-provider input {
+  margin-left: 6px;
+  border: 0;
+  border-bottom: 1.5px solid rgb(241 239 227 / 50%);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--letra-tiza);
+  font-size: 15px;
 }
