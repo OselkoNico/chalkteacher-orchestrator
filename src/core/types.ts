@@ -1,0 +1,127 @@
+import { z } from 'zod';
+
+/**
+ * Tipos del aula. Cada tipo nace de un esquema de Zod, así el mismo código
+ * sirve para que TypeScript compruebe en compilación y para validar en tiempo
+ * de ejecución lo que llega desde fuera (formularios hoy, agentes mañana).
+ */
+
+export const TASK_STATUSES = [
+  'idea',
+  'programada',
+  'lista',
+  'en_marcha',
+  'bloqueada',
+  'en_revision',
+  'terminada',
+] as const;
+
+export const TaskStatusSchema = z.enum(TASK_STATUSES);
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  idea: 'Idea',
+  programada: 'Programada',
+  lista: 'Lista',
+  en_marcha: 'En marcha',
+  bloqueada: 'Bloqueada',
+  en_revision: 'En revisión',
+  terminada: 'Terminada',
+};
+
+export const EffortSchema = z.enum(['baja', 'media', 'alta']);
+export type Effort = z.infer<typeof EffortSchema>;
+
+/** Una IA (Claude, Codex, OpenCode…). Cada una tiene su sección en la pizarra. */
+export const ProviderSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,30}$/),
+  name: z.string().min(1).max(30),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
+export type Provider = z.infer<typeof ProviderSchema>;
+
+/** Un alumno: un agente (falso en esta fase) de una IA concreta. */
+export const AgentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  animal: z.string(),
+  color: z.string(),
+  providerId: z.string(),
+  model: z.string(),
+  effort: EffortSchema,
+  /** Puntos de progreso que avanza en cada tic. Solo existe en los agentes falsos. */
+  speed: z.number().int().min(1).max(100),
+  currentTaskId: z.string().nullable(),
+  /** Cuántas veces lo ha despertado la app. Esperar no debe sumar nada aquí. */
+  wakeCount: z.number().int().min(0),
+});
+export type Agent = z.infer<typeof AgentSchema>;
+
+export const TaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  providerId: z.string(),
+  /** Alumno elegido por el profesor. Si es null, la coge el primero libre de su IA. */
+  assignedAgentId: z.string().nullable(),
+  /** Alumno que la está haciendo o la hizo. */
+  agentId: z.string().nullable(),
+  status: TaskStatusSchema,
+  dependsOn: z.array(z.string()),
+  /** Zona del proyecto que toca. Dos tareas de la misma zona nunca van a la vez. */
+  zone: z.string(),
+  scheduledAt: z.number().nullable(),
+  progress: z.number().min(0).max(100),
+  branch: z.string().nullable(),
+  /** Por qué está bloqueada, en palabras para la persona. */
+  waitingReason: z.string().nullable(),
+  createdAt: z.number(),
+});
+export type Task = z.infer<typeof TaskSchema>;
+
+export type LogKind = 'info' | 'asignacion' | 'espera' | 'revision' | 'fin';
+
+export interface LogEntry {
+  id: number;
+  at: number;
+  kind: LogKind;
+  text: string;
+}
+
+export interface ClassroomState {
+  providers: Provider[];
+  /** El orden de este array es el orden de los pupitres. Nunca se reordena. */
+  agents: Agent[];
+  tasks: Task[];
+  log: LogEntry[];
+  nextTaskNumber: number;
+  nextLogId: number;
+}
+
+/**
+ * Datos de una tarea nueva tal como llegan del formulario del profesor.
+ * Se validan antes de tocar el estado.
+ */
+export const NewTaskInputSchema = z
+  .object({
+    title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
+    providerId: z.string().min(1),
+    assignedAgentId: z.string().min(1).nullable(),
+    dependsOn: z.array(z.string()).max(10),
+    zone: z.string().trim().min(1, 'Indica la zona del proyecto').max(60),
+    start: z.enum(['idea', 'ahora', 'programada']),
+    scheduledAt: z.number().nullable(),
+  })
+  .refine((t) => t.start !== 'programada' || t.scheduledAt !== null, {
+    message: 'Una tarea programada necesita hora',
+    path: ['scheduledAt'],
+  });
+export type NewTaskInput = z.infer<typeof NewTaskInputSchema>;
+
+export const NewProviderInputSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'El nombre necesita al menos 2 letras')
+    .max(30)
+    .regex(/^[\p{L}\p{N} .-]+$/u, 'Solo letras, números, espacios, puntos y guiones'),
+});

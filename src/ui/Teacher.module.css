@@ -1,0 +1,43 @@
+.teacher {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--tiza-amarilla);
+  border-radius: 12px;
+  background: var(--pizarra-oscura);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 30%);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.mascot {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.speech {
+  flex: 1;
+  min-width: 240px;
+}
+
+.name {
+  font-size: 1.4rem;
+  color: var(--tiza-amarilla);
+}
+
+.bubble {
+  margin: 0.2rem 0 0;
+  color: var(--tiza);
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,99 @@
+.blackboard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.section {
+  border-bottom: 2px dashed var(--tiza-suave);
+  padding-bottom: 1rem;
+}
+
+.section-title {
+  font-size: 1.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(170px, 1fr));
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.column {
+  min-height: 90px;
+  border-left: 1px solid rgb(243 241 231 / 25%);
+  padding: 0 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.column-title {
+  font-size: 0.95rem;
+  color: var(--tiza-suave);
+}
+
+.count {
+  font-size: 0.8rem;
+}
+
+/* Las fichas parecen papelitos pegados en la pizarra. */
+.card {
+  background: var(--pizarra-clara);
+  border: 1px solid var(--tiza-suave);
+  border-radius: 6px;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.card[data-status='en_revision'] {
+  border-color: var(--tiza-amarilla);
+}
+
+.card[data-status='bloqueada'] {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.card[data-status='terminada'] {
+  opacity: 0.6;
+}
+
+.card-head {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--tiza-suave);
+  font-size: 0.78rem;
+}
+
+.waiting {
+  color: var(--tiza-rosa);
+}
+
+.branch {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  width: 100%;
+  accent-color: var(--tiza-amarilla);
+}
+
+.add-provider {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
