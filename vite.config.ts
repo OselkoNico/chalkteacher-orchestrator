@@ -37,7 +37,7 @@ function contentSecurityPolicy(): Plugin {
 // La demo solo escucha en tu propio ordenador (127.0.0.1), nunca en la red local.
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy()],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  server: { host: '127.0.0.1', port: 5174, strictPort: true },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: { assetsInlineLimit: 0 },
   css: { modules: { localsConvention: 'camelCaseOnly' } },

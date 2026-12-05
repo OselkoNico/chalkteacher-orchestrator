@@ -11,15 +11,12 @@ const timeFormat = new Intl.DateTimeFormat('es-ES', {
 export function ActionLog({ log }: { log: LogEntry[] }) {
   const latestFirst = [...log].reverse();
   return (
-    <section className={styles.log} aria-label="Registro de acciones">
-      <h2 className={styles.title}>Registro</h2>
-      <ol className={styles.list} aria-live="polite">
-        {latestFirst.map((entry) => (
-          <li key={entry.id} className={styles[entry.kind]}>
-            <time className={styles.time}>{timeFormat.format(entry.at)}</time> {entry.text}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <ol className={styles.list} aria-label="Registro de acciones">
+      {latestFirst.map((entry) => (
+        <li key={entry.id} className={styles[entry.kind]}>
+          <time className={styles.time}>{timeFormat.format(entry.at)}</time> {entry.text}
+        </li>
+      ))}
+    </ol>
   );
 }

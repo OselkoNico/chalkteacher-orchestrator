@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { reducer } from './core/engine';
+import { answerTeacher, HELP_TEXT } from './core/teacherBot';
 import type { ClassroomState } from './core/types';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
+
+/** Máximo de mensajes que guarda el chat. */
+export const MAX_CHAT_MESSAGES = 200;
+
+export interface ChatMessage {
+  id: number;
+  from: 'tu' | 'profesor';
+  text: string;
+  at: number;
+}
 
 type HookAction = Parameters<typeof reducer>[1] | { type: 'reset'; now: number };
 
@@ -13,13 +24,18 @@ function hookReducer(state: ClassroomState, action: HookAction): ClassroomState 
   return reducer(state, action);
 }
 
+function welcome(now: number): ChatMessage[] {
+  return [{ id: 1, from: 'profesor', text: `¡Hola, Osel! ${HELP_TEXT}`, at: now }];
+}
+
 /**
  * Une el motor puro con React: guarda el estado, avanza el reloj y ofrece las
- * acciones del profesor a los componentes.
+ * acciones del profesor y el chat a los componentes.
  */
 export function useClassroom() {
   const [state, send] = useReducer(hookReducer, undefined, () => createDemoClassroom(Date.now()));
   const [paused, setPaused] = useState(false);
+  const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
 
   useEffect(() => {
     if (paused) return;
@@ -43,12 +59,41 @@ export function useClassroom() {
     (name: string) => send({ type: 'addProvider', now: Date.now(), input: { name } }),
     [],
   );
-  const reset = useCallback(() => send({ type: 'reset', now: Date.now() }), []);
+  const reset = useCallback(() => {
+    const now = Date.now();
+    send({ type: 'reset', now });
+    setChat(welcome(now));
+  }, []);
+
+  /**
+   * Manda un mensaje al profesor. El profesor contesta y, si la frase era una
+   * orden, la pasa al motor, que la vuelve a validar antes de ejecutarla.
+   * En el chat solo hay conversación: los avisos van a la pizarra y al panel.
+   */
+  const sendToTeacher = useCallback(
+    (text: string) => {
+      const now = Date.now();
+      const answer = answerTeacher(state, text);
+      if (answer.command) send({ ...answer.command, now });
+      setChat((current) => {
+        const lastId = current.at(-1)?.id ?? 0;
+        const next: ChatMessage[] = [
+          ...current,
+          { id: lastId + 1, from: 'tu', text: text.trim(), at: now },
+          { id: lastId + 2, from: 'profesor', text: answer.reply, at: now },
+        ];
+        return next.slice(-MAX_CHAT_MESSAGES);
+      });
+    },
+    [state],
+  );
 
   return {
     state,
     paused,
     setPaused,
+    chat,
+    sendToTeacher,
     createTask,
     activateIdea,
     approve,
