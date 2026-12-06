@@ -47,7 +47,7 @@ describe('profesor simulado', () => {
       ['Las pruebas del login pasan.', '¿Quién la hace'],
       ['en login para Claude', '¿Qué archivos puede tocar?'],
       ['src/login/Login.tsx, src/login/login.test.ts', '¿Hay algo que no deba hacer?'],
-      ['No añadir dependencias', '¿Cuánto puede gastar?'],
+      ['No añadir dependencias', '¿Con cuánto esfuerzo?'],
       ['poco', '¿La apunto en la pizarra?'],
     ];
     let draft: TaskDraft | undefined;
@@ -89,7 +89,7 @@ describe('profesor simulado', () => {
     expect(answer.reply).toContain('• Para: 🐧 Pingüino, zona «portada»');
     expect(answer.reply).toContain('• Archivos: los que hagan falta en la zona');
     expect(answer.reply).toContain('• Límites: ninguno');
-    expect(answer.reply).toContain('• Presupuesto: medio');
+    expect(answer.reply).toContain('• Esfuerzo: normal');
   });
 
   it('pide más detalle si la descripción es muy corta y deja cancelar', () => {
@@ -225,6 +225,16 @@ describe('archivos tocados', () => {
     branch: null,
     waitingReason: null,
     createdAt: T0,
+    real: false,
+    usage: null,
+    changes: [],
+    summary: null,
+    model: null,
+    archived: false,
+    sessionId: null,
+    permission: null,
+    usageBefore: null,
+    failure: null,
   };
 
   it('va tocando archivos según avanza', () => {

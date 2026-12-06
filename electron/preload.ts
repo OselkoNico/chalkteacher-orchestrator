@@ -1,13 +1,32 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import { IPC, type DesktopBridge } from './ipc';
 
 /**
  * Lo único que la ventana puede pedir al proceso principal. No se expone
- * ipcRenderer ni nada de Node: solo estas dos funciones.
+ * ipcRenderer ni nada de Node: solo estas funciones. Las suscripciones
+ * entregan solo el mensaje, nunca el evento de Electron.
  */
+function subscribe<T>(channel: string, listener: (message: T) => void): () => void {
+  // La ventana valida cada mensaje con Zod antes de usarlo.
+  const handler = (_event: IpcRendererEvent, message: unknown) => listener(message as T);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
+
 const bridge: DesktopBridge = {
   loadClassroom: () => ipcRenderer.invoke(IPC.load),
   saveClassroom: (state) => ipcRenderer.invoke(IPC.save, state),
+  getRepo: () => ipcRenderer.invoke(IPC.repoGet),
+  chooseRepo: () => ipcRenderer.invoke(IPC.repoChoose),
+  cliStatus: () => ipcRenderer.invoke(IPC.clis),
+  startAgent: (request) => ipcRenderer.invoke(IPC.agentStart, request),
+  stopAgent: (taskId) => ipcRenderer.invoke(IPC.agentStop, taskId),
+  taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
+  confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
+  repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
+  openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
+  onAgentEvent: (listener) => subscribe(IPC.agentEvent, listener),
+  onAgentDone: (listener) => subscribe(IPC.agentDone, listener),
 };
 
 contextBridge.exposeInMainWorld('chalk', bridge);

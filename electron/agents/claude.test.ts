@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { claudeArgs, createClaudeParser } from './claude';
+
+const CWD = '/tmp/aula/T2';
+
+describe('Claude Code', () => {
+  it('edita sin preguntar, nadie contesta permisos y no puede hacer commit', () => {
+    const args = claudeArgs('baja');
+    expect(args).toEqual(
+      expect.arrayContaining(['-p', '--output-format', 'stream-json', '--verbose']),
+    );
+    expect(args.join(' ')).toContain('--permission-mode acceptEdits');
+    expect(args.join(' ')).toContain('--permission-prompts none');
+    expect(args.join(' ')).toContain('--effort low');
+    expect(args[args.indexOf('--disallowedTools') + 1]).toContain('Bash(git commit *)');
+    expect(args).not.toContain('--bare'); // --bare no usa la sesión de tu suscripción
+    expect(args).not.toContain('--dangerously-skip-permissions');
+  });
+
+  it('traduce texto y herramientas y lee el consumo del resultado', () => {
+    const parser = createClaudeParser(CWD);
+    const events = [
+      { type: 'system', subtype: 'init', model: 'claude-opus-5-5' },
+      {
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'text', text: 'Miro el archivo.' },
+            { type: 'tool_use', name: 'Read', input: { file_path: `${CWD}/src/a.ts` } },
+            { type: 'tool_use', name: 'Edit', input: { file_path: `${CWD}/src/a.ts` } },
+            { type: 'tool_use', name: 'Bash', input: { command: 'npm test' } },
+            { type: 'tool_use', name: 'TodoWrite', input: {} },
+            { type: 'tool_use', name: 'Agent', input: { description: 'buscar usos' } },
+          ],
+        },
+      },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } },
+      {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        result: 'He cambiado a.ts.',
+        total_cost_usd: 0.12,
+        usage: {
+          input_tokens: 100,
+          cache_creation_input_tokens: 50,
+          cache_read_input_tokens: 400,
+          output_tokens: 30,
+        },
+        permission_denials: [{ tool_name: 'Bash' }],
+      },
+    ].flatMap((line) => parser.feed(line));
+
+    expect(events).toEqual([
+      { kind: 'modelo', model: 'claude-opus-5-5' },
+      { kind: 'mensaje', text: 'Miro el archivo.' },
+      { kind: 'herramienta', tool: 'Leer', target: 'src/a.ts', detail: '' },
+      { kind: 'herramienta', tool: 'Editar', target: 'src/a.ts', detail: '' },
+      { kind: 'herramienta', tool: 'Terminal', target: 'npm test', detail: '' },
+      { kind: 'herramienta', tool: 'Otra', target: 'Agent', detail: 'buscar usos' },
+      {
+        kind: 'uso',
+        usage: { inputTokens: 150, cachedTokens: 400, outputTokens: 30, costUsd: 0.12 },
+      },
+      { kind: 'aviso', text: 'Se le negaron 1 acciones que habrían necesitado permiso.' },
+    ]);
+    expect(parser.finish(0)).toMatchObject({ ok: true, summary: 'He cambiado a.ts.', error: null });
+  });
+
+  it('sin sesión iniciada, el error del resultado llega tal cual', () => {
+    // Salida real de `claude -p` sin haber iniciado sesión (Claude Code 2.1.337).
+    const parser = createClaudeParser(CWD);
+    parser.feed({ type: 'system', subtype: 'init' });
+    parser.feed({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'Authentication error · Claude Code isn’t signed in',
+      total_cost_usd: 0,
+      usage: {
+        input_tokens: 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        output_tokens: 0,
+      },
+    });
+    expect(parser.finish(1)).toMatchObject({
+      ok: false,
+      error: 'Authentication error · Claude Code isn’t signed in',
+    });
+  });
+
+  it('si el proceso muere sin resultado, lo dice', () => {
+    const parser = createClaudeParser(CWD);
+    expect(parser.finish(143)).toMatchObject({
+      ok: false,
+      error: 'Claude Code terminó con el código 143.',
+    });
+  });
+});
+
+describe('Claude Code y los permisos', () => {
+  it('cuenta lo que se le negó y su sesión, y al aprobar sigue la sesión con esa orden', () => {
+    const parser = createClaudeParser(CWD);
+    parser.feed({ type: 'system', subtype: 'init', session_id: 'sesion-abc-123', model: 'x' });
+    parser.feed({
+      type: 'result',
+      is_error: false,
+      result: 'No pude instalar.',
+      usage: {},
+      permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'npm ci' } }],
+    });
+    expect(parser.finish(0)).toMatchObject({
+      sessionId: 'sesion-abc-123',
+      denied: { tool: 'Bash', command: 'npm ci' },
+    });
+
+    const args = claudeArgs('media', {
+      sessionId: 'sesion-abc-123',
+      permission: { tool: 'Bash', command: 'npm ci', reason: '' },
+    });
+    expect(args.slice(0, 2)).toEqual(['--resume', 'sesion-abc-123']);
+    expect(args[args.indexOf('--allowedTools') + 1]).toContain('Bash(npm ci)');
+    expect(args.join(' ')).toContain('--effort medium');
+  });
+});

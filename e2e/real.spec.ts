@@ -1,0 +1,181 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * El camino de un alumno real en la interfaz, con un puente de escritorio de
+ * mentira: el proceso principal (CLI, git) tiene sus propias pruebas.
+ */
+/** Un puente de escritorio de mentira, con un CLI que contesta solo. */
+async function mockBridge(page: Page) {
+  await page.addInitScript(() => {
+    type Listener = (message: unknown) => void;
+    const events: Listener[] = [];
+    const done: Listener[] = [];
+    const calls: unknown[] = [];
+    (window as unknown as { __calls: unknown[] }).__calls = calls;
+    (window as unknown as { chalk: unknown }).chalk = {
+      loadClassroom: () => Promise.resolve(null),
+      saveClassroom: () => Promise.resolve(),
+      getRepo: () => Promise.resolve('/Users/osel/proyecto'),
+      chooseRepo: () => Promise.resolve({ path: '/Users/osel/proyecto', error: null }),
+      cliStatus: () =>
+        Promise.resolve({
+          codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+          claude: { version: '2.1.337', model: null },
+        }),
+      repoFiles: () => Promise.resolve({ files: ['README.md', 'src/login.ts'], total: 2 }),
+      openFile: () => Promise.resolve(),
+      startAgent: (request: { taskId: string }) => {
+        calls.push(request);
+        const { taskId } = request;
+        const say = (event: unknown) => events.forEach((l) => l({ taskId, event }));
+        setTimeout(() => {
+          say({
+            kind: 'herramienta',
+            tool: 'Terminal',
+            target: 'cat src/login.ts',
+            detail: 'bien',
+          });
+          say({ kind: 'herramienta', tool: 'Editar', target: 'src/login.ts', detail: 'cambiado' });
+          say({ kind: 'mensaje', text: 'He arreglado el login con Enter.' });
+          say({
+            kind: 'uso',
+            usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
+          });
+        }, 200);
+        setTimeout(() => {
+          done.forEach((l) =>
+            l({
+              taskId,
+              result: {
+                ok: true,
+                // En modo permiso, el primer turno se para a pedir «npm ci».
+                ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
+                  ? {
+                      sessionId: 'sesion-abc-123',
+                      permission: { tool: 'Bash', command: 'npm ci', reason: 'para las pruebas' },
+                    }
+                  : {}),
+                summary: 'He arreglado el login con Enter.',
+                error: null,
+                usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
+                files: [{ path: 'src/login.ts', added: 4, removed: 1 }],
+              },
+            }),
+          );
+        }, 600);
+        return Promise.resolve();
+      },
+      stopAgent: () => Promise.resolve(),
+      taskPatch: () => Promise.resolve('+ if (event.key === "Enter") entrar();'),
+      confirmTask: (taskId: string, message: string) => {
+        calls.push({ confirm: taskId, message });
+        return Promise.resolve({ ok: true, error: null });
+      },
+      onAgentEvent: (listener: Listener) => {
+        events.push(listener);
+        return () => undefined;
+      },
+      onAgentDone: (listener: Listener) => {
+        done.push(listener);
+        return () => undefined;
+      },
+    };
+  });
+}
+
+/** Pingüino pasa a real y el profesor le apunta una tarea de login. */
+async function realTaskForPenguin(page: Page) {
+  await page.goto('/');
+
+  // Pingüino (Codex, libre) pasa a ser real.
+  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await expect(page.getByTestId('modo-alumno')).toContainText('Listo para trabajar de verdad');
+  await page.getByTestId('modo-alumno').getByRole('button', { name: 'Real' }).click();
+  await expect(page.getByTestId('modo-alumno')).toContainText('Codex CLI 0.174.0 · gpt-6.2-sol');
+
+  // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  const input = page.getByLabel('Mensaje para el profesor');
+  for (const text of [
+    'Nueva tarea: arreglar el login',
+    'Que el botón de entrar funcione con Enter.',
+    'Las pruebas del login pasan.',
+    'para Codex en login',
+    'los que hagan falta',
+    'nada',
+    'normal',
+    'sí',
+  ]) {
+    await input.fill(text);
+    await input.press('Enter');
+  }
+}
+
+test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await realTaskForPenguin(page);
+
+  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  const transcript = page.getByTestId('transcripcion');
+  await expect(transcript).toContainText('He arreglado el login con Enter.');
+  await expect(transcript).toContainText('src/login.ts');
+
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  // El esfuerzo es el que se pidió en la tarea («normal»), no el del alumno (baja).
+  expect(calls[0]).toMatchObject({ taskId: 'T6', providerId: 'codex', effort: 'media' });
+  expect(JSON.stringify(calls[0])).toContain('No hagas commit');
+
+  const review = page.getByTestId('revision-T6');
+  await expect(review).toContainText('src/login.ts');
+  await expect(review).toContainText('+4');
+  await expect(review).toContainText('20 mil tokens de entrada');
+  await review.getByRole('button', { name: 'Ver cambios' }).click();
+  await expect(review).toContainText('entrar();');
+
+  await expect(page.getByTestId('consumo')).toContainText('Codex');
+
+  // Desde la pizarra, la ficha en revisión lleva a su revisión, aunque el panel esté en otra pestaña.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByRole('button', { name: /^Pizarra/ }).click();
+  await page.getByTestId('tarea-T6').click();
+  await expect(page.getByRole('tab', { name: /Revisar/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(review).toBeVisible();
+
+  await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
+  await expect(review).toHaveCount(0);
+  const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: arreglar el login' });
+});
+
+test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('modo', 'permiso'));
+  await mockBridge(page);
+  await realTaskForPenguin(page);
+
+  // La petición sale en el panel, en su sesión y en su ficha; no en el chat del profesor.
+  const panel = page.getByTestId('panel-permisos');
+  await expect(panel).toContainText('npm ci');
+  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await expect(page.getByTestId('transcripcion')).toContainText('Pide permiso para');
+  await expect(page.getByTestId('pupitres')).toContainText('Esperando');
+
+  await panel.getByRole('button', { name: 'Aprobar' }).click();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+    )
+    .toBe(2);
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(calls[1]).toMatchObject({
+    taskId: 'T6',
+    resume: { sessionId: 'sesion-abc-123', permission: { command: 'npm ci' } },
+  });
+  await expect(page.getByTestId('revision-T6')).toContainText('src/login.ts');
+
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  await expect(page.getByTestId('chat')).not.toContainText('npm ci');
+});

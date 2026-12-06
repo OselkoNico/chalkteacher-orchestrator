@@ -1,15 +1,29 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   net,
   protocol,
   session,
+  shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import { pathToFileURL } from 'node:url';
+import {
+  ConfirmMessageSchema,
+  StartAgentRequestSchema,
+  TaskIdSchema,
+  type LiveEvent,
+  type RunResult,
+} from '../src/core/live';
 import { ClassroomStateSchema } from '../src/core/types';
+import { adoptLoginShellPath, cliStatus, configuredModel } from './agents/cli';
+import { insideRepo, listFiles, repoRoot } from './agents/git';
+import { createAgentManager, type AgentManager } from './agents/manager';
 import { IPC } from './ipc';
 import { openStore, type ClassroomStore } from './store';
 
@@ -18,7 +32,9 @@ import { openStore, type ClassroomStore } from './store';
  * de Electron: la ventana va con sandbox y aislamiento de contexto, sin Node;
  * la interfaz se sirve por un protocolo propio (app://aula) y no por file://;
  * no se abren ventanas nuevas ni se navega fuera; no se conceden permisos;
- * y el IPC solo acepta dos canales, con todo lo que llega validado con Zod.
+ * y el IPC solo acepta sus canales, con todo lo que llega validado con Zod.
+ * Los alumnos reales son los CLI oficiales de cada IA, lanzados sin shell en
+ * su propio worktree; la app nunca lee ni guarda credenciales.
  */
 
 // Los define el plugin de Vite de Electron Forge.
@@ -34,6 +50,14 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let store: ClassroomStore | null = null;
+let agents: AgentManager | null = null;
+
+/** Manda un mensaje a la ventana, si sigue abierta. */
+function toWindow(channel: string, message: unknown): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, message);
+  }
+}
 
 function rendererRoot(): string {
   return path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}`);
@@ -72,16 +96,81 @@ function fromOurPage(event: IpcMainInvokeEvent): boolean {
   return frameUrl !== undefined && isOurUrl(frameUrl);
 }
 
-function registerIpc(classroom: ClassroomStore): void {
-  ipcMain.handle(IPC.load, (event) => {
+/** Registra un canal que solo atiende a la propia interfaz. */
+function handle(channel: string, handler: (...args: unknown[]) => unknown): void {
+  ipcMain.handle(channel, (event, ...args: unknown[]) => {
     if (!fromOurPage(event)) throw new Error('Origen no permitido');
-    return classroom.load();
+    return handler(...args);
   });
-  ipcMain.handle(IPC.save, (event, input: unknown) => {
-    if (!fromOurPage(event)) throw new Error('Origen no permitido');
+}
+
+/** Lo que el sistema ejecutaría al abrirlo con doble clic. */
+const RUNNABLE =
+  /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
+
+function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
+  handle(IPC.load, () => classroom.load());
+  handle(IPC.save, (input) => {
     const parsed = ClassroomStateSchema.safeParse(input);
     if (!parsed.success) throw new Error('Estado del aula no válido');
     classroom.save(parsed.data);
+  });
+
+  handle(IPC.repoGet, () => classroom.getSetting('repo'));
+  handle(IPC.repoChoose, async () => {
+    const window = BrowserWindow.getFocusedWindow();
+    const options = {
+      title: 'Elige el repositorio del proyecto',
+      properties: ['openDirectory' as const],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const folder = picked.filePaths[0];
+    if (picked.canceled || !folder) return { path: classroom.getSetting('repo'), error: null };
+    const root = await repoRoot(folder);
+    if (!root)
+      return { path: classroom.getSetting('repo'), error: 'Esa carpeta no es un repositorio git.' };
+    classroom.setSetting('repo', root);
+    return { path: root, error: null };
+  });
+
+  handle(IPC.repoFiles, async () => {
+    const repo = classroom.getSetting('repo');
+    return repo ? listFiles(repo) : { files: [], total: 0 };
+  });
+  handle(IPC.fileOpen, async (input) => {
+    const repo = classroom.getSetting('repo');
+    const file = repo ? insideRepo(repo, z.string().min(1).max(1000).parse(input)) : null;
+    if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
+    // Nada que se pueda ejecutar se abre: eso solo se enseña en el Finder.
+    if (statSync(file).isDirectory() || RUNNABLE.test(file)) shell.showItemInFolder(file);
+    else {
+      const error = await shell.openPath(file);
+      if (error) shell.showItemInFolder(file);
+    }
+  });
+
+  handle(IPC.clis, () => cliStatus());
+  handle(IPC.agentStart, (input) => {
+    const request = StartAgentRequestSchema.parse(input);
+    manager.start(request);
+  });
+  handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
+  handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
+  handle(IPC.taskConfirm, async (taskId, message) => {
+    try {
+      const done = await manager.confirm(
+        TaskIdSchema.parse(taskId),
+        ConfirmMessageSchema.parse(message),
+      );
+      return { ok: true, error: null, ...done };
+    } catch (error) {
+      return {
+        ok: false,
+        error: String(error instanceof Error ? error.message : error).slice(0, 500),
+      };
+    }
   });
 }
 
@@ -140,8 +229,17 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     lockDown();
     serveRenderer();
-    store = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'));
-    registerIpc(store);
+    const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'));
+    store = classroom;
+    agents = createAgentManager({
+      worktreeRoot: path.join(app.getPath('userData'), 'worktrees'),
+      repo: () => classroom.getSetting('repo'),
+      onEvent: (taskId: string, event: LiveEvent) => toWindow(IPC.agentEvent, { taskId, event }),
+      onDone: (taskId: string, result: RunResult) => toWindow(IPC.agentDone, { taskId, result }),
+      model: configuredModel,
+    });
+    registerIpc(classroom, agents);
+    void adoptLoginShellPath();
     createWindow();
 
     app.on('activate', () => {
@@ -154,6 +252,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    agents?.stopAll();
     store?.close();
     store = null;
   });
