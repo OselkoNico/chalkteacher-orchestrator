@@ -21,7 +21,6 @@ import {
   type RunResult,
 } from '../src/core/live';
 import {
-  DEFAULT_TEACHER,
   TeacherAskSchema,
   TeacherConfigSchema,
   type TeacherResult,
@@ -116,13 +115,14 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
 const RUNNABLE =
   /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
 
+/** El profesor contratado, o null si aún no has contratado a ninguno. */
 function teacherConfig(classroom: ClassroomStore) {
   try {
     const saved = classroom.getSetting('profesor');
     const parsed = TeacherConfigSchema.safeParse(saved ? JSON.parse(saved) : null);
-    return parsed.success ? parsed.data : DEFAULT_TEACHER;
+    return parsed.success ? parsed.data : null;
   } catch {
-    return DEFAULT_TEACHER;
+    return null;
   }
 }
 

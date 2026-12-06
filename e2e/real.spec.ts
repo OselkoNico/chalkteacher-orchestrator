@@ -76,7 +76,11 @@ async function mockBridge(page: Page) {
       },
       // El profesor real de mentira: a la primera ya tiene la ficha lista.
       getTeacherConfig: () =>
-        Promise.resolve({ provider: 'claude', model: 'opus', effort: 'media' }),
+        Promise.resolve(
+          localStorage.getItem('profe') === 'ninguno'
+            ? null
+            : { animal: '🦉', name: 'Búho', provider: 'claude', model: 'opus', effort: 'media' },
+        ),
       setTeacherConfig: (config: unknown) => {
         teacher.push({ config });
         return Promise.resolve();
@@ -220,4 +224,36 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
 
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   await expect(page.getByTestId('chat')).not.toContainText('npm ci');
+});
+
+test('el director contrata al profesor: animal distinto de los alumnos, IA, modelo y esfuerzo', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('profe', 'ninguno'));
+  await mockBridge(page);
+  await page.goto('/');
+
+  const hire = page.getByTestId('contratar');
+  await expect(hire).toContainText('Eres el director de la escuela');
+  // Los animales de los alumnos no se pueden contratar.
+  await expect(hire.getByRole('button', { name: /Zorro/ })).toHaveCount(0);
+  await hire.getByRole('button', { name: /León/ }).click();
+  await hire.getByLabel('IA del profesor').selectOption('codex');
+  await expect(hire.getByLabel('Modelo del profesor')).toHaveValue('gpt-6.2-sol');
+  await hire.getByLabel('Esfuerzo del profesor').selectOption('alta');
+  await hire.getByRole('button', { name: 'Contratar al Profesor León' }).click();
+
+  await expect(page.getByTestId('chat')).toContainText('Soy el Profesor León');
+  await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
+  await expect(page.getByTestId('agente-profesor')).toContainText('Codex');
+  const saved = await page.evaluate(
+    () => (window as unknown as { __teacher: { config?: unknown }[] }).__teacher,
+  );
+  expect(saved[0]?.config).toEqual({
+    animal: '🦁',
+    name: 'León',
+    provider: 'codex',
+    model: 'gpt-6.2-sol',
+    effort: 'alta',
+  });
 });

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import styles from './App.module.css';
 import { useClassroom } from './useClassroom';
+import type { Teacher } from './useTeacher';
 import { AgentList, type View } from './ui/AgentList';
 import { TeacherChat } from './ui/TeacherChat';
 import { StudentTranscript } from './ui/StudentTranscript';
@@ -10,7 +11,7 @@ import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
 import { agentLabel, lastModel, taskEffort } from './core/live';
-import { fichaWho, type Ficha } from './core/teacherBrain';
+import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
 /**
  * Disposición: barra de arriba con los mandos de la
@@ -64,7 +65,13 @@ export function App() {
         }
       >
         <aside className={styles.rail}>
-          <AgentList state={state} view={current} onSelect={setView} real={classroom.real} />
+          <AgentList
+            state={state}
+            view={current}
+            onSelect={setView}
+            real={classroom.real}
+            teacher={classroom.teacher.config}
+          />
         </aside>
         <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
 
@@ -77,8 +84,10 @@ export function App() {
                 </>
               ) : onBoard ? (
                 BOARD_TITLES[boardView].title
+              ) : classroom.teacher.mustHire ? (
+                'Contratar profesor'
               ) : (
-                'Profesor Búho'
+                teacherTitle(classroom.teacher.config)
               )}
             </h2>
             <span className={styles.paneMeta}>
@@ -96,7 +105,7 @@ export function App() {
                   ].join(' · ')
                 : onBoard
                   ? BOARD_TITLES[boardView].meta
-                  : 'Orquestador (simulado)'}
+                  : teacherMeta(classroom.teacher)}
             </span>
             {!onBoard && (
               <button
@@ -138,6 +147,7 @@ export function App() {
                       teacher: classroom.teacher,
                       codexModel: classroom.real.clis?.codex.model ?? null,
                       who: (ficha: Ficha) => fichaWho(state, ficha),
+                      hireable: hireableAnimals(state),
                     }
                   : {})}
               />
@@ -170,4 +180,13 @@ export function App() {
       <StatusBar state={state} paused={classroom.paused} clis={classroom.real.clis} />
     </div>
   );
+}
+
+/** Con qué piensa el profesor, o que es el simulado de la demo. */
+function teacherMeta(teacher: Teacher): string {
+  const { config } = teacher;
+  if (teacher.mustHire) return 'Eres el director de la escuela';
+  if (!config) return 'Orquestador (simulado)';
+  const ai = config.provider === 'claude' ? 'Claude' : 'Codex';
+  return `Orquestador · ${ai} · ${config.model} · esfuerzo ${config.effort}`;
 }

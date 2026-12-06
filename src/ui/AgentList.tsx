@@ -10,7 +10,8 @@ import {
 } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
-import { Owl } from './Owl';
+import { TeacherAvatar } from './TeacherAvatar';
+import { teacherTitle } from '../core/teacherBrain';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
@@ -22,6 +23,8 @@ interface Props {
   onSelect: (view: View) => void;
   /** Los alumnos reales: el modelo de cada CLI y el proyecto donde trabajan. */
   real?: RealAgents;
+  /** El profesor contratado. Sin él (la demo), el búho de siempre. */
+  teacher?: { animal: string; name: string } | null;
 }
 
 /**
@@ -29,7 +32,7 @@ interface Props {
  * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
  * reordena.
  */
-export function AgentList({ state, view, onSelect, real }: Props) {
+export function AgentList({ state, view, onSelect, real, teacher = null }: Props) {
   const clis = real?.clis ?? null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
@@ -40,10 +43,10 @@ export function AgentList({ state, view, onSelect, real }: Props) {
         onClick={() => onSelect('profesor')}
       >
         <span className={styles.owl}>
-          <Owl />
+          <TeacherAvatar animal={teacher?.animal} />
         </span>
         <span className={styles.body}>
-          <span className={styles.teacherName}>Profesor Búho</span>
+          <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
           <span className={styles.sub} data-testid="resumen-profesor">
             <span className={styles.pulse} aria-hidden="true" />
             {summary(state)}
