@@ -6,6 +6,8 @@ import { answerStudent, studentTranscript } from './core/transcript';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
+import { isLocalCommand } from './core/teacherBrain';
+import { useTeacher, type TeacherLine } from './useTeacher';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -18,6 +20,10 @@ export interface ChatMessage {
   from: 'tu' | 'profesor';
   text: string;
   at: number;
+  /** El profesor real contesta en markdown. */
+  markdown?: boolean;
+  /** Con qué modelo pensó y cuánto gastó. */
+  meta?: string;
 }
 
 /** Lo que le escribes a un alumno en su sesión, y lo que contesta. */
@@ -106,6 +112,17 @@ export function useClassroom() {
   );
   const real = useRealAgents(state, send, loaded);
 
+  /** Añade mensajes al chat, sin pasar del máximo. */
+  const say = useCallback((lines: TeacherLine[]) => {
+    const now = Date.now();
+    setChat((current) => {
+      let lastId = current.at(-1)?.id ?? 0;
+      const added = lines.map((line) => ({ ...line, id: ++lastId, at: now }));
+      return [...current, ...added].slice(-MAX_CHAT_MESSAGES);
+    });
+  }, []);
+  const teacher = useTeacher(state, send, real.repo, say);
+
   /** Aprobar una tarea real es confirmar sus cambios en su rama; si git falla, no se aprueba. */
   const approve = useCallback(
     (taskId: string) => {
@@ -145,8 +162,9 @@ export function useClassroom() {
     send({ type: 'reset', now });
     setChat(welcome(now));
     setDraft(null);
+    teacher.forget();
     setStudentNotes({});
-  }, []);
+  }, [teacher]);
 
   /**
    * Manda un mensaje al profesor. Si la conversación termina en una orden, el
@@ -156,6 +174,22 @@ export function useClassroom() {
   const sendToTeacher = useCallback(
     (text: string) => {
       const now = Date.now();
+      // Con el profesor real, lo que el código sabe hacer no gasta tokens y la
+      // ficha se confirma o se cancela sin preguntar al modelo.
+      if (teacher.available && !isLocalCommand(text)) {
+        const plain = text.trim().toLowerCase();
+        if (teacher.ficha && /^(cancela|cancelar|olvídalo|olvidalo|déjalo|dejalo)\b/.test(plain)) {
+          teacher.cancel();
+          return;
+        }
+        if (teacher.ready && /^(sí|si|vale|ok|adelante|apúntala|apuntala)\b/.test(plain)) {
+          say([{ from: 'tu', text: text.trim() }]);
+          teacher.confirm();
+          return;
+        }
+        if (!teacher.thinking) void teacher.ask(text);
+        return;
+      }
       const answer = answerTeacher(state, text, draft ?? undefined);
       if (answer.command) send({ ...answer.command, now });
       setDraft(answer.draft ?? null);
@@ -169,7 +203,7 @@ export function useClassroom() {
         return next.slice(-MAX_CHAT_MESSAGES);
       });
     },
-    [state, draft],
+    [state, draft, teacher, say],
   );
 
   /** Manda un mensaje a la sesión de un alumno. En la maqueta contesta solo. */
@@ -198,6 +232,7 @@ export function useClassroom() {
     setPaused,
     chat,
     draft,
+    teacher,
     sendToTeacher,
     activateIdea,
     approve,

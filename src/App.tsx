@@ -10,6 +10,7 @@ import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
 import { agentLabel, lastModel, taskEffort } from './core/live';
+import { fichaWho, type Ficha } from './core/teacherBrain';
 
 /**
  * Disposición: barra de arriba con los mandos de la
@@ -132,6 +133,13 @@ export function App() {
                 chat={classroom.chat}
                 draft={classroom.draft}
                 onSend={classroom.sendToTeacher}
+                {...(classroom.real.available
+                  ? {
+                      teacher: classroom.teacher,
+                      codexModel: classroom.real.clis?.codex.model ?? null,
+                      who: (ficha: Ficha) => fichaWho(state, ficha),
+                    }
+                  : {})}
               />
             )}
           </div>

@@ -25,6 +25,11 @@ const bridge: DesktopBridge = {
   confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
   repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
   openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
+  askTeacher: (request) => ipcRenderer.invoke(IPC.teacherAsk, request),
+  stopTeacher: () => ipcRenderer.invoke(IPC.teacherStop),
+  getTeacherConfig: () => ipcRenderer.invoke(IPC.teacherConfigGet),
+  setTeacherConfig: (config) => ipcRenderer.invoke(IPC.teacherConfigSet, config),
+  onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),
   onAgentEvent: (listener) => subscribe(IPC.agentEvent, listener),
   onAgentDone: (listener) => subscribe(IPC.agentDone, listener),
 };
