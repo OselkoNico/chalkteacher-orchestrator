@@ -17,6 +17,12 @@ import { agentLabel, lastModel, taskEffort } from './core/live';
  * principal), un panel estrecho del proyecto que se puede ocultar y una barra
  * de estado abajo. La pizarra ocupa todo el centro y pliega el panel.
  */
+const BOARD_TITLES = {
+  pizarra: { title: 'Pizarra', meta: 'Una sección por IA' },
+  ideas: { title: 'Baúl de ideas', meta: 'Ideas de todas las IA, sin arrancar' },
+  programadas: { title: 'Programadas', meta: 'Pasan solas a la pizarra a su hora' },
+} as const;
+
 export function App() {
   const classroom = useClassroom();
   const { state } = classroom;
@@ -35,8 +41,10 @@ export function App() {
 
   // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
   const student = state.agents.find((a) => a.id === view);
-  const current: View = student || view === 'pizarra' ? view : 'profesor';
-  const onBoard = current === 'pizarra';
+  const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
+  const boardView = boardViews.find((v) => v === view);
+  const current: View = student || boardView ? view : 'profesor';
+  const onBoard = boardView !== undefined;
   const panelVisible = showPanel && !onBoard;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
@@ -67,7 +75,7 @@ export function App() {
                   <span aria-hidden="true">{student.animal}</span> {student.name}
                 </>
               ) : onBoard ? (
-                'Pizarra'
+                BOARD_TITLES[boardView].title
               ) : (
                 'Profesor Búho'
               )}
@@ -86,7 +94,7 @@ export function App() {
                     studentTask?.branch ?? 'sin rama',
                   ].join(' · ')
                 : onBoard
-                  ? 'Una sección por IA'
+                  ? BOARD_TITLES[boardView].meta
                   : 'Orquestador (simulado)'}
             </span>
             {!onBoard && (
@@ -118,7 +126,7 @@ export function App() {
                 onAnswerPermission={classroom.answerPermission}
               />
             ) : onBoard ? (
-              <Blackboard classroom={classroom} onReview={openReview} />
+              <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
             ) : (
               <TeacherChat
                 chat={classroom.chat}

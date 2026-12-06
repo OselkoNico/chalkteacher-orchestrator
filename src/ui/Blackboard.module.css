@@ -283,15 +283,7 @@
   border-style: solid;
 }
 
-/* Debajo de las IA: el baúl de ideas y las programadas, con fichas en rejilla ancha. */
-.trays {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 18px;
-  padding: 14px 0 10px;
-  border-bottom: 2px dashed rgb(241 239 227 / 22%);
-}
-
+/* El baúl de ideas y las programadas: bandejas aparte, con fichas en rejilla ancha. */
 .tray {
   min-width: 0;
 }
@@ -313,10 +305,8 @@
 
 .tray-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
-  max-height: min(40vh, 340px);
-  overflow-y: auto;
   align-items: start;
 }
 

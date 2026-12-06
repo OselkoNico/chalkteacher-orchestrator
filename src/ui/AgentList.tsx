@@ -54,6 +54,22 @@ export function AgentList({ state, view, onSelect, real }: Props) {
       {real?.available && <ProjectPicker real={real} />}
 
       <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
+      <div className={styles.trays}>
+        <TrayButton
+          label="Baúl de ideas"
+          count={state.tasks.filter((t) => t.status === 'idea' && !t.archived).length}
+          detail="sin arrancar"
+          current={view === 'ideas'}
+          onSelect={() => onSelect('ideas')}
+        />
+        <TrayButton
+          label="Programadas"
+          count={state.tasks.filter((t) => t.status === 'programada' && !t.archived).length}
+          detail={nextScheduled(state)}
+          current={view === 'programadas'}
+          onSelect={() => onSelect('programadas')}
+        />
+      </div>
 
       <h2 className={styles.heading}>
         <span>Alumnos</span>
@@ -114,11 +130,55 @@ function UsageBox({ state }: { state: ClassroomState }) {
 
 /** Columnas de la pizarra agrupadas para que quepan en la barra. */
 const MINI_COLUMNS: { label: string; statuses: TaskStatus[] }[] = [
-  { label: 'hacer', statuses: ['idea', 'programada', 'lista'] },
+  { label: 'lista', statuses: ['lista'] },
   { label: 'marcha', statuses: ['en_marcha'] },
   { label: 'bloq.', statuses: ['bloqueada'] },
   { label: 'revisar', statuses: ['en_revision'] },
 ];
+
+const nextFormat = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Cuándo arranca la próxima programada. */
+function nextScheduled(state: ClassroomState): string {
+  const next = state.tasks
+    .filter((t) => t.status === 'programada' && !t.archived && t.scheduledAt !== null)
+    .reduce<number | null>((min, t) => Math.min(min ?? Infinity, t.scheduledAt ?? Infinity), null);
+  return next === null ? 'ninguna en cola' : `la próxima, ${nextFormat.format(next)}`;
+}
+
+/** Una bandeja aparte de la pizarra (ideas o programadas), con su contador. */
+function TrayButton({
+  label,
+  count,
+  detail,
+  current,
+  onSelect,
+}: {
+  label: string;
+  count: number;
+  detail: string;
+  current: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.tray}
+      aria-current={current ? 'page' : undefined}
+      onClick={onSelect}
+    >
+      <span className={styles.trayHead}>
+        <span>{label}</span>
+        <span className={count === 0 ? styles.zero : undefined}>{count}</span>
+      </span>
+      <small>{count === 0 ? 'vacío' : detail}</small>
+    </button>
+  );
+}
 
 /** La pizarra en pequeño: cuántas tareas tiene cada IA en cada columna. */
 function MiniBoard({
@@ -130,7 +190,9 @@ function MiniBoard({
   current: boolean;
   onSelect: () => void;
 }) {
-  const open = state.tasks.filter((t) => t.status !== 'terminada').length;
+  const open = state.tasks.filter((t) =>
+    MINI_COLUMNS.some((c) => c.statuses.includes(t.status)),
+  ).length;
   return (
     <button
       type="button"
