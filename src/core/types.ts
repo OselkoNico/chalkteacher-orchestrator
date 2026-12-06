@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PermissionSchema } from './permissions';
 
 /**
  * Tipos del aula. Cada tipo nace de un esquema de Zod, así el mismo código
@@ -29,12 +30,30 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   terminada: 'Terminada',
 };
 
-/** Cuánto puede gastar un alumno en una tarea. Con agentes reales se traducirá a pasos y tokens. */
+/** Cuánto esfuerzo pone el alumno en una tarea («poco», «normal», «mucho»). Con un alumno real es el esfuerzo de su CLI. */
 export const BudgetSchema = z.enum(['bajo', 'medio', 'alto']);
 export type Budget = z.infer<typeof BudgetSchema>;
 
 export const EffortSchema = z.enum(['baja', 'media', 'alta']);
 export type Effort = z.infer<typeof EffortSchema>;
+
+/** Tokens que ha gastado un alumno real en una tarea, según su propio CLI. */
+export const UsageSchema = z.object({
+  inputTokens: z.number().int().min(0),
+  cachedTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+  /** Coste estimado que da el CLI de Claude. Con suscripción es orientativo. */
+  costUsd: z.number().min(0).nullable(),
+});
+export type Usage = z.infer<typeof UsageSchema>;
+
+/** Un archivo cambiado de verdad en la rama de una tarea, con líneas añadidas y quitadas. */
+export const FileChangeSchema = z.object({
+  path: z.string().min(1).max(500),
+  added: z.number().int().min(0),
+  removed: z.number().int().min(0),
+});
+export type FileChange = z.infer<typeof FileChangeSchema>;
 
 /** Una IA (Claude, Codex, OpenCode…). Cada una tiene su sección en la pizarra. */
 export const ProviderSchema = z.object({
@@ -44,7 +63,7 @@ export const ProviderSchema = z.object({
 });
 export type Provider = z.infer<typeof ProviderSchema>;
 
-/** Un alumno: un agente (falso en esta fase) de una IA concreta. */
+/** Un alumno: un agente de una IA concreta, simulado o real (su CLI oficial). */
 export const AgentSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -58,6 +77,8 @@ export const AgentSchema = z.object({
   currentTaskId: z.string().nullable(),
   /** Cuántas veces lo ha despertado la app. Esperar no debe sumar nada aquí. */
   wakeCount: z.number().int().min(0),
+  /** Si es real, sus tareas las hace el CLI de su IA en tu repositorio. */
+  real: z.boolean().default(false),
 });
 export type Agent = z.infer<typeof AgentSchema>;
 
@@ -88,6 +109,26 @@ export const TaskSchema = z.object({
   /** Por qué está bloqueada, en palabras para la persona. */
   waitingReason: z.string().nullable(),
   createdAt: z.number(),
+  /** La hizo (o la está haciendo) un alumno real. */
+  real: z.boolean().default(false),
+  /** Tokens gastados, si la hizo un alumno real. */
+  usage: UsageSchema.nullable().default(null),
+  /** Cambios reales en su rama al entregarla. */
+  changes: z.array(FileChangeSchema).max(500).default([]),
+  /** Resumen final del alumno real. */
+  summary: z.string().max(16_000).nullable().default(null),
+  /** Modelo con el que la hizo el alumno real, según su CLI. */
+  model: z.string().max(80).nullable().default(null),
+  /** Terminada y quitada de la pizarra; se guarda en el historial. */
+  archived: z.boolean().default(false),
+  /** Sesión del CLI en la que trabajó, para seguirla tras un permiso. */
+  sessionId: z.string().max(80).nullable().default(null),
+  /** Permiso que pidió al pararse: pendiente de tu respuesta, o aprobado y siguiendo. */
+  permission: PermissionSchema.nullable().default(null),
+  /** Tokens de los turnos anteriores, cuando sigue tras un permiso. */
+  usageBefore: UsageSchema.nullable().default(null),
+  /** Por qué falló el último intento, si falló. */
+  failure: z.string().max(2000).nullable().default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

@@ -50,6 +50,9 @@ test.describe('aula', () => {
     await expect(page.getByTestId('borrador-tarea')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Pizarra/ }).click();
+    // Las fichas salen plegadas; el detalle se despliega.
+    await expect(page.getByTestId('tarea-T6')).not.toContainText('avise si falla');
+    await page.getByRole('button', { name: 'Ver detalles de T6' }).click();
     await expect(page.getByTestId('tarea-T6')).toContainText('avise si falla');
   });
 

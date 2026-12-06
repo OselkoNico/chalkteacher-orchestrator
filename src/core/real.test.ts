@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { createEmptyClassroom } from './demo';
+import { interruptRealTasks, reducer, touchedFiles, type Action } from './engine';
+import { agentLabel, agentModel, buildPrompt, formatTokens, type RunResult } from './live';
+import type { ClassroomState } from './types';
+
+const T0 = 1_000_000;
+
+function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
+  return actions.reduce(reducer, state);
+}
+
+/** Aula vacía con Tortuga (Codex) como alumna real y una tarea para ella. */
+function realClassroom(): ClassroomState {
+  return run(
+    createEmptyClassroom(),
+    { type: 'setAgentReal', now: T0, agentId: 'codex-1', real: true },
+    {
+      type: 'createTask',
+      now: T0,
+      input: {
+        title: 'Cambiar el saludo',
+        description: 'Que salude a Osel.',
+        doneWhen: 'Las pruebas pasan.',
+        limits: 'No toques el CSS.',
+        providerId: 'codex',
+        assignedAgentId: 'codex-1',
+        dependsOn: [],
+        zone: 'portada',
+        start: 'ahora',
+        scheduledAt: null,
+      },
+    },
+  );
+}
+
+const ok: RunResult = {
+  ok: true,
+  summary: 'He cambiado el saludo.',
+  error: null,
+  usage: { inputTokens: 100, cachedTokens: 50, outputTokens: 10, costUsd: null },
+  files: [{ path: 'saludo.ts', added: 1, removed: 1 }],
+  sessionId: 'sesion-123',
+  permission: null,
+};
+
+describe('alumnos reales en el motor', () => {
+  it('solo se hace real a un alumno libre de una IA que lo admite', () => {
+    let state = createEmptyClassroom();
+    state = run(state, { type: 'setAgentReal', now: T0, agentId: 'codex-1', real: true });
+    expect(state.agents.find((a) => a.id === 'codex-1')?.real).toBe(true);
+
+    state = run(state, {
+      type: 'addProvider',
+      now: T0,
+      input: { name: 'OpenCode' },
+    });
+    state = run(state, { type: 'setAgentReal', now: T0, agentId: 'opencode-1', real: true });
+    expect(state.agents.find((a) => a.id === 'opencode-1')?.real).toBe(false);
+  });
+
+  it('su tarea no avanza con el reloj, sino con lo que cuenta el CLI', () => {
+    let state = realClassroom();
+    const t = () => state.tasks[0];
+    expect(t()).toMatchObject({ status: 'en_marcha', real: true, files: [], progress: 0 });
+
+    state = run(state, { type: 'tick', now: T0 + 1000 }, { type: 'tick', now: T0 + 2000 });
+    expect(t()?.progress).toBe(0);
+
+    state = run(
+      state,
+      {
+        type: 'realActivity',
+        now: T0,
+        taskId: 'T1',
+        event: { kind: 'herramienta', tool: 'Editar', target: 'saludo.ts', detail: '' },
+      },
+      {
+        type: 'realActivity',
+        now: T0,
+        taskId: 'T1',
+        event: { kind: 'uso', usage: ok.usage },
+      },
+    );
+    expect(t()).toMatchObject({ progress: 3, files: ['saludo.ts'], usage: ok.usage });
+    const current = t();
+    if (!current) throw new Error('Falta T1');
+    expect(touchedFiles(current)).toEqual(['saludo.ts']);
+
+    // Un CLI no puede colar eventos raros.
+    state = run(state, { type: 'realActivity', now: T0, taskId: 'T1', event: { kind: 'x' } });
+    expect(t()?.progress).toBe(3);
+  });
+
+  it('al terminar bien se entrega con sus cambios reales', () => {
+    const state = run(realClassroom(), { type: 'realFinished', now: T0, taskId: 'T1', result: ok });
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_revision',
+      progress: 100,
+      changes: ok.files,
+      summary: 'He cambiado el saludo.',
+    });
+    expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
+  });
+
+  it('si termina bien sin tocar archivos, entrega su informe para revisar', () => {
+    const report =
+      '## Revisión\n\n| Prioridad | Cambio |\n|---|---|\n| Alta | Validar `JWT_SECRET` |';
+    const state = run(
+      realClassroom(),
+      {
+        type: 'realActivity',
+        now: T0,
+        taskId: 'T1',
+        event: { kind: 'modelo', model: 'gpt-6.2-sol' },
+      },
+      {
+        type: 'realFinished',
+        now: T0,
+        taskId: 'T1',
+        result: { ...ok, summary: report, files: [] },
+      },
+    );
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_revision',
+      changes: [],
+      failure: null,
+      summary: report,
+      model: 'gpt-6.2-sol',
+    });
+  });
+
+  it('un informe que se dio por fallo en una versión anterior pasa a revisar al abrir', () => {
+    const failed = run(realClassroom(), {
+      type: 'realFinished',
+      now: T0,
+      taskId: 'T1',
+      result: { ...ok, files: [] },
+    });
+    // Así lo dejaba la versión anterior.
+    const old = structuredClone(failed);
+    Object.assign(old.tasks[0] ?? {}, {
+      status: 'idea',
+      progress: 0,
+      failure: 'Terminó sin cambiar ningún archivo.',
+    });
+    expect(interruptRealTasks(old, T0).tasks[0]).toMatchObject({
+      status: 'en_revision',
+      failure: null,
+    });
+  });
+
+  it('si falla o no deja nada, vuelve a ideas con el motivo y se puede reintentar', () => {
+    let state = run(realClassroom(), {
+      type: 'realFinished',
+      now: T0,
+      taskId: 'T1',
+      result: { ...ok, ok: false, error: 'Sin cuota', files: [] },
+    });
+    expect(state.tasks[0]).toMatchObject({ status: 'idea', failure: 'Sin cuota' });
+
+    state = run(state, { type: 'activateIdea', now: T0, taskId: 'T1' });
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', failure: null });
+
+    state = run(state, {
+      type: 'realFinished',
+      now: T0,
+      taskId: 'T1',
+      result: { ...ok, summary: '  ', files: [] },
+    });
+    expect(state.tasks[0]?.failure).toBe('Terminó sin cambiar ningún archivo ni dejar informe.');
+  });
+
+  it('al abrir la app, lo que se quedó a medias no se relanza solo', () => {
+    const state = interruptRealTasks(realClassroom(), T0);
+    expect(state.tasks[0]).toMatchObject({
+      status: 'idea',
+      failure: 'La app se cerró mientras trabajaba.',
+    });
+    expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
+  });
+});
+
+describe('agente y modelo de cada alumno', () => {
+  const clis = {
+    codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+    claude: { version: '3.1.0', model: null },
+  };
+
+  it('un alumno real enseña su CLI y el modelo con el que trabaja', () => {
+    const state = realClassroom();
+    const tortuga = state.agents.find((a) => a.id === 'codex-1');
+    const zorro = state.agents.find((a) => a.id === 'claude-1');
+    if (!tortuga || !zorro) throw new Error('Faltan alumnos');
+    expect(agentLabel(tortuga, 'Codex', clis)).toBe('Codex · gpt-6.2-sol');
+    expect(agentLabel(tortuga, 'Codex', clis, null, null, 'media')).toBe(
+      'Codex · gpt-6.2-sol · esfuerzo media',
+    );
+    // Lo que dijo el CLI en la tarea manda sobre la configuración.
+    expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');
+    expect(agentModel({ ...zorro, real: true }, clis)).toMatch(/^modelo por defecto/);
+    expect(agentModel({ ...zorro, real: true }, clis, null, 'claude-opus-5-5')).toBe(
+      'claude-opus-5-5',
+    );
+    // Uno simulado conserva el modelo inventado de la demo.
+    expect(agentModel(zorro, clis)).toBe(zorro.model);
+  });
+});
+
+describe('el encargo para el CLI', () => {
+  it('lleva lo que pediste y las reglas, sin relleno', () => {
+    const state = realClassroom();
+    const first = state.tasks[0];
+    if (!first) throw new Error('Falta T1');
+    const prompt = buildPrompt(first);
+    expect(prompt).toContain('Tarea T1: Cambiar el saludo');
+    expect(prompt).toContain('Que salude a Osel.');
+    expect(prompt).toContain('Está terminada cuando: Las pruebas pasan.');
+    expect(prompt).toContain('Límites: No toques el CSS.');
+    expect(prompt).toContain('No hagas commit');
+    expect(prompt.length).toBeLessThan(1000);
+  });
+
+  it('los tokens se leen en corto', () => {
+    expect(formatTokens(950)).toBe('950');
+    expect(formatTokens(12_345)).toBe('12,3 mil');
+    expect(formatTokens(2_500_000)).toBe('2,5 M');
+  });
+});

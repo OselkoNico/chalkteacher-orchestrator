@@ -1,16 +1,54 @@
+import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
 import type { ClassroomState } from '../src/core/types';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
 export const IPC = {
   load: 'aula:cargar',
   save: 'aula:guardar',
+  repoGet: 'repo:obtener',
+  repoChoose: 'repo:elegir',
+  clis: 'clis:estado',
+  agentStart: 'alumno:empezar',
+  agentStop: 'alumno:parar',
+  taskPatch: 'tarea:cambios',
+  taskConfirm: 'tarea:confirmar',
+  repoFiles: 'repo:archivos',
+  fileOpen: 'archivo:abrir',
+  /** Del proceso principal a la ventana. */
+  agentEvent: 'alumno:evento',
+  agentDone: 'alumno:fin',
 } as const;
 
 /**
- * Lo que la ventana puede pedir al proceso principal. Lo que devuelve
- * `loadClassroom` se valida en la ventana antes de usarlo.
+ * Lo que la ventana puede pedir al proceso principal. Todo lo que llega en
+ * los dos sentidos se valida con Zod antes de usarlo.
  */
 export interface DesktopBridge {
   loadClassroom(): Promise<unknown>;
   saveClassroom(state: ClassroomState): Promise<void>;
+  /** Carpeta del repositorio donde trabajan los alumnos reales. */
+  getRepo(): Promise<string | null>;
+  /** Abre el selector de carpetas. Devuelve la raíz del repositorio elegido. */
+  chooseRepo(): Promise<{ path: string | null; error: string | null }>;
+  cliStatus(): Promise<CliStatus>;
+  startAgent(request: StartAgentRequest): Promise<void>;
+  stopAgent(taskId: string): Promise<void>;
+  taskPatch(taskId: string): Promise<string>;
+  /** Confirma en su rama y quita su carpeta. Dice el commit, la rama y tu rama actual. */
+  confirmTask(
+    taskId: string,
+    message: string,
+  ): Promise<{
+    ok: boolean;
+    error: string | null;
+    commit?: string | null;
+    branch?: string;
+    base?: string | null;
+  }>;
+  /** Los archivos del repositorio elegido, relativos a su raíz. */
+  repoFiles(): Promise<{ files: string[]; total: number }>;
+  /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
+  openFile(path: string): Promise<void>;
+  onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
+  onAgentDone(listener: (message: AgentDone) => void): () => void;
 }

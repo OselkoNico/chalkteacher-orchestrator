@@ -49,8 +49,13 @@ src/
     teacherBot.ts  ← el profesor simulado del chat: prepara tareas conversando y pasa las órdenes al motor
     transcript.ts  ← la transcripción simulada de cada alumno
     *.test.ts      ← pruebas del motor y del profesor (Vitest)
+    live.ts        ← lo que cuentan los alumnos reales y el encargo que reciben
   useClassroom.ts  ← une el motor con React, mueve el reloj y guarda el chat
+  useRealAgents.ts ← lanza los alumnos reales y recoge lo que cuentan
   ui/              ← componentes y estilos (CSS Modules)
+electron/
+  main.ts          ← proceso principal: ventana, IPC y SQLite
+  agents/          ← alumnos reales: CLI de Codex y Claude Code, git y worktrees
 e2e/               ← pruebas de navegador (Playwright)
 ```
 
@@ -64,7 +69,40 @@ El motor es una función pura `reducer(estado, acción) → estado nuevo`. **El 
 
 `npm run app` abre Chalkteacher como app de Mac (Electron). El aula se guarda en SQLite, en la carpeta de datos de la app, y se recupera al reabrir. `npm run package` deja la app compilada en `out/`.
 
-Medidas de seguridad de la ventana: sandbox, aislamiento de contexto y sin Node; la interfaz se sirve por `app://aula`, no por `file://`; no se abren ventanas nuevas ni se navega fuera; no se conceden permisos; el IPC tiene solo dos canales (cargar y guardar), que solo acepta la propia interfaz y que validan todo con Zod; y los fusibles de Electron desactivan `RunAsNode`, `NODE_OPTIONS` y el inspector, y exigen cargar la app desde su `asar` con comprobación de integridad.
+Medidas de seguridad de la ventana: sandbox, aislamiento de contexto y sin Node; la interfaz se sirve por `app://aula`, no por `file://`; no se abren ventanas nuevas ni se navega fuera; no se conceden permisos; el IPC tiene una lista cerrada de canales (aula, repositorio, CLI y alumnos reales), que solo acepta la propia interfaz y que validan todo con Zod; y los fusibles de Electron desactivan `RunAsNode`, `NODE_OPTIONS` y el inspector, y exigen cargar la app desde su `asar` con comprobación de integridad.
+
+## Alumnos reales (fase 3)
+
+Un alumno puede ser **simulado** o **real**. Los reales hacen sus tareas con el CLI oficial de su IA, en tu ordenador y con la sesión que ya tengas iniciada en ese CLI (tu suscripción). La app no lee, guarda ni toca credenciales: solo lanza el programa, como harías tú en la terminal.
+
+| IA     | Cómo se lanza                                                                                                        | Qué puede hacer sin preguntar                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Codex  | `codex exec --json --sandbox workspace-write -c model_reasoning_effort=… -`                                          | Escribir dentro de la carpeta de la tarea. Sin red. Lo demás falla, no pregunta.            |
+| Claude | `claude -p --output-format stream-json --verbose --permission-mode acceptEdits --permission-prompts none --effort …` | Editar archivos, pasar las pruebas (`npm test`, `npm run`) y mirar git. Sin commit ni push. |
+
+Cómo funciona una tarea real:
+
+1. Eliges el repositorio en **Proyecto → Repositorio**.
+2. En la sesión de un alumno de Codex o Claude, pulsas **Real** (con el alumno libre).
+3. Cuando el profesor le da una tarea, la app crea un **worktree** (una copia del repositorio en otra carpeta, dentro de los datos de la app) con la rama de la tarea. Tu copia de trabajo no se toca y dos alumnos nunca se pisan.
+4. El encargo va por la entrada estándar, nunca como argumento, y el CLI se lanza sin shell. Lo que cuenta se ve en vivo en su sesión.
+5. Al terminar, la app junta los cambios reales (`git diff`) y los tokens que dice el CLI. La tarea pasa a **Revisar**, donde ves el resumen, los archivos con `+/−`, el diff completo y el consumo.
+6. **Aprobar y confirmar** hace el commit en la rama de la tarea y quita su carpeta. La rama se queda para que la fusiones tú.
+
+Si falla (sin sesión, sin cuota, se para a mano o pasa de 30 minutos), la tarea vuelve a ideas con el motivo y se puede reintentar. Si cierras la app con una tarea real en marcha, al reabrir vuelve a ideas en vez de relanzarse sola.
+
+**Ojo:** sin `--bare`, Claude Code carga los hooks y servidores MCP que tenga el repositorio. Usa alumnos reales solo en repositorios tuyos.
+
+### Probarlo en tu Mac
+
+```bash
+git checkout claude/fase-3-alumnos-reales && npm install
+codex --version && claude --version   # los dos instalados y con la sesión iniciada
+mkdir -p ~/tmp/aula-prueba && cd ~/tmp/aula-prueba && git init && echo "export const saludo = 'hola';" > saludo.ts && git add -A && git commit -m inicio
+cd - && npm run app
+```
+
+Elige `~/tmp/aula-prueba` como repositorio, haz real a Pingüino (Codex) y pide al profesor una tarea para Codex, por ejemplo «nueva tarea: que saludo.ts diga hola, Osel». Para probar Claude Code, haz real a Zorro cuando termine su tarea simulada.
 
 ## Comandos
 
@@ -88,7 +126,7 @@ Medidas de seguridad de la ventana: sandbox, aislamiento de contexto y sin Node;
 ## Próximas fases
 
 1. ~~Maqueta del aula y la pizarra con agentes falsos.~~
-2. Guardar tareas en SQLite, recuperar el estado al reabrir y probar permisos.
-3. Conectar Claude Code y Codex en un repositorio de prueba.
-4. Aislamiento, revisión de diffs y medición de consumo.
+2. ~~Guardar tareas en SQLite, recuperar el estado al reabrir y probar permisos.~~
+3. ~~Conectar Claude Code y Codex en un repositorio de prueba, con worktrees, diffs y consumo.~~
+4. Profesor real (que entienda lo que le pides), mensajes en vivo a un alumno real y fusionar ramas desde la app.
 5. Empaquetar con Electron + Forge para macOS (con xterm.js + node-pty, WebContentsView y powerSaveBlocker).

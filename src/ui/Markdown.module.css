@@ -1,0 +1,177 @@
+/*
+ * El contenedor de consulta no toma ancho de su contenido: dentro de una fila
+ * flexible (avatar + mensaje) tiene que crecer él, o se queda en cero.
+ */
+.md {
+  container-type: inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.md p {
+  margin: 0;
+}
+
+.heading {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tiza);
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.table th,
+.table td {
+  overflow-wrap: break-word;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linea);
+}
+
+.table th:first-child,
+.table td:first-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--texto-suave);
+  font-weight: 600;
+  background: var(--superficie-2);
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.code {
+  overflow-wrap: anywhere;
+  font: 11.5px var(--letra-mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--superficie-2);
+  color: var(--tiza);
+}
+
+.pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--superficie-2);
+  font: 11.5px var(--letra-mono);
+  white-space: pre-wrap;
+}
+
+.link {
+  color: var(--tiza-azul);
+}
+
+.path {
+  overflow-wrap: anywhere;
+  margin-left: 4px;
+  font: 11px var(--letra-mono);
+  color: var(--texto-suave);
+}
+
+.rule {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--linea-2);
+  margin: 2px 0;
+}
+
+.fileLink {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--tiza-azul);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgb(159 211 242 / 35%);
+  text-underline-offset: 2px;
+}
+
+.fileLink:hover {
+  text-decoration-color: currentcolor;
+}
+
+.fileLink:focus-visible {
+  outline: 2px solid var(--tiza-amarilla);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/*
+ * En una columna estrecha, la tabla se apila: cada fila es una ficha y cada
+ * celda lleva delante el nombre de su columna. Nada se corta ni se parte letra a letra.
+ */
+@container (width < 420px) {
+  .tableWrap {
+    overflow-x: visible;
+    border: 0;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: auto;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--linea-2);
+    border-radius: 8px;
+  }
+
+  .table td,
+  .table td:first-child {
+    padding: 2px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .table td[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--texto-tenue);
+  }
+}

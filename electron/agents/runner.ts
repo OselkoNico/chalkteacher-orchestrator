@@ -1,0 +1,124 @@
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { LiveEventSchema, type LiveEvent } from '../../src/core/live';
+import type { CliParser } from './parser';
+
+/**
+ * Lanza un CLI sin shell (los argumentos van tal cual, nada se interpreta),
+ * le pasa el encargo por la entrada estándar y lee su salida línea a línea.
+ */
+
+export interface RunOptions {
+  command: string;
+  args: string[];
+  cwd: string;
+  prompt: string;
+  parser: CliParser;
+  onEvent: (event: LiveEvent) => void;
+  signal: AbortSignal;
+  /** Tiempo máximo de la tarea. Al pasarlo se para el CLI. */
+  timeoutMs: number;
+  env?: NodeJS.ProcessEnv;
+}
+
+export type RunOutcome = ReturnType<CliParser['finish']>;
+
+/** Lo último que escribió el CLI en stderr, por si hay que explicar un fallo. */
+const STDERR_TAIL = 4000;
+
+export function runCli(options: RunOptions): Promise<RunOutcome> {
+  const { command, args, cwd, prompt, parser, onEvent, signal, timeoutMs } = options;
+
+  return new Promise((resolve) => {
+    let stderr = '';
+    let settled = false;
+    let stopReason: string | null = null;
+
+    const child = spawn(command, args, {
+      cwd,
+      env: options.env ?? process.env,
+      shell: false,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    const finish = (outcome: RunOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      resolve(outcome);
+    };
+
+    const stop = (reason: string) => {
+      if (stopReason !== null) return;
+      stopReason = reason;
+      // Primero se le pide que pare con cortesía; si no, se le obliga.
+      child.kill('SIGINT');
+      setTimeout(() => {
+        if (child.exitCode === null) child.kill('SIGTERM');
+      }, 5000).unref();
+    };
+    const onAbort = () => stop('Parado por ti.');
+    const timer = setTimeout(
+      () => stop(`Se pasó del tiempo máximo (${Math.round(timeoutMs / 60_000)} min).`),
+      timeoutMs,
+    );
+    signal.addEventListener('abort', onAbort);
+    if (signal.aborted) onAbort();
+
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      const message =
+        error.code === 'ENOENT'
+          ? `No encuentro «${command}». ¿Está instalado y con la sesión iniciada?`
+          : `No se pudo lanzar «${command}»: ${error.message}`;
+      finish({
+        ok: false,
+        summary: null,
+        error: message,
+        usage: null,
+        sessionId: null,
+        denied: null,
+      });
+    });
+
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderr = (stderr + chunk).slice(-STDERR_TAIL);
+    });
+
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    lines.on('line', (raw) => {
+      if (raw.length > 1_000_000) return;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return; // Las líneas que no son JSON (avisos sueltos) se ignoran.
+      }
+      for (const event of parser.feed(parsed)) {
+        const valid = LiveEventSchema.safeParse(event);
+        if (valid.success) onEvent(valid.data);
+      }
+    });
+
+    child.on('close', (code) => {
+      const outcome = parser.finish(code);
+      if (stopReason !== null) {
+        finish({ ...outcome, ok: false, error: stopReason });
+      } else if (!outcome.ok && stderr.trim() && outcome.error?.includes('código')) {
+        finish({ ...outcome, error: `${outcome.error} ${lastLine(stderr)}`.slice(0, 2000) });
+      } else {
+        finish(outcome);
+      }
+    });
+
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(prompt);
+  });
+}
+
+function lastLine(text: string): string {
+  const lines = text.trim().split('\n');
+  return (lines[lines.length - 1] ?? '').slice(0, 500);
+}
