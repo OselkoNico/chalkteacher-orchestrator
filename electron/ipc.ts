@@ -1,5 +1,11 @@
 import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
-import type { TeacherActivity, TeacherConfig, TeacherResult } from '../src/core/teacherBrain';
+import type {
+  TeacherActivity,
+  TeacherConfig,
+  TeacherMemory,
+  TeacherModels,
+  TeacherResult,
+} from '../src/core/teacherBrain';
 import type { ClassroomState } from '../src/core/types';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
@@ -19,6 +25,9 @@ export const IPC = {
   teacherStop: 'profesor:parar',
   teacherConfigGet: 'profesor:config',
   teacherConfigSet: 'profesor:elegir',
+  teacherModels: 'profesor:modelos',
+  teacherMemoryGet: 'profesor:memoria',
+  teacherMemorySet: 'profesor:recordar',
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
@@ -63,9 +72,14 @@ export interface DesktopBridge {
   }): Promise<TeacherResult>;
   stopTeacher(): Promise<void>;
   /** El profesor contratado: animal, IA, modelo y esfuerzo (se guarda entre sesiones). */
-  /** null: todavía no has contratado profesor. */
+  /** El profesor de este proyecto. null: todavía no has contratado ninguno. */
   getTeacherConfig(): Promise<TeacherConfig | null>;
   setTeacherConfig(config: TeacherConfig): Promise<void>;
+  /** Los modelos de cada IA, como los conoce su CLI. */
+  teacherModels(): Promise<TeacherModels>;
+  /** La memoria del profesor de este proyecto y la general. */
+  getTeacherMemory(): Promise<TeacherMemory>;
+  setTeacherMemory(memory: TeacherMemory): Promise<void>;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;

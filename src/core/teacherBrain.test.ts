@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createDemoClassroom } from './demo';
 import {
   buildTeacherPrompt,
+  EMPTY_MEMORY,
   fichaToInput,
+  hireableAnimals,
   isLocalCommand,
+  MEMORY_LIMITS,
+  remember,
+  teacherSystemPrompt,
   TeacherReplySchema,
   type Ficha,
 } from './teacherBrain';
@@ -68,5 +73,44 @@ describe('profesor real', () => {
     });
     expect(parsed.ficha?.title).toHaveLength(120);
     expect(parsed.ficha?.files).toHaveLength(20);
+  });
+});
+
+describe('memoria del profesor', () => {
+  it('apunta cada recuerdo en su capa y no repite', () => {
+    const first = remember(EMPTY_MEMORY, [
+      { scope: 'general', text: 'Prefiero tareas pequeñas' },
+      { scope: 'proyecto', text: 'Las pruebas van con npm test' },
+    ]);
+    expect(first.memory.general).toBe('- Prefiero tareas pequeñas');
+    expect(first.memory.proyecto).toBe('- Las pruebas van con npm test');
+    const again = remember(first.memory, [{ scope: 'general', text: 'Prefiero tareas pequeñas' }]);
+    expect(again.saved).toEqual([]);
+    expect(again.memory).toEqual(first.memory);
+  });
+
+  it('si no cabe, lo dice y no borra nada', () => {
+    const full = { general: 'x'.repeat(MEMORY_LIMITS.general - 5), proyecto: '' };
+    const result = remember(full, [{ scope: 'general', text: 'algo nuevo y largo' }]);
+    expect(result.full).toEqual(['algo nuevo y largo']);
+    expect(result.memory).toEqual(full);
+  });
+
+  it('va en las instrucciones como foto fija, y sin memoria no ocupa nada', () => {
+    const prompt = teacherSystemPrompt('León', {
+      general: '- Sin emojis',
+      proyecto: '- Usa Vitest',
+    });
+    expect(prompt).toContain('Eres el Profesor León');
+    expect(prompt).toContain('<recuerdos_generales>\n- Sin emojis');
+    expect(prompt).toContain('<recuerdos_del_proyecto>\n- Usa Vitest');
+    expect(teacherSystemPrompt('León')).not.toContain('recuerdos_');
+  });
+
+  it('ningún profesor se llama como un alumno', () => {
+    const state = createDemoClassroom(0);
+    const names = hireableAnimals(state).map((a) => a.name);
+    for (const agent of state.agents) expect(names).not.toContain(agent.name);
+    expect(names).toContain('Búho');
   });
 });

@@ -7,7 +7,12 @@
 }
 
 /* El profesor: siempre arriba, en una tarjeta propia. */
+.teacherBox {
+  position: relative;
+}
+
 .teacher {
+  width: 100%;
   display: grid;
   grid-template-columns: 38px 1fr;
   gap: 10px;
@@ -427,4 +432,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+}
+
+/* La rueda de ajustes del profesor, dentro de su recuadro. */
+.gear {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto-suave);
+}
+
+.gear svg {
+  width: 16px;
+  height: 16px;
+}
+
+.gear:hover,
+.gear[aria-current='page'] {
+  color: var(--tiza-amarilla);
+  background: var(--superficie);
+}
+
+.teacherBox .teacher {
+  padding-right: 38px;
 }

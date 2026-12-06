@@ -5,10 +5,15 @@ import {
   TEACHER_JSON_SCHEMA,
   teacherSystemPrompt,
   TeacherReplySchema,
+  animalName,
   type TeacherAsk,
   type TeacherConfig,
+  type TeacherMemory,
   type TeacherResult,
 } from '../../src/core/teacherBrain';
+
+/** Lo que contesta un turno; la memoria la guarda después quien lo llama. */
+export type TeacherTurn = Omit<TeacherResult, 'remembered' | 'memoryFull'>;
 import type { Effort } from '../../src/core/types';
 import { createClaudeParser } from './claude';
 import { createCodexParser } from './codex';
@@ -27,7 +32,11 @@ const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'hi
 /** Un turno del profesor no debería pasar de unos minutos. */
 const TEACHER_TIMEOUT = 5 * 60_000;
 
-export function teacherClaudeArgs(config: TeacherConfig, sessionId: string | null): string[] {
+export function teacherClaudeArgs(
+  config: TeacherConfig,
+  sessionId: string | null,
+  systemPrompt: string,
+): string[] {
   return [
     ...(sessionId ? ['--resume', sessionId] : []),
     '-p',
@@ -46,7 +55,7 @@ export function teacherClaudeArgs(config: TeacherConfig, sessionId: string | nul
     '--strict-mcp-config',
     '--disable-slash-commands',
     '--system-prompt',
-    teacherSystemPrompt(config.name),
+    systemPrompt,
     '--json-schema',
     JSON.stringify(TEACHER_JSON_SCHEMA),
   ];
@@ -77,6 +86,8 @@ export interface TeacherDeps {
   /** Carpeta de datos de la app, donde se deja el esquema para Codex. */
   dataDir: string;
   onActivity: (text: string) => void;
+  /** La memoria del profesor para este repositorio (general y del proyecto). */
+  memory?: (repo: string) => TeacherMemory;
   /** Para las pruebas: otro programa en lugar del CLI de verdad. */
   command?: (config: TeacherConfig) => string;
   run?: (options: RunOptions) => ReturnType<typeof runCli>;
@@ -85,8 +96,13 @@ export interface TeacherDeps {
 
 export function createTeacher(deps: TeacherDeps) {
   let current: AbortController | null = null;
+  /**
+   * Las instrucciones con la memoria se fijan al empezar cada sesión y no
+   * cambian a mitad: así la caché del prompt sigue valiendo en cada turno.
+   */
+  const prompts = new Map<string, string>();
 
-  async function ask(request: TeacherAsk, repo: string): Promise<TeacherResult> {
+  async function ask(request: TeacherAsk, repo: string): Promise<TeacherTurn> {
     current?.abort();
     const controller = new AbortController();
     current = controller;
@@ -95,17 +111,20 @@ export function createTeacher(deps: TeacherDeps) {
     let args: string[];
     let prompt = request.prompt;
     let model: string | null = null;
+    const system =
+      (sessionId ? prompts.get(sessionId) : undefined) ??
+      teacherSystemPrompt(animalName(config.animal), deps.memory?.(repo));
 
     if (config.provider === 'claude') {
       parser = createClaudeParser(repo);
-      args = teacherClaudeArgs(config, sessionId);
+      args = teacherClaudeArgs(config, sessionId, system);
     } else {
       parser = createCodexParser(repo);
       const schemaFile = join(deps.dataDir, 'profesor-esquema.json');
       await writeFile(schemaFile, JSON.stringify(TEACHER_JSON_SCHEMA));
       args = teacherCodexArgs(config, sessionId, schemaFile);
       // Codex no tiene opción de instrucciones de sistema: van al principio de la sesión.
-      if (!sessionId) prompt = `${teacherSystemPrompt(config.name)}\n\n${prompt}`;
+      if (!sessionId) prompt = `${system}\n\n${prompt}`;
     }
 
     const outcome = await (deps.run ?? runCli)({
@@ -123,6 +142,7 @@ export function createTeacher(deps: TeacherDeps) {
       timeoutMs: deps.timeoutMs ?? TEACHER_TIMEOUT,
     });
     if (current === controller) current = null;
+    if (outcome.sessionId) prompts.set(outcome.sessionId, system);
 
     const base = {
       sessionId: outcome.sessionId,

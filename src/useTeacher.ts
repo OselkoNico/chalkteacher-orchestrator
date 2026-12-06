@@ -2,13 +2,20 @@ import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import type { Action } from './core/engine';
 import { formatTokens } from './core/live';
 import {
+  animalName,
   buildTeacherPrompt,
+  EMPTY_MEMORY,
   fichaToInput,
   TeacherActivitySchema,
   TeacherConfigSchema,
+  TeacherMemorySchema,
+  TeacherModelsSchema,
   TeacherResultSchema,
+  teacherTitle,
   type Ficha,
   type TeacherConfig,
+  type TeacherMemory,
+  type TeacherModels,
 } from './core/teacherBrain';
 import type { ClassroomState } from './core/types';
 import { desktopBridge } from './desktop';
@@ -22,25 +29,35 @@ export interface TeacherLine {
   meta?: string;
 }
 
+/** El saludo de un profesor recién contratado: el chat empieza con él. */
+export function hiredGreeting(config: TeacherConfig): TeacherLine {
+  return {
+    from: 'profesor',
+    text: `¡Gracias por contratarme, director! Soy el ${teacherTitle(config)}. Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.`,
+  };
+}
+
 /**
- * El Profesor Búho real, en la ventana. Solo existe en la app de escritorio y
- * con un repositorio elegido; si no, el chat sigue con el profesor simulado.
- * El modelo solo propone la ficha: apuntarla en la pizarra lo hace este código
- * cuando Osel la confirma, validándola otra vez con el motor.
+ * El profesor real, en la ventana. Cada proyecto tiene el suyo: solo existe en
+ * la app de escritorio y con un repositorio elegido; si no, el chat sigue con
+ * el profesor simulado. El modelo solo propone la ficha: apuntarla en la
+ * pizarra lo hace este código cuando Osel la confirma, validándola otra vez.
  */
 export function useTeacher(
   state: ClassroomState,
   send: Dispatch<Action>,
   repo: string | null,
   say: (lines: TeacherLine[]) => void,
+  /** Vacía el chat y lo empieza con estas líneas (al cambiar de profesor). */
+  restartChat: (lines: TeacherLine[]) => void,
 ) {
   const bridge = desktopBridge();
-  /** El profesor contratado. null: aún no has contratado a ninguno (o estás en el navegador). */
+  /** El profesor de este proyecto. null: aún no hay (o estás en el navegador). */
   const [config, setConfigState] = useState<TeacherConfig | null>(null);
-  /** Ya se sabe si hay profesor contratado (la primera lectura ha llegado). */
-  const [known, setKnown] = useState(false);
-  /** Estás eligiendo profesor otra vez (contratar a otro). */
-  const [hiring, setHiring] = useState(false);
+  /** El proyecto del que ya se ha leído el profesor (null: ninguno todavía). */
+  const [knownFor, setKnownFor] = useState<string | null>(null);
+  const [models, setModels] = useState<TeacherModels>({ claude: [], codex: [] });
+  const [memory, setMemoryState] = useState<TeacherMemory>(EMPTY_MEMORY);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [ready, setReady] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -52,49 +69,57 @@ export function useTeacher(
 
   useEffect(() => {
     if (!bridge) return;
-    bridge
-      .getTeacherConfig()
-      .then(
-        (saved) => {
-          const parsed = TeacherConfigSchema.safeParse(saved);
-          if (parsed.success) setConfigState(parsed.data);
-        },
-        (error: unknown) => console.error('No se pudo leer el profesor contratado', error),
-      )
-      .finally(() => setKnown(true));
+    bridge.teacherModels().then(
+      (list) => {
+        const parsed = TeacherModelsSchema.safeParse(list);
+        if (parsed.success) setModels(parsed.data);
+      },
+      (error: unknown) => console.error('No se pudieron leer los modelos', error),
+    );
     return bridge.onTeacherActivity((message) => {
       const parsed = TeacherActivitySchema.safeParse(message);
       if (parsed.success) setActivity(parsed.data.text);
     });
   }, [bridge]);
 
-  /** Hay que contratar profesor: en la app, sin ninguno contratado o eligiendo otro. */
-  const mustHire = bridge !== undefined && known && (config === null || hiring);
-  const available = bridge !== undefined && repo !== null && config !== null && !mustHire;
+  const loadMemory = useCallback(() => {
+    if (!bridge) return;
+    bridge.getTeacherMemory().then(
+      (saved) => {
+        const parsed = TeacherMemorySchema.safeParse(saved);
+        setMemoryState(parsed.success ? parsed.data : EMPTY_MEMORY);
+      },
+      (error: unknown) => console.error('No se pudo leer la memoria del profesor', error),
+    );
+  }, [bridge]);
 
-  const setConfig = useCallback(
-    (next: TeacherConfig) => {
-      const parsed = TeacherConfigSchema.safeParse(next);
-      if (!parsed.success || !bridge) return;
-      const hired = config === null || hiring || parsed.data.animal !== config.animal;
-      setConfigState(parsed.data);
-      setHiring(false);
-      if (hired) {
-        say([
-          {
-            from: 'profesor',
-            text: `¡Gracias por contratarme, director! Soy el Profesor ${parsed.data.name}. Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.`,
-          },
-        ]);
-      }
-      // Otra IA u otro modelo no puede seguir la sesión anterior; la ficha se conserva.
-      session.current = null;
-      bridge.setTeacherConfig(parsed.data).catch((error: unknown) => {
-        console.error('No se pudo guardar el agente del profesor', error);
+  // Al cambiar de proyecto, su profesor y su memoria.
+  useEffect(() => {
+    if (!bridge || !repo) return;
+    let live = true;
+    turn.current += 1;
+    session.current = null;
+    bridge
+      .getTeacherConfig()
+      .then(
+        (saved) => {
+          const parsed = TeacherConfigSchema.safeParse(saved);
+          if (live) setConfigState(parsed.success ? parsed.data : null);
+        },
+        (error: unknown) => console.error('No se pudo leer el profesor', error),
+      )
+      .finally(() => {
+        if (live) setKnownFor(repo);
       });
-    },
-    [bridge, config, hiring, say],
-  );
+    loadMemory();
+    return () => {
+      live = false;
+    };
+  }, [bridge, repo, loadMemory]);
+
+  /** En la app y con proyecto, pero sin profesor contratado todavía. */
+  const mustHire = bridge !== undefined && repo !== null && knownFor === repo && config === null;
+  const available = bridge !== undefined && repo !== null && config !== null;
 
   const forget = useCallback(() => {
     turn.current += 1;
@@ -104,6 +129,49 @@ export function useTeacher(
     setThinking(false);
     setActivity(null);
   }, []);
+
+  /**
+   * Contrata a un profesor o cambia con qué piensa. Otro animal es otro
+   * profesor: el chat empieza de cero. Otra IA u otro modelo no puede seguir
+   * la conversación del CLI, pero la memoria se queda: la guarda la app.
+   */
+  const setConfig = useCallback(
+    (next: TeacherConfig) => {
+      const parsed = TeacherConfigSchema.safeParse(next);
+      if (!parsed.success || !bridge) return;
+      const newTeacher = config === null || parsed.data.animal !== config.animal;
+      const sameMind =
+        config !== null &&
+        parsed.data.provider === config.provider &&
+        parsed.data.model === config.model &&
+        parsed.data.effort === config.effort;
+      setConfigState(parsed.data);
+      if (newTeacher) {
+        if (thinking) void bridge.stopTeacher();
+        forget();
+        restartChat([hiredGreeting(parsed.data)]);
+      } else if (!sameMind) {
+        session.current = null;
+      }
+      bridge.setTeacherConfig(parsed.data).catch((error: unknown) => {
+        console.error('No se pudo guardar el profesor', error);
+      });
+    },
+    [bridge, config, thinking, forget, restartChat],
+  );
+
+  const setMemory = useCallback(
+    async (next: TeacherMemory): Promise<boolean> => {
+      const parsed = TeacherMemorySchema.safeParse(next);
+      if (!parsed.success || !bridge) return false;
+      await bridge.setTeacherMemory(parsed.data);
+      setMemoryState(parsed.data);
+      // La memoria entra al empezar una sesión: la siguiente pregunta ya la usa.
+      session.current = null;
+      return true;
+    },
+    [bridge],
+  );
 
   const cancel = useCallback(() => {
     if (thinking) void bridge?.stopTeacher();
@@ -174,7 +242,11 @@ export function useTeacher(
       const spent = result.usage
         ? result.usage.inputTokens + result.usage.outputTokens + result.usage.cachedTokens
         : null;
-      const meta = [result.model, spent !== null ? `${formatTokens(spent)} tokens` : null]
+      const meta = [
+        result.model,
+        spent !== null ? `${formatTokens(spent)} tokens` : null,
+        result.remembered.length > 0 ? 'lo apunto en mi memoria' : null,
+      ]
         .filter(Boolean)
         .join(' · ');
       if (!result.ok || !result.answer) {
@@ -192,19 +264,28 @@ export function useTeacher(
       const { answer } = result;
       if (answer.ficha) setFicha(answer.ficha);
       setReady(answer.ready && (answer.ficha ?? ficha) !== null);
-      say([{ from: 'profesor', text: answer.reply, markdown: true, meta }]);
+      const lines: TeacherLine[] = [{ from: 'profesor', text: answer.reply, markdown: true, meta }];
+      if (result.memoryFull.length > 0) {
+        lines.push({
+          from: 'profesor',
+          text: `Mi memoria está llena y no he podido guardar «${result.memoryFull.join('», «')}». Ordénala en los ajustes del profesor (la rueda de su recuadro).`,
+        });
+      }
+      if (result.remembered.length > 0) loadMemory();
+      say(lines);
     },
-    [bridge, config, state, ficha, say],
+    [bridge, config, state, ficha, say, loadMemory],
   );
 
   return {
     available,
     mustHire,
-    hiring,
-    /** Vuelve a la pantalla de contratar (o la cierra si ya hay profesor). */
-    setHiring,
     config,
+    name: config ? animalName(config.animal) : null,
     setConfig,
+    models,
+    memory,
+    setMemory,
     ficha,
     ready,
     thinking,

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CliStatus, RealProvider } from '../../src/core/live';
+import type { ModelOption, TeacherModels } from '../../src/core/teacherBrain';
 
 const run = promisify(execFile);
 
@@ -93,4 +94,89 @@ export async function cliStatus(): Promise<CliStatus> {
     codex: { version: codex, model: codexModel },
     claude: { version: claude, model: claudeModel },
   };
+}
+
+/**
+ * Los modelos que ofrece Codex: los de su caché (`models_cache.json`) que
+ * enseña en su selector, en su orden. Solo se leen nombres, nada más.
+ */
+export function codexModelsFromCache(json: string): ModelOption[] {
+  try {
+    const data = JSON.parse(json) as { models?: unknown };
+    if (!Array.isArray(data.models)) return [];
+    return data.models
+      .filter(
+        (
+          m,
+        ): m is {
+          slug: string;
+          display_name?: unknown;
+          visibility?: unknown;
+          priority?: unknown;
+        } =>
+          typeof m === 'object' && m !== null && typeof (m as { slug?: unknown }).slug === 'string',
+      )
+      .filter((m) => m.visibility === 'list' && MODEL.test(m.slug))
+      .sort((a, b) => Number(a.priority ?? 999) - Number(b.priority ?? 999))
+      .map((m) => ({
+        value: m.slug,
+        label: typeof m.display_name === 'string' ? m.display_name.slice(0, 120) : m.slug,
+      }))
+      .slice(0, 50);
+  } catch {
+    return [];
+  }
+}
+
+/** Los alias de Claude Code siempre apuntan al último modelo de cada familia. */
+const CLAUDE_ALIASES: ModelOption[] = [
+  { value: 'opus', label: 'Opus (el último)' },
+  { value: 'sonnet', label: 'Sonnet (el último)' },
+  { value: 'haiku', label: 'Haiku (el último)' },
+];
+
+/**
+ * Los modelos de Claude Code: sus alias y los que tu cuenta tiene además
+ * (Claude Code los guarda en ~/.claude.json, `additionalModelOptionsCache`).
+ * Solo se leen el nombre y la etiqueta: nada de credenciales.
+ */
+export function claudeModelsFromConfig(json: string | null): ModelOption[] {
+  const extra: ModelOption[] = [];
+  try {
+    const options: unknown = json
+      ? (JSON.parse(json) as Record<string, unknown>)['additionalModelOptionsCache']
+      : null;
+    if (Array.isArray(options)) {
+      for (const option of options) {
+        const value: unknown = (option as Record<string, unknown> | null)?.['value'];
+        const label: unknown = (option as Record<string, unknown> | null)?.['label'];
+        if (typeof value === 'string' && MODEL.test(value)) {
+          extra.push({ value, label: typeof label === 'string' ? label.slice(0, 120) : value });
+        }
+      }
+    }
+  } catch {
+    // Sin la lista extra quedan los alias, que siempre valen.
+  }
+  return [
+    ...CLAUDE_ALIASES,
+    ...extra.filter((e) => !CLAUDE_ALIASES.some((a) => a.value === e.value)),
+  ];
+}
+
+export async function teacherModels(): Promise<TeacherModels> {
+  const codexHome = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
+  const claudeFile = process.env['CLAUDE_CONFIG_DIR']
+    ? join(process.env['CLAUDE_CONFIG_DIR'], '.claude.json')
+    : join(homedir(), '.claude.json');
+  const [cache, claude, configured] = await Promise.all([
+    readText(join(codexHome, 'models_cache.json')),
+    readText(claudeFile),
+    configuredModel('codex'),
+  ]);
+  const codex = cache ? codexModelsFromCache(cache) : [];
+  if (configured && !codex.some((m) => m.value === configured)) {
+    codex.unshift({ value: configured, label: configured });
+  }
+  return { claude: claudeModelsFromConfig(claude), codex };
 }

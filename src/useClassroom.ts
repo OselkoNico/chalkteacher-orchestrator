@@ -121,7 +121,11 @@ export function useClassroom() {
       return [...current, ...added].slice(-MAX_CHAT_MESSAGES);
     });
   }, []);
-  const teacher = useTeacher(state, send, real.repo, say);
+  const restartChat = useCallback((lines: TeacherLine[]) => {
+    const now = Date.now();
+    setChat(lines.map((line, i) => ({ ...line, id: i + 1, at: now })));
+  }, []);
+  const teacher = useTeacher(state, send, real.repo, say, restartChat);
 
   /** Aprobar una tarea real es confirmar sus cambios en su rama; si git falla, no se aprueba. */
   const approve = useCallback(

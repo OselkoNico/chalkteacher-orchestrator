@@ -4,6 +4,7 @@ import { useClassroom } from './useClassroom';
 import type { Teacher } from './useTeacher';
 import { AgentList, type View } from './ui/AgentList';
 import { TeacherChat } from './ui/TeacherChat';
+import { TeacherSettings } from './ui/TeacherSettings';
 import { StudentTranscript } from './ui/StudentTranscript';
 import { Blackboard } from './ui/Blackboard';
 import { ProjectPanel } from './ui/ProjectPanel';
@@ -45,7 +46,10 @@ export function App() {
   const student = state.agents.find((a) => a.id === view);
   const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
   const boardView = boardViews.find((v) => v === view);
-  const current: View = student || boardView ? view : 'profesor';
+  const { teacher } = classroom;
+  /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
+  const settings = teacher.mustHire || (view === 'ajustes' && teacher.config !== null);
+  const current: View = settings ? 'ajustes' : student || boardView ? view : 'profesor';
   const onBoard = boardView !== undefined;
   const panelVisible = showPanel && !onBoard;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
@@ -70,7 +74,9 @@ export function App() {
             view={current}
             onSelect={setView}
             real={classroom.real}
-            teacher={classroom.teacher.config}
+            teacher={teacher.config}
+            canConfigure={teacher.config !== null}
+            vacant={teacher.mustHire}
           />
         </aside>
         <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
@@ -78,34 +84,40 @@ export function App() {
         <main className={styles.pane}>
           <header className={styles.paneHead}>
             <h2 className={styles.paneTitle}>
-              {student ? (
+              {settings ? (
+                teacher.config ? (
+                  `Ajustes del ${teacherTitle(teacher.config)}`
+                ) : (
+                  'Contratar profesor'
+                )
+              ) : student ? (
                 <>
                   <span aria-hidden="true">{student.animal}</span> {student.name}
                 </>
               ) : onBoard ? (
                 BOARD_TITLES[boardView].title
-              ) : classroom.teacher.mustHire ? (
-                'Contratar profesor'
               ) : (
-                teacherTitle(classroom.teacher.config)
+                teacherTitle(teacher.config)
               )}
             </h2>
             <span className={styles.paneMeta}>
-              {student
-                ? [
-                    agentLabel(
-                      student,
-                      provider?.name,
-                      classroom.real.clis,
-                      studentTask?.model,
-                      lastModel(state.tasks, student.id),
-                      studentTask ? taskEffort(studentTask) : null,
-                    ),
-                    studentTask?.branch ?? 'sin rama',
-                  ].join(' · ')
-                : onBoard
-                  ? BOARD_TITLES[boardView].meta
-                  : teacherMeta(classroom.teacher)}
+              {settings
+                ? 'Eres el director de la escuela'
+                : student
+                  ? [
+                      agentLabel(
+                        student,
+                        provider?.name,
+                        classroom.real.clis,
+                        studentTask?.model,
+                        lastModel(state.tasks, student.id),
+                        studentTask ? taskEffort(studentTask) : null,
+                      ),
+                      studentTask?.branch ?? 'sin rama',
+                    ].join(' · ')
+                  : onBoard
+                    ? BOARD_TITLES[boardView].meta
+                    : teacherMeta(teacher)}
             </span>
             {!onBoard && (
               <button
@@ -125,7 +137,15 @@ export function App() {
           </header>
 
           <div className={styles.paneBody}>
-            {student ? (
+            {settings ? (
+              <TeacherSettings
+                key={teacher.config?.animal ?? 'nuevo'}
+                teacher={teacher}
+                hireable={hireableAnimals(state)}
+                project={projectName(classroom.real.repo)}
+                onClose={() => setView('profesor')}
+              />
+            ) : student ? (
               <StudentTranscript
                 state={state}
                 agent={student}
@@ -143,12 +163,7 @@ export function App() {
                 draft={classroom.draft}
                 onSend={classroom.sendToTeacher}
                 {...(classroom.real.available
-                  ? {
-                      teacher: classroom.teacher,
-                      codexModel: classroom.real.clis?.codex.model ?? null,
-                      who: (ficha: Ficha) => fichaWho(state, ficha),
-                      hireable: hireableAnimals(state),
-                    }
+                  ? { teacher, who: (ficha: Ficha) => fichaWho(state, ficha) }
                   : {})}
               />
             )}
@@ -185,8 +200,14 @@ export function App() {
 /** Con qué piensa el profesor, o que es el simulado de la demo. */
 function teacherMeta(teacher: Teacher): string {
   const { config } = teacher;
-  if (teacher.mustHire) return 'Eres el director de la escuela';
-  if (!config) return 'Orquestador (simulado)';
-  const ai = config.provider === 'claude' ? 'Claude' : 'Codex';
-  return `Orquestador · ${ai} · ${config.model} · esfuerzo ${config.effort}`;
+  if (!config || !teacher.available) return 'Orquestador (simulado)';
+  const ai = config.provider === 'claude' ? 'Claude Code' : 'Codex';
+  const model = teacher.models[config.provider].find((m) => m.value === config.model);
+  const effort = { baja: 'bajo', media: 'medio', alta: 'alto' }[config.effort];
+  return `${ai} · ${model?.label ?? config.model} · esfuerzo ${effort}`;
+}
+
+/** «chalkteacher-orchestrator» de su ruta completa. */
+function projectName(repo: string | null): string {
+  return repo?.split('/').filter(Boolean).at(-1) ?? 'este proyecto';
 }

@@ -106,7 +106,11 @@ Elige `~/tmp/aula-prueba` como repositorio, haz real a Pingüino (Codex) y pide 
 
 ## El profesor real
 
-En la app de escritorio eres **el director de la escuela**. La primera vez **contratas a un profesor**: eliges su animal (nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo y el esfuerzo. Por defecto se propone Claude con `opus` y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Se puede cambiar el modelo y el esfuerzo desde la barra del chat, o contratar a otro.
+En la app de escritorio eres **el director de la escuela** y **cada proyecto tiene su profesor**. Al elegir un proyecto sin profesor, lo contratas: eliges su animal (todos dibujados a tiza; nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo de la lista de esa IA y el esfuerzo. Por defecto se propone Claude con Opus y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Todo se cambia con la **rueda de ajustes** de su recuadro en la barra lateral; contratar a otro animal empieza el chat de cero.
+
+La lista de modelos sale de lo que ya saben los CLI: en Codex, `~/.codex/models_cache.json` (los que enseña su selector); en Claude Code, sus alias (`opus`, `sonnet`, `haiku`) y los extra de tu cuenta en `~/.claude.json`. Solo se leen nombres, nunca credenciales.
+
+**Memoria del profesor.** Dos capas pequeñas, con tope porque se pagan en cada sesión: cómo trabajas tú (vale para todos los proyectos, 1.500 caracteres) y lo que sabe de este proyecto (2.500). Las guarda la app en SQLite, no la IA: cambiar de IA, de modelo o de animal no las pierde. Entran como foto fija al empezar cada conversación (así la caché del prompt sigue valiendo). El profesor apunta solo lo que le pides recordar o dejas claro; si no cabe, avisa y no borra nada. Se ordenan a mano en los mismos ajustes. Los alumnos no la reciben.
 
 Con un repositorio elegido, el profesor lo lee y prepara contigo la ficha de cada tarea (qué hacer, archivos o zona, límites, esfuerzo, criterio de terminado y quién la hace). La ficha solo va a la pizarra cuando pulsas **Apuntar en la pizarra** (o dices «sí»).
 

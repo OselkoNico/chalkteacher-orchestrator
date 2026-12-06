@@ -79,13 +79,29 @@ async function mockBridge(page: Page) {
         Promise.resolve(
           localStorage.getItem('profe') === 'ninguno'
             ? null
-            : { animal: '🦉', name: 'Búho', provider: 'claude', model: 'opus', effort: 'media' },
+            : { animal: 'buho', provider: 'claude', model: 'opus', effort: 'media' },
         ),
       setTeacherConfig: (config: unknown) => {
         teacher.push({ config });
         return Promise.resolve();
       },
       stopTeacher: () => Promise.resolve(),
+      teacherModels: () =>
+        Promise.resolve({
+          claude: [
+            { value: 'opus', label: 'Opus (el último)' },
+            { value: 'sonnet', label: 'Sonnet (el último)' },
+          ],
+          codex: [
+            { value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },
+            { value: 'gpt-6.2-astra', label: 'GPT-6.2-Astra' },
+          ],
+        }),
+      getTeacherMemory: () => Promise.resolve({ general: '', proyecto: '' }),
+      setTeacherMemory: (memory: unknown) => {
+        teacher.push({ memory });
+        return Promise.resolve();
+      },
       onTeacherActivity: () => () => undefined,
       askTeacher: (request: { prompt: string; sessionId: string | null }) => {
         teacher.push(request);
@@ -143,7 +159,7 @@ async function realTaskForPenguin(page: Page) {
   // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   const input = page.getByLabel('Mensaje para el profesor');
-  await expect(page.getByTestId('agente-profesor')).toBeVisible();
+  await expect(page.getByTestId('profesor-simulado')).toHaveCount(0);
   await input.fill('Quiero que el login funcione con Enter');
   await input.press('Enter');
   await expect(page.getByTestId('ficha')).toContainText('lista para apuntar');
@@ -226,34 +242,61 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   await expect(page.getByTestId('chat')).not.toContainText('npm ci');
 });
 
-test('el director contrata al profesor: animal distinto de los alumnos, IA, modelo y esfuerzo', async ({
+test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('profe', 'ninguno'));
   await mockBridge(page);
   await page.goto('/');
 
-  const hire = page.getByTestId('contratar');
+  const hire = page.getByTestId('ajustes-profesor');
   await expect(hire).toContainText('Eres el director de la escuela');
   // Los animales de los alumnos no se pueden contratar.
   await expect(hire.getByRole('button', { name: /Zorro/ })).toHaveCount(0);
   await hire.getByRole('button', { name: /León/ }).click();
   await hire.getByLabel('IA del profesor').selectOption('codex');
-  await expect(hire.getByLabel('Modelo del profesor')).toHaveValue('gpt-6.2-sol');
+  // El modelo se elige de la lista de su IA; no se escribe.
+  const model = hire.getByLabel('Modelo del profesor');
+  await expect(model).toHaveJSProperty('tagName', 'SELECT');
+  await expect(model).toHaveValue('gpt-6.2-sol');
+  await model.selectOption('gpt-6.2-astra');
   await hire.getByLabel('Esfuerzo del profesor').selectOption('alta');
   await hire.getByRole('button', { name: 'Contratar al Profesor León' }).click();
 
-  await expect(page.getByTestId('chat')).toContainText('Soy el Profesor León');
+  const chat = page.getByTestId('chat');
+  await expect(chat).toContainText('Soy el Profesor León');
   await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
-  await expect(page.getByTestId('agente-profesor')).toContainText('Codex');
-  const saved = await page.evaluate(
-    () => (window as unknown as { __teacher: { config?: unknown }[] }).__teacher,
+  // Nada de ajustes encima del chat: van en la rueda del recuadro del profesor.
+  await expect(page.getByTestId('agente-profesor')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  const settings = page.getByTestId('ajustes-profesor');
+  await settings.getByLabel('IA del profesor').selectOption('claude');
+  await expect(settings.getByTestId('aviso-ia')).toContainText('recuerdos no se pierden');
+  await settings.getByRole('button', { name: /Oso/ }).click();
+  await expect(settings.getByTestId('aviso-profesor')).toContainText('el chat empieza de cero');
+  await settings.getByRole('button', { name: 'Contratar al Profesor Oso' }).click();
+
+  // Otro profesor, chat nuevo: un solo saludo, el suyo.
+  await expect(chat).toContainText('Soy el Profesor Oso');
+  await expect(chat).not.toContainText('Profesor León');
+  await expect(chat.locator('li')).toHaveCount(1);
+
+  // La memoria se ordena en los mismos ajustes.
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  await page.getByLabel('Cómo trabajas (todos los proyectos)').fill('- Sin emojis');
+  await page.getByRole('button', { name: 'Guardar memoria' }).click();
+  await expect(page.getByTestId('memoria-profesor')).toContainText('Guardada');
+
+  const sent = await page.evaluate(
+    () => (window as unknown as { __teacher: { config?: unknown; memory?: unknown }[] }).__teacher,
   );
-  expect(saved[0]?.config).toEqual({
-    animal: '🦁',
-    name: 'León',
+  expect(sent[0]?.config).toEqual({
+    animal: 'leon',
     provider: 'codex',
-    model: 'gpt-6.2-sol',
+    model: 'gpt-6.2-astra',
     effort: 'alta',
   });
+  expect(sent[1]?.config).toMatchObject({ animal: 'oso', provider: 'claude', model: 'opus' });
+  expect(sent[2]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
 });
