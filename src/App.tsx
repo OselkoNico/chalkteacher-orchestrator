@@ -11,6 +11,7 @@ import { ProjectPanel } from './ui/ProjectPanel';
 import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
+import { FileView, type OpenedFile } from './ui/FileView';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
@@ -42,6 +43,43 @@ export function App() {
   }
   const { widths, resize } = useColumnWidths();
 
+  /**
+   * Un archivo abierto desde la pestaña Proyecto. Sin dividir, ocupa el centro
+   * en lugar del alumno o del profesor; al elegir otro en la barra se esconde
+   * (sin perder lo que llevas escrito) y vuelve con su botón en la cabecera.
+   * Dividido, el chat a un lado y el archivo al otro.
+   */
+  const [file, setFile] = useState<OpenedFile | null>(null);
+  const [fileVisible, setFileVisible] = useState(false);
+  const [split, setSplit] = useState(readSplit);
+  // Al cambiar de proyecto, el archivo del anterior se cierra.
+  const [fileRepo, setFileRepo] = useState(classroom.real.repo);
+  if (fileRepo !== classroom.real.repo) {
+    setFileRepo(classroom.real.repo);
+    setFile(null);
+  }
+
+  function select(next: View) {
+    setView(next);
+    if (!split) setFileVisible(false);
+  }
+
+  function openFile(opened: Omit<OpenedFile, 'at'>) {
+    setFile({ ...opened, at: Date.now() });
+    setFileVisible(true);
+  }
+
+  function toggleSplit() {
+    const next = !split;
+    setSplit(next);
+    setFileVisible(true);
+    try {
+      localStorage.setItem(SPLIT_KEY, next ? 'si' : 'no');
+    } catch {
+      // Sin almacenamiento, dura lo que la ventana.
+    }
+  }
+
   // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
   const student = state.agents.find((a) => a.id === view);
   const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
@@ -54,6 +92,8 @@ export function App() {
   const panelVisible = showPanel && !onBoard;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
+  const showFile = file !== null && !onBoard && (split || fileVisible);
+  const showMain = !showFile || split;
 
   return (
     <div className={styles.app}>
@@ -72,7 +112,7 @@ export function App() {
           <AgentList
             state={state}
             view={current}
-            onSelect={setView}
+            onSelect={select}
             real={classroom.real}
             teacher={teacher.config}
             canConfigure={teacher.config !== null}
@@ -83,94 +123,131 @@ export function App() {
         </aside>
         <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
 
-        <main className={styles.pane}>
-          <header className={styles.paneHead}>
-            <h2 className={styles.paneTitle}>
-              {settings ? (
-                teacher.config ? (
-                  `Ajustes del ${teacherTitle(teacher.config)}`
+        <div className={showFile && split ? `${styles.center} ${styles.split}` : styles.center}>
+          <main className={showMain ? styles.pane : `${styles.pane} ${styles.hiddenPane}`}>
+            <header className={styles.paneHead}>
+              <h2 className={styles.paneTitle}>
+                {settings ? (
+                  teacher.config ? (
+                    `Ajustes del ${teacherTitle(teacher.config)}`
+                  ) : (
+                    'Contratar profesor'
+                  )
+                ) : student ? (
+                  <>
+                    <span aria-hidden="true">{student.animal}</span> {student.name}
+                  </>
+                ) : onBoard ? (
+                  BOARD_TITLES[boardView].title
                 ) : (
-                  'Contratar profesor'
-                )
-              ) : student ? (
-                <>
-                  <span aria-hidden="true">{student.animal}</span> {student.name}
-                </>
-              ) : onBoard ? (
-                BOARD_TITLES[boardView].title
-              ) : (
-                teacherTitle(teacher.config)
+                  teacherTitle(teacher.config)
+                )}
+              </h2>
+              <span className={styles.paneMeta}>
+                {settings
+                  ? 'Eres el director de la escuela'
+                  : student
+                    ? [
+                        agentLabel(
+                          student,
+                          provider?.name,
+                          classroom.real.clis,
+                          studentTask?.model,
+                          lastModel(state.tasks, student.id),
+                          studentTask ? taskEffort(studentTask) : null,
+                        ),
+                        studentTask?.branch ?? 'sin rama',
+                      ].join(' · ')
+                    : onBoard
+                      ? BOARD_TITLES[boardView].meta
+                      : teacherMeta(teacher)}
+              </span>
+              {file && !showFile && !onBoard && (
+                <button
+                  type="button"
+                  className={styles.fileChip}
+                  onClick={() => setFileVisible(true)}
+                  title={`Volver a ${file.path}`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 3v5h5" />
+                  </svg>
+                  {file.path.split('/').at(-1)}
+                </button>
               )}
-            </h2>
-            <span className={styles.paneMeta}>
-              {settings
-                ? 'Eres el director de la escuela'
-                : student
-                  ? [
-                      agentLabel(
-                        student,
-                        provider?.name,
-                        classroom.real.clis,
-                        studentTask?.model,
-                        lastModel(state.tasks, student.id),
-                        studentTask ? taskEffort(studentTask) : null,
-                      ),
-                      studentTask?.branch ?? 'sin rama',
-                    ].join(' · ')
-                  : onBoard
-                    ? BOARD_TITLES[boardView].meta
-                    : teacherMeta(teacher)}
-            </span>
-            {!onBoard && (
-              <button
-                type="button"
-                className={styles.panelToggle}
-                aria-pressed={showPanel}
-                aria-label={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
-                title={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
-                onClick={() => setShowPanel((v) => !v)}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <path d="M15 4v16" />
-                </svg>
-              </button>
-            )}
-          </header>
+              {!onBoard && (
+                <button
+                  type="button"
+                  className={
+                    file && !showFile
+                      ? `${styles.panelToggle} ${styles.afterChip}`
+                      : styles.panelToggle
+                  }
+                  aria-pressed={showPanel}
+                  aria-label={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
+                  title={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
+                  onClick={() => setShowPanel((v) => !v)}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M15 4v16" />
+                  </svg>
+                </button>
+              )}
+            </header>
 
-          <div className={styles.paneBody}>
-            {settings ? (
-              <TeacherSettings
-                key={teacher.config?.animal ?? 'nuevo'}
-                teacher={teacher}
-                hireable={hireableAnimals(state, teacher.taken)}
-                project={projectName(classroom.real.repo)}
-                onClose={() => setView('profesor')}
-              />
-            ) : student ? (
-              <StudentTranscript
-                state={state}
-                agent={student}
-                notes={classroom.studentNotes[student.id] ?? []}
-                onSend={(text) => classroom.sendToStudent(student.id, text)}
+            <div className={styles.paneBody}>
+              {settings ? (
+                <TeacherSettings
+                  key={teacher.config?.animal ?? 'nuevo'}
+                  teacher={teacher}
+                  hireable={hireableAnimals(state, teacher.taken)}
+                  project={projectName(classroom.real.repo)}
+                  onClose={() => setView('profesor')}
+                />
+              ) : student ? (
+                <StudentTranscript
+                  state={state}
+                  agent={student}
+                  notes={classroom.studentNotes[student.id] ?? []}
+                  onSend={(text) => classroom.sendToStudent(student.id, text)}
+                  real={classroom.real}
+                  onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
+                  onAnswerPermission={classroom.answerPermission}
+                />
+              ) : onBoard ? (
+                <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
+              ) : (
+                <TeacherChat
+                  chat={classroom.chat}
+                  draft={classroom.draft}
+                  onSend={classroom.sendToTeacher}
+                  {...(classroom.real.available
+                    ? { teacher, who: (ficha: Ficha) => fichaWho(state, ficha) }
+                    : {})}
+                />
+              )}
+            </div>
+          </main>
+          {file && (
+            <div className={showFile ? styles.filePane : `${styles.filePane} ${styles.hiddenPane}`}>
+              <FileView
+                file={file}
                 real={classroom.real}
-                onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
-                onAnswerPermission={classroom.answerPermission}
+                split={split}
+                onToggleSplit={toggleSplit}
+                onClose={() => setFile(null)}
               />
-            ) : onBoard ? (
-              <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
-            ) : (
-              <TeacherChat
-                chat={classroom.chat}
-                draft={classroom.draft}
-                onSend={classroom.sendToTeacher}
-                {...(classroom.real.available
-                  ? { teacher, who: (ficha: Ficha) => fichaWho(state, ficha) }
-                  : {})}
-              />
-            )}
-          </div>
-        </main>
+            </div>
+          )}
+        </div>
 
         {panelVisible && (
           <Resizer
@@ -189,6 +266,8 @@ export function App() {
               onApprove={classroom.approve}
               onAnswerPermission={classroom.answerPermission}
               real={classroom.real}
+              onOpenFile={openFile}
+              openPath={showFile ? file : null}
             />
           </aside>
         )}
@@ -197,6 +276,17 @@ export function App() {
       <StatusBar state={state} paused={classroom.paused} clis={classroom.real.clis} />
     </div>
   );
+}
+
+const SPLIT_KEY = 'chalk:dividir';
+
+/** Si la última vez dejaste la columna central dividida. */
+function readSplit(): boolean {
+  try {
+    return localStorage.getItem(SPLIT_KEY) === 'si';
+  } catch {
+    return false;
+  }
 }
 
 /** Con qué piensa el profesor, o que es el simulado de la demo. */

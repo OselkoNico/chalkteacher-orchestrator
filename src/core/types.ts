@@ -180,8 +180,9 @@ export const NewTaskInputSchema = z
     start: z.enum(['idea', 'ahora', 'programada']),
     scheduledAt: z.number().nullable(),
   })
-  .refine((t) => t.start !== 'programada' || t.scheduledAt !== null, {
-    message: 'Una tarea programada necesita hora',
+  // Una programada pasa a la pizarra a su hora, al terminar las tareas a las que espera, o las dos.
+  .refine((t) => t.start !== 'programada' || t.scheduledAt !== null || t.dependsOn.length > 0, {
+    message: 'Una tarea programada necesita hora o una tarea a la que esperar',
     path: ['scheduledAt'],
   });
 export type NewTaskInput = z.infer<typeof NewTaskInputSchema>;

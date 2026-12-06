@@ -37,7 +37,14 @@ export const FichaSchema = z.object({
   budget: BudgetSchema,
   providerId: clip(30).nullable(),
   assignedAgentId: clip(60).nullable(),
-  /** Adónde va: la pizarra (ahora), el baúl de ideas o programada para una hora. */
+  /** Tareas que tienen que terminar antes (ids como «T3»). */
+  dependsOn: z
+    .array(clip(12))
+    .nullable()
+    .catch(null)
+    .default(null)
+    .transform((ids) => ids?.slice(0, 10) ?? []),
+  /** Adónde va: la pizarra (ahora), el baúl de ideas o programada para una hora o para cuando termine otra. */
   destination: z.enum(['pizarra', 'baul', 'programada']).default('pizarra'),
   /** Para las programadas: fecha y hora locales, «2026-12-07T09:30». */
   scheduledAt: z
@@ -114,6 +121,7 @@ export const TEACHER_JSON_SCHEMA = {
             'budget',
             'providerId',
             'assignedAgentId',
+            'dependsOn',
             'destination',
             'scheduledAt',
           ],
@@ -127,11 +135,15 @@ export const TEACHER_JSON_SCHEMA = {
             budget: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
             providerId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
             assignedAgentId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+            dependsOn: {
+              anyOf: [{ type: 'null' }, { type: 'array', items: { type: 'string' } }],
+              description: 'Ids de tareas abiertas que deben terminar antes («T3»), o null.',
+            },
             destination: { type: 'string', enum: ['pizarra', 'baul', 'programada'] },
             scheduledAt: {
               anyOf: [{ type: 'null' }, { type: 'string' }],
               description:
-                'Solo si destination es programada: fecha y hora local, AAAA-MM-DDTHH:MM.',
+                'Solo si destination es programada: fecha y hora local, AAAA-MM-DDTHH:MM. null si solo espera a que terminen sus dependsOn.',
             },
           },
         },
@@ -277,7 +289,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
     'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
-    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>). Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
+    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
     'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
@@ -355,6 +367,24 @@ export function scheduleLabel(value: string | null): string {
   return `el ${day.format(date)} a las ${time.format(date)}`;
 }
 
+/**
+ * Cuándo pasará a la pizarra una ficha programada: «el lun, 7 dic a las 09:30»,
+ * «cuando termine T3» o las dos cosas.
+ */
+export function programadaLabel(ficha: Pick<Ficha, 'scheduledAt' | 'dependsOn'>): string {
+  const waits = waitLabel(ficha.dependsOn);
+  if (!ficha.scheduledAt && waits) return waits;
+  const time = scheduleLabel(ficha.scheduledAt);
+  return waits ? `${time} y ${waits}` : time;
+}
+
+/** «cuando termine T3» o «cuando terminen T3 y T4». */
+export function waitLabel(ids: readonly string[]): string {
+  if (ids.length === 0) return '';
+  if (ids.length === 1) return `cuando termine ${ids[0]}`;
+  return `cuando terminen ${ids.slice(0, -1).join(', ')} y ${ids.at(-1)}`;
+}
+
 /** Convierte la ficha en la orden para el motor, o dice qué falta. */
 export function fichaToInput(
   state: ClassroomState,
@@ -376,7 +406,7 @@ export function fichaToInput(
     ...(files && files.length > 0 ? { files } : {}),
     providerId,
     assignedAgentId: agent?.id ?? null,
-    dependsOn: [],
+    dependsOn: [...new Set(ficha.dependsOn.map((id) => id.trim().toUpperCase()))],
     zone: ficha.zone.trim().toLowerCase() || 'general',
     start: START[ficha.destination],
     scheduledAt: null,
@@ -385,8 +415,11 @@ export function fichaToInput(
   if (input.description === '') errors.push('Falta qué hay que hacer');
   if (ficha.destination === 'programada') {
     const at = ficha.scheduledAt ? new Date(ficha.scheduledAt).getTime() : NaN;
-    if (Number.isNaN(at)) errors.push('Falta la fecha y la hora de la programada');
-    else if (at <= now) errors.push('La hora de la programada ya ha pasado');
+    if (Number.isNaN(at)) {
+      if (input.dependsOn.length === 0) {
+        errors.push('Falta la fecha y la hora de la programada, o la tarea a la que espera');
+      }
+    } else if (at <= now) errors.push('La hora de la programada ya ha pasado');
     else input.scheduledAt = at;
   }
   const check = validateNewTask(state, input);

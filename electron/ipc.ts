@@ -1,3 +1,9 @@
+import type {
+  FileReadResult,
+  FileSource,
+  FileWriteRequest,
+  FileWriteResult,
+} from '../src/core/files';
 import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
 import type {
   TeacherActivity,
@@ -21,6 +27,8 @@ export const IPC = {
   taskConfirm: 'tarea:confirmar',
   repoFiles: 'repo:archivos',
   fileOpen: 'archivo:abrir',
+  fileRead: 'archivo:leer',
+  fileWrite: 'archivo:guardar',
   teacherAsk: 'profesor:preguntar',
   teacherStop: 'profesor:parar',
   teacherConfigGet: 'profesor:config',
@@ -70,8 +78,12 @@ export interface DesktopBridge {
     branch?: string;
     base?: string | null;
   }>;
-  /** Los archivos del repositorio elegido, relativos a su raíz. */
-  repoFiles(): Promise<{ files: string[]; total: number }>;
+  /** Los archivos del repositorio elegido, relativos a su raíz, y cuáles tienes sin confirmar. */
+  repoFiles(): Promise<{ files: string[]; total: number; changed?: string[] }>;
+  /** Lee un archivo de texto (de tu copia o de la carpeta de una tarea) y cómo estaba en HEAD. */
+  readFile(source: FileSource): Promise<FileReadResult>;
+  /** Lo guarda, solo si en disco sigue igual que cuando se leyó. */
+  writeFile(request: FileWriteRequest): Promise<FileWriteResult>;
   /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
   openFile(path: string): Promise<void>;
   /** Un turno del profesor real: el CLI elegido lee el repositorio y contesta con la ficha. */

@@ -33,8 +33,34 @@ async function mockBridge(page: Page) {
           codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
           claude: { version: '2.1.337', model: null },
         }),
-      repoFiles: () => Promise.resolve({ files: ['README.md', 'src/login.ts'], total: 2 }),
+      repoFiles: () =>
+        Promise.resolve({
+          files: ['README.md', 'src/login.ts'],
+          total: 2,
+          changed: ['src/login.ts'],
+        }),
       openFile: () => Promise.resolve(),
+      // Dos archivos: README.md sin cambios y src/login.ts cambiado desde el último commit.
+      readFile: (source: { path: string; taskId: string | null }) => {
+        teacher.push({ readFile: source });
+        const files: Record<string, { content: string; original: string }> = {
+          'README.md': { content: '# Proyecto\n', original: '# Proyecto\n' },
+          'src/login.ts': {
+            content: 'export function entrar() {\n  return true;\n}\n',
+            original: 'export function entrar() {\n  return false;\n}\n',
+          },
+        };
+        const file = files[source.path];
+        return Promise.resolve(
+          file
+            ? { kind: 'texto', ...file, version: 'a'.repeat(64), readOnly: null }
+            : { kind: 'no_editable', reason: 'No está.' },
+        );
+      },
+      writeFile: (request: unknown) => {
+        teacher.push({ writeFile: request });
+        return Promise.resolve({ ok: true, version: 'b'.repeat(64) });
+      },
       startAgent: (request: { taskId: string }) => {
         calls.push(request);
         const { taskId } = request;
@@ -137,6 +163,9 @@ async function mockBridge(page: Page) {
                     budget: 'medio',
                     providerId: 'codex',
                     assignedAgentId: null,
+                    dependsOn: localStorage.getItem('espera')
+                      ? [localStorage.getItem('espera')]
+                      : null,
                     destination: localStorage.getItem('destino') ?? 'pizarra',
                     scheduledAt: null,
                   },
@@ -305,6 +334,14 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
   await expect(chat.locator('li')).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Profesor Erizo/ })).toBeVisible();
 
+  // Cambiar solo de animal, sin tocar la IA, también se puede guardar.
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  await settings.getByRole('button', { name: /León/ }).click();
+  await expect(settings.getByTestId('aviso-profesor')).toBeVisible();
+  await settings.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(chat).toContainText('Soy el Profesor León');
+  await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
+
   // La memoria se ordena en los mismos ajustes.
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
   await page.getByLabel('Cómo trabajas (todos los proyectos)').fill('- Sin emojis');
@@ -321,7 +358,8 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
     effort: 'alta',
   });
   expect(sent[1]?.config).toMatchObject({ animal: 'erizo', provider: 'claude', model: 'opus' });
-  expect(sent[2]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
+  expect(sent[2]?.config).toMatchObject({ animal: 'leon', provider: 'claude', model: 'opus' });
+  expect(sent[3]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
 });
 
 test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page }) => {
@@ -336,6 +374,27 @@ test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page
   await expect(page.getByTestId('chat')).toContainText('Guardada en el baúl de ideas como T6');
   await page.getByRole('button', { name: /Baúl de ideas/ }).click();
   await expect(page.getByText('Arreglar el login')).toBeVisible();
+});
+
+test('una ficha que espera a otra tarea va a Programadas hasta que esa termine', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('destino', 'programada');
+    localStorage.setItem('espera', 'T1');
+  });
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Cuando acabe T1, arregla el login con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('cuando termine T1');
+  await page.getByRole('button', { name: 'Programar cuando termine T1' }).click();
+  await expect(page.getByTestId('chat')).toContainText(
+    'Programada como T6: «Arreglar el login». Pasará a la pizarra cuando termine T1.',
+  );
+  await page.getByRole('button', { name: /Programadas/ }).click();
+  await expect(page.getByTestId('cuando-T6')).toHaveText('Se activará cuando termine T1');
 });
 
 test('el profesor no se traslada de proyecto con tareas en marcha o por revisar', async ({
@@ -358,4 +417,79 @@ test('el profesor no se traslada de proyecto con tareas en marcha o por revisar'
     () => (window as unknown as { __teacher: unknown[] }).__teacher,
   );
   expect(asked).not.toContainEqual({ chooseRepo: true });
+});
+
+test('un archivo de Proyecto se abre en el centro, se edita, enseña sus cambios y se divide', async ({
+  page,
+}) => {
+  // CodeMirror tiene que funcionar con la CSP estricta de la app, sin estilos en línea bloqueados.
+  const problems: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  await mockBridge(page);
+  await page.goto('/');
+  const chat = page.getByTestId('chat');
+  await expect(chat).toBeVisible();
+
+  // Un archivo sin cambios: sustituye al profesor en el centro y se edita allí mismo.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByRole('button', { name: 'README.md' }).click();
+  const view = page.getByTestId('vista-archivo');
+  await expect(view).toBeVisible();
+  await expect(chat).toBeHidden();
+  const editor = view.getByLabel('Contenido de README.md');
+  await expect(editor).toContainText('# Proyecto');
+  await expect(view.getByRole('button', { name: 'Cambios' })).toHaveCount(0);
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('Hola desde Chalkteacher');
+  await expect(view).toContainText('sin guardar');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(view.getByTestId('aviso-archivo')).toContainText('Guardado');
+  await expect(view).not.toContainText('sin guardar');
+  const sent = await page.evaluate(
+    () => (window as unknown as { __teacher: { writeFile?: unknown }[] }).__teacher,
+  );
+  expect(sent.find((s) => s.writeFile)?.writeFile).toEqual({
+    path: 'README.md',
+    taskId: null,
+    content: '# Proyecto\nHola desde Chalkteacher',
+    version: 'a'.repeat(64),
+  });
+
+  // Un archivo con cambios se abre enseñando el diff, y se puede pasar a editar.
+  await page.getByRole('button', { name: 'src/login.ts' }).click();
+  await expect(view.getByRole('button', { name: 'Cambios' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(view).toContainText('con cambios');
+  await expect(view.locator('.cm-deletedChunk')).toContainText('return false;');
+  await expect(view.locator('.cm-changedLine')).toContainText('return true;');
+  await view.getByRole('button', { name: 'Editar' }).click();
+  await expect(view.locator('.cm-deletedChunk')).toHaveCount(0);
+
+  // Al elegir un alumno en la barra, el archivo se aparta y vuelve con su botón.
+  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await expect(view).toBeHidden();
+  await page.getByRole('button', { name: 'login.ts' }).click();
+  await expect(view).toBeVisible();
+
+  // Dividido: el alumno a un lado y el archivo al otro.
+  await view.getByRole('button', { name: 'Dividir en dos columnas' }).click();
+  await expect(page.getByTestId('transcripcion')).toBeVisible();
+  await expect(view).toBeVisible();
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  await expect(chat).toBeVisible();
+  await expect(view).toBeVisible();
+
+  // Cerrar con cambios sin guardar pregunta antes.
+  await view.getByLabel('Contenido de src/login.ts').click();
+  await page.keyboard.type('// nota ');
+  await view.getByRole('button', { name: 'Cerrar el archivo' }).click();
+  await expect(view.getByTestId('cerrar-sin-guardar')).toBeVisible();
+  await view.getByRole('button', { name: 'Descartar' }).click();
+  await expect(view).toHaveCount(0);
+  await expect(chat).toBeVisible();
+  expect(problems).toEqual([]);
 });

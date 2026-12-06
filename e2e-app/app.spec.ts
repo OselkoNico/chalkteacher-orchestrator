@@ -28,17 +28,30 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'undefined',
     );
     expect(await page.evaluate(() => Object.keys(window.chalk ?? {}).sort())).toEqual([
+      'askTeacher',
       'chooseRepo',
       'cliStatus',
       'confirmTask',
       'getRepo',
+      'getTeacherConfig',
+      'getTeacherMemory',
       'loadClassroom',
       'onAgentDone',
       'onAgentEvent',
+      'onTeacherActivity',
+      'openFile',
+      'readFile',
+      'repoFiles',
       'saveClassroom',
+      'setTeacherConfig',
+      'setTeacherMemory',
       'startAgent',
       'stopAgent',
+      'stopTeacher',
       'taskPatch',
+      'teacherModels',
+      'teachersTaken',
+      'writeFile',
     ]);
 
     // Una tarea nueva, preparada con el profesor.
@@ -74,6 +87,30 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
         .catch(() => 'rechazado'),
     );
     expect(rejected).toBe('rechazado');
+
+    // Leer y guardar archivos: rutas fuera del repositorio o sin proyecto elegido, rechazadas.
+    const files = await page.evaluate(async () => {
+      const outcome = (p: Promise<unknown> | undefined) =>
+        (p ?? Promise.reject(new Error('sin puente'))).then(
+          () => 'leído',
+          (error: unknown) => String(error),
+        );
+      return {
+        outside: await outcome(window.chalk?.readFile({ path: '../secreto', taskId: null })),
+        gitDir: await outcome(
+          window.chalk?.writeFile({
+            path: '.git/config',
+            taskId: null,
+            content: 'x',
+            version: 'a'.repeat(64),
+          }),
+        ),
+        noRepo: await outcome(window.chalk?.readFile({ path: 'README.md', taskId: null })),
+      };
+    });
+    expect(files.outside).toContain('Ruta fuera del repositorio');
+    expect(files.gitDir).toContain('Ruta fuera del repositorio');
+    expect(files.noRepo).toContain('Elige primero el repositorio');
     await app.close();
   } finally {
     rmSync(dataDir, { recursive: true, force: true });

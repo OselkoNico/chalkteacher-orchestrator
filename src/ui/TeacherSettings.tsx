@@ -47,8 +47,13 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
   const models = withCurrent(teacher.models[draft.provider], draft.model);
   const otherAnimal = current !== null && draft.animal !== current.animal;
   const otherAi = current !== null && draft.provider !== current.provider;
+  // Cambiar solo de animal también es un cambio: antes se olvidaba y el botón no se activaba.
   const changed =
-    current === null || otherAi || draft.model !== current.model || draft.effort !== current.effort;
+    current === null ||
+    otherAnimal ||
+    otherAi ||
+    draft.model !== current.model ||
+    draft.effort !== current.effort;
 
   function pickProvider(provider: TeacherConfig['provider']) {
     const list = teacher.models[provider];
