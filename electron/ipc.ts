@@ -1,4 +1,11 @@
 import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
+import type {
+  TeacherActivity,
+  TeacherConfig,
+  TeacherMemory,
+  TeacherModels,
+  TeacherResult,
+} from '../src/core/teacherBrain';
 import type { ClassroomState } from '../src/core/types';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
@@ -14,9 +21,18 @@ export const IPC = {
   taskConfirm: 'tarea:confirmar',
   repoFiles: 'repo:archivos',
   fileOpen: 'archivo:abrir',
+  teacherAsk: 'profesor:preguntar',
+  teacherStop: 'profesor:parar',
+  teacherConfigGet: 'profesor:config',
+  teacherConfigSet: 'profesor:elegir',
+  teacherModels: 'profesor:modelos',
+  teacherTaken: 'profesor:ocupados',
+  teacherMemoryGet: 'profesor:memoria',
+  teacherMemorySet: 'profesor:recordar',
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
+  teacherActivity: 'profesor:actividad',
 } as const;
 
 /**
@@ -28,8 +44,17 @@ export interface DesktopBridge {
   saveClassroom(state: ClassroomState): Promise<void>;
   /** Carpeta del repositorio donde trabajan los alumnos reales. */
   getRepo(): Promise<string | null>;
-  /** Abre el selector de carpetas. Devuelve la raíz del repositorio elegido. */
-  chooseRepo(): Promise<{ path: string | null; error: string | null }>;
+  /**
+   * Abre el selector de carpetas. Al cambiar de proyecto guarda el aula
+   * actual con el suyo y devuelve la del nuevo (o null si es la primera vez),
+   * y si el profesor se ha ido con él.
+   */
+  chooseRepo(current?: ClassroomState): Promise<{
+    path: string | null;
+    error: string | null;
+    state: unknown;
+    teacherMoved: boolean;
+  }>;
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
@@ -49,6 +74,25 @@ export interface DesktopBridge {
   repoFiles(): Promise<{ files: string[]; total: number }>;
   /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
   openFile(path: string): Promise<void>;
+  /** Un turno del profesor real: el CLI elegido lee el repositorio y contesta con la ficha. */
+  askTeacher(request: {
+    config: TeacherConfig;
+    prompt: string;
+    sessionId: string | null;
+  }): Promise<TeacherResult>;
+  stopTeacher(): Promise<void>;
+  /** El profesor contratado: animal, IA, modelo y esfuerzo (se guarda entre sesiones). */
+  /** El profesor de este proyecto. null: todavía no has contratado ninguno. */
+  getTeacherConfig(): Promise<TeacherConfig | null>;
+  setTeacherConfig(config: TeacherConfig): Promise<void>;
+  /** Los modelos de cada IA, como los conoce su CLI. */
+  teacherModels(): Promise<TeacherModels>;
+  /** Los animales que ya son profesor de otro proyecto. */
+  teachersTaken(): Promise<string[]>;
+  /** La memoria del profesor de este proyecto y la general. */
+  getTeacherMemory(): Promise<TeacherMemory>;
+  setTeacherMemory(memory: TeacherMemory): Promise<void>;
+  onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;
 }

@@ -155,12 +155,17 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     [bridge],
   );
 
-  const chooseRepo = useCallback(async () => {
-    if (!bridge) return;
-    const picked = await bridge.chooseRepo();
-    setRepo(picked.path);
-    setRepoError(picked.error);
-  }, [bridge]);
+  /** Elige proyecto; si ya había uno, guarda su aula y devuelve la del nuevo. */
+  const chooseRepo = useCallback(
+    async (current?: ClassroomState) => {
+      if (!bridge) return null;
+      const picked = await bridge.chooseRepo(current);
+      setRepo(picked.path);
+      setRepoError(picked.error);
+      return picked;
+    },
+    [bridge],
+  );
 
   const stop = useCallback((taskId: string) => void bridge?.stopAgent(taskId), [bridge]);
 

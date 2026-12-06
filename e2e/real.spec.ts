@@ -12,11 +12,22 @@ async function mockBridge(page: Page) {
     const done: Listener[] = [];
     const calls: unknown[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
+    // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
+    const teacher: unknown[] = [];
+    (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
     (window as unknown as { chalk: unknown }).chalk = {
       loadClassroom: () => Promise.resolve(null),
       saveClassroom: () => Promise.resolve(),
       getRepo: () => Promise.resolve('/Users/osel/proyecto'),
-      chooseRepo: () => Promise.resolve({ path: '/Users/osel/proyecto', error: null }),
+      chooseRepo: (current: unknown) => {
+        teacher.push({ chooseRepo: current !== undefined });
+        return Promise.resolve({
+          path: '/Users/osel/otro',
+          error: null,
+          state: null,
+          teacherMoved: true,
+        });
+      },
       cliStatus: () =>
         Promise.resolve({
           codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
@@ -71,6 +82,70 @@ async function mockBridge(page: Page) {
         calls.push({ confirm: taskId, message });
         return Promise.resolve({ ok: true, error: null });
       },
+      // El profesor real de mentira: a la primera ya tiene la ficha lista.
+      getTeacherConfig: () =>
+        Promise.resolve(
+          localStorage.getItem('profe') === 'ninguno'
+            ? null
+            : { animal: 'buho', provider: 'claude', model: 'opus', effort: 'media' },
+        ),
+      setTeacherConfig: (config: unknown) => {
+        teacher.push({ config });
+        return Promise.resolve();
+      },
+      stopTeacher: () => Promise.resolve(),
+      // El Oso ya es profesor de otro proyecto.
+      teachersTaken: () => Promise.resolve(['oso']),
+      teacherModels: () =>
+        Promise.resolve({
+          claude: [
+            { value: 'opus', label: 'Opus (el último)' },
+            { value: 'sonnet', label: 'Sonnet (el último)' },
+          ],
+          codex: [
+            { value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },
+            { value: 'gpt-6.2-astra', label: 'GPT-6.2-Astra' },
+          ],
+        }),
+      getTeacherMemory: () => Promise.resolve({ general: '', proyecto: '' }),
+      setTeacherMemory: (memory: unknown) => {
+        teacher.push({ memory });
+        return Promise.resolve();
+      },
+      onTeacherActivity: () => () => undefined,
+      askTeacher: (request: { prompt: string; sessionId: string | null }) => {
+        teacher.push(request);
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                error: null,
+                sessionId: 'sesion-profe-1',
+                model: 'claude-opus-5-5',
+                usage: { inputTokens: 900, cachedTokens: 9000, outputTokens: 300, costUsd: 0.03 },
+                answer: {
+                  reply: 'He mirado `src/login.ts`. La ficha está **lista**.',
+                  ready: true,
+                  ficha: {
+                    title: 'Arreglar el login',
+                    description: 'Que el botón de entrar funcione con Enter en src/login.ts.',
+                    doneWhen: 'Las pruebas del login pasan.',
+                    zone: 'login',
+                    files: null,
+                    limits: '',
+                    budget: 'medio',
+                    providerId: 'codex',
+                    assignedAgentId: null,
+                    destination: localStorage.getItem('destino') ?? 'pizarra',
+                    scheduledAt: null,
+                  },
+                },
+              }),
+            150,
+          ),
+        );
+      },
       onAgentEvent: (listener: Listener) => {
         events.push(listener);
         return () => undefined;
@@ -96,19 +171,18 @@ async function realTaskForPenguin(page: Page) {
   // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   const input = page.getByLabel('Mensaje para el profesor');
-  for (const text of [
-    'Nueva tarea: arreglar el login',
-    'Que el botón de entrar funcione con Enter.',
-    'Las pruebas del login pasan.',
-    'para Codex en login',
-    'los que hagan falta',
-    'nada',
-    'normal',
-    'sí',
-  ]) {
-    await input.fill(text);
-    await input.press('Enter');
-  }
+  await expect(page.getByTestId('profesor-simulado')).toHaveCount(0);
+  await input.fill('Quiero que el login funcione con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('lista para apuntar');
+  await expect(page.getByTestId('chat')).toContainText('claude-opus-5-5');
+  await page.getByRole('button', { name: 'Apuntar en la pizarra' }).click();
+  await expect(page.getByTestId('chat')).toContainText('Apuntada en la pizarra');
+  const asked = await page.evaluate(
+    () => (window as unknown as { __teacher: { prompt: string }[] }).__teacher,
+  );
+  expect(asked).toHaveLength(1);
+  expect(asked[0]?.prompt).toContain('codex-2: 🐧 Pingüino, IA codex, real, libre');
 }
 
 test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
@@ -146,7 +220,7 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
   await expect(review).toHaveCount(0);
   const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
-  expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: arreglar el login' });
+  expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: Arreglar el login' });
 });
 
 test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión', async ({
@@ -178,4 +252,110 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
 
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   await expect(page.getByTestId('chat')).not.toContainText('npm ci');
+});
+
+test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('profe', 'ninguno'));
+  await mockBridge(page);
+  await page.goto('/');
+
+  // Sin profesor no sale ninguno: un cartel de «Se busca profesor» con su botón.
+  const wanted = page.getByTestId('se-busca-profesor');
+  await expect(wanted).toContainText('Se busca profesor');
+  await expect(page.getByRole('navigation').getByText('Profesor Búho')).toHaveCount(0);
+  await wanted.getByRole('button', { name: 'Contratar profesor' }).click();
+  const hire = page.getByTestId('ajustes-profesor');
+  await expect(hire).toContainText('Eres el director de la escuela');
+  // Los animales de los alumnos no se pueden contratar.
+  await expect(hire.getByRole('button', { name: /Zorro/ })).toHaveCount(0);
+  await hire.getByRole('button', { name: /León/ }).click();
+  await hire.getByLabel('IA del profesor').selectOption('codex');
+  // El modelo se elige de la lista de su IA; no se escribe.
+  const model = hire.getByLabel('Modelo del profesor');
+  await expect(model).toHaveJSProperty('tagName', 'SELECT');
+  await expect(model).toHaveValue('gpt-6.2-sol');
+  await model.selectOption('gpt-6.2-astra');
+  await hire.getByLabel('Esfuerzo del profesor').selectOption('alta');
+  await hire.getByRole('button', { name: 'Contratar al Profesor León' }).click();
+
+  const chat = page.getByTestId('chat');
+  await expect(chat).toContainText('Soy el Profesor León');
+  await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
+  // Nada de ajustes encima del chat: van en la rueda del recuadro del profesor.
+  await expect(page.getByTestId('agente-profesor')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  const settings = page.getByTestId('ajustes-profesor');
+  // El Oso es profesor de otro proyecto: no se ofrece.
+  await expect(settings.getByRole('button', { name: /Oso/ })).toHaveCount(0);
+  await settings.getByLabel('IA del profesor').selectOption('claude');
+  await expect(settings.getByTestId('aviso-ia')).toContainText(
+    'la conversación en curso empieza de nuevo',
+  );
+  // Si no le gusta el león, lo cambia por otro libre: chat nuevo, un solo saludo.
+  await settings.getByRole('button', { name: /Erizo/ }).click();
+  await expect(settings.getByTestId('aviso-profesor')).toContainText(
+    'La memoria del proyecto se queda',
+  );
+  await settings.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(chat).toContainText('Soy el Profesor Erizo');
+  await expect(chat).not.toContainText('Profesor León');
+  await expect(chat.locator('li')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Profesor Erizo/ })).toBeVisible();
+
+  // La memoria se ordena en los mismos ajustes.
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  await page.getByLabel('Cómo trabajas (todos los proyectos)').fill('- Sin emojis');
+  await page.getByRole('button', { name: 'Guardar memoria' }).click();
+  await expect(page.getByTestId('memoria-profesor')).toContainText('Guardada');
+
+  const sent = await page.evaluate(
+    () => (window as unknown as { __teacher: { config?: unknown; memory?: unknown }[] }).__teacher,
+  );
+  expect(sent[0]?.config).toEqual({
+    animal: 'leon',
+    provider: 'codex',
+    model: 'gpt-6.2-astra',
+    effort: 'alta',
+  });
+  expect(sent[1]?.config).toMatchObject({ animal: 'erizo', provider: 'claude', model: 'opus' });
+  expect(sent[2]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
+});
+
+test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('destino', 'baul'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Una idea para más adelante: login con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('baúl de ideas');
+  await page.getByRole('button', { name: 'Guardar en el baúl de ideas' }).click();
+  await expect(page.getByTestId('chat')).toContainText('Guardada en el baúl de ideas como T6');
+  await page.getByRole('button', { name: /Baúl de ideas/ }).click();
+  await expect(page.getByText('Arreglar el login')).toBeVisible();
+});
+
+test('el profesor no se traslada de proyecto con tareas en marcha o por revisar', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+
+  // El proyecto va dentro del recuadro del profesor, con su botón y su aviso al pasar el ratón.
+  const project = page.getByRole('navigation').getByTestId('repositorio');
+  await expect(project).toContainText('proyecto');
+  const move = project.getByRole('button', { name: 'Trasladar al profesor' });
+  await expect(move).toHaveAttribute('title', 'Cambiar de proyecto');
+
+  // En la clase de ejemplo hay tareas en marcha: no se va y dice por qué.
+  await move.click();
+  await expect(project.getByRole('status')).toContainText('Todavía no puedo trasladarme');
+  await expect(project.getByRole('status')).toContainText('está en marcha');
+  const asked = await page.evaluate(
+    () => (window as unknown as { __teacher: unknown[] }).__teacher,
+  );
+  expect(asked).not.toContainEqual({ chooseRepo: true });
 });

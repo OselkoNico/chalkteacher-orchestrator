@@ -1,0 +1,455 @@
+import { z } from 'zod';
+import { validateNewTask } from './engine';
+import { RealProviderSchema, SessionIdSchema } from './live';
+import {
+  BudgetSchema,
+  EffortSchema,
+  UsageSchema,
+  type ClassroomState,
+  type NewTaskInput,
+} from './types';
+
+/**
+ * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
+ * suscripción) lee el repositorio en modo de solo lectura y conversa contigo
+ * para montar la ficha de una tarea. Nunca toca la pizarra: devuelve la ficha
+ * en JSON, la app la valida con Zod y solo se apunta cuando tú la confirmas.
+ *
+ * Para ahorrar tokens, lo que el código ya sabe hacer («¿cómo va?», «aprueba
+ * T1»…) no llega al modelo, y cada ficha sigue la misma sesión del CLI, así no
+ * vuelve a leer el repositorio en cada mensaje.
+ */
+
+/** Texto recortado a su máximo: el modelo puede pasarse y no por eso se pierde la ficha. */
+const clip = (max: number) => z.string().transform((value) => value.slice(0, max));
+
+export const FichaSchema = z.object({
+  title: clip(120),
+  description: clip(2000),
+  doneWhen: clip(500),
+  zone: clip(60),
+  /** null: los que hagan falta en la zona. */
+  files: z
+    .array(clip(120))
+    .nullable()
+    .transform((files) => files?.slice(0, 20) ?? null),
+  limits: clip(500),
+  budget: BudgetSchema,
+  providerId: clip(30).nullable(),
+  assignedAgentId: clip(60).nullable(),
+  /** Adónde va: la pizarra (ahora), el baúl de ideas o programada para una hora. */
+  destination: z.enum(['pizarra', 'baul', 'programada']).default('pizarra'),
+  /** Para las programadas: fecha y hora locales, «2026-12-07T09:30». */
+  scheduledAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    .nullable()
+    .catch(null)
+    .default(null),
+});
+/** La ficha que va montando el profesor. Todo lo que falta va vacío o null. */
+export type Ficha = z.infer<typeof FichaSchema>;
+
+/** Lo que contesta el modelo en cada turno. */
+export const TeacherReplySchema = z.object({
+  /** Lo que dice el profesor, en markdown y en español. */
+  reply: z
+    .string()
+    .min(1)
+    .transform((value) => value.slice(0, 8000)),
+  /** La ficha tal como va, o null si aún no hay tarea entre manos. */
+  ficha: FichaSchema.nullable(),
+  /** La ficha está completa y hay que enseñártela para que la confirmes. */
+  ready: z.boolean(),
+  /** Lo que quiere recordar para siempre: cómo trabajas (general) o algo de este proyecto. */
+  remember: z
+    .array(z.object({ scope: z.enum(['general', 'proyecto']), text: clip(300) }))
+    .default([])
+    .transform((items) => items.slice(0, 5)),
+});
+export type TeacherReply = z.infer<typeof TeacherReplySchema>;
+
+/**
+ * El mismo esquema, como JSON Schema para el CLI (`--json-schema` en Claude,
+ * `--output-schema` en Codex). Sin longitudes máximas, que el modo estricto de
+ * Codex no admite: los recortes los hace Zod al leerlo.
+ */
+export const TEACHER_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'ficha', 'ready', 'remember'],
+  properties: {
+    remember: {
+      type: 'array',
+      description:
+        'Casi siempre vacío. Solo hechos duraderos que Osel te pida recordar o que deje claros: general = cómo trabaja él; proyecto = de este repositorio.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['scope', 'text'],
+        properties: {
+          scope: { type: 'string', enum: ['general', 'proyecto'] },
+          text: { type: 'string' },
+        },
+      },
+    },
+    reply: { type: 'string', description: 'Tu mensaje para Osel, en español y markdown breve.' },
+    ready: {
+      type: 'boolean',
+      description: 'true solo cuando la ficha está completa y quieres que Osel la confirme.',
+    },
+    ficha: {
+      anyOf: [
+        { type: 'null' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'title',
+            'description',
+            'doneWhen',
+            'zone',
+            'files',
+            'limits',
+            'budget',
+            'providerId',
+            'assignedAgentId',
+            'destination',
+            'scheduledAt',
+          ],
+          properties: {
+            title: { type: 'string' },
+            description: { type: 'string' },
+            doneWhen: { type: 'string' },
+            zone: { type: 'string' },
+            files: { anyOf: [{ type: 'null' }, { type: 'array', items: { type: 'string' } }] },
+            limits: { type: 'string' },
+            budget: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
+            providerId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+            assignedAgentId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+            destination: { type: 'string', enum: ['pizarra', 'baul', 'programada'] },
+            scheduledAt: {
+              anyOf: [{ type: 'null' }, { type: 'string' }],
+              description:
+                'Solo si destination es programada: fecha y hora local, AAAA-MM-DDTHH:MM.',
+            },
+          },
+        },
+      ],
+    },
+  },
+} as const;
+
+/**
+ * Los animales que puedes contratar como profesor, todos dibujados a tiza.
+ * Ninguno es de los alumnos: profesor y alumnos nunca se confunden.
+ */
+export const TEACHER_ANIMALS = [
+  { id: 'buho', name: 'Búho' },
+  { id: 'leon', name: 'León' },
+  { id: 'oso', name: 'Oso' },
+  { id: 'lobo', name: 'Lobo' },
+  { id: 'elefante', name: 'Elefante' },
+  { id: 'pulpo', name: 'Pulpo' },
+  { id: 'erizo', name: 'Erizo' },
+] as const;
+export const TeacherAnimalSchema = z.enum([
+  'buho',
+  'leon',
+  'oso',
+  'lobo',
+  'elefante',
+  'pulpo',
+  'erizo',
+]);
+export type TeacherAnimal = z.infer<typeof TeacherAnimalSchema>;
+
+/**
+ * Los que se pueden contratar en esta aula: ninguno que ya sea alumno ni
+ * profesor de otro proyecto.
+ */
+export function hireableAnimals(state: ClassroomState, otherTeachers: readonly string[] = []) {
+  const students = new Set(state.agents.map((a) => a.name.toLowerCase()));
+  return TEACHER_ANIMALS.filter(
+    (t) => !students.has(t.name.toLowerCase()) && !otherTeachers.includes(t.id),
+  );
+}
+
+export function animalName(animal: TeacherAnimal): string {
+  return TEACHER_ANIMALS.find((t) => t.id === animal)?.name ?? 'Búho';
+}
+
+/** El profesor de un proyecto: su animal y con qué piensa (IA, modelo y esfuerzo). */
+export const TeacherConfigSchema = z.object({
+  animal: TeacherAnimalSchema,
+  provider: RealProviderSchema,
+  model: z.string().regex(/^[\w.:/[\]-]{1,80}$/, 'Nombre de modelo no válido'),
+  effort: EffortSchema,
+});
+export type TeacherConfig = z.infer<typeof TeacherConfigSchema>;
+
+/** El planificador es el modelo caro; los alumnos ejecutan con los baratos. */
+export const DEFAULT_TEACHER: TeacherConfig = {
+  animal: 'buho',
+  provider: 'claude',
+  model: 'opus',
+  effort: 'media',
+};
+
+/** Un modelo que se puede elegir, con el nombre que enseña su CLI. */
+export const ModelOptionSchema = z.object({
+  value: z.string().regex(/^[\w.:/[\]-]{1,80}$/),
+  label: z.string().max(120),
+});
+export type ModelOption = z.infer<typeof ModelOptionSchema>;
+export const TeacherModelsSchema = z.object({
+  claude: z.array(ModelOptionSchema).max(50),
+  codex: z.array(ModelOptionSchema).max(50),
+});
+export type TeacherModels = z.infer<typeof TeacherModelsSchema>;
+
+/**
+ * La memoria del profesor, en dos capas: cómo trabajas tú (vale para todos los
+ * proyectos) y lo que ha aprendido de este proyecto. Es pequeña y con tope
+ * porque se paga en cada sesión. La guarda la app, no la IA: cambiar de IA o
+ * de modelo no la pierde. Si se llena, no se borra nada en silencio.
+ */
+export const MEMORY_LIMITS = { general: 1500, proyecto: 2500 } as const;
+export const TeacherMemorySchema = z.object({
+  general: z.string().max(MEMORY_LIMITS.general),
+  proyecto: z.string().max(MEMORY_LIMITS.proyecto),
+});
+export type TeacherMemory = z.infer<typeof TeacherMemorySchema>;
+export const EMPTY_MEMORY: TeacherMemory = { general: '', proyecto: '' };
+
+/** Añade lo que quiere recordar sin pasar del tope; lo que no cabe se dice, no se tira. */
+export function remember(
+  memory: TeacherMemory,
+  items: readonly { scope: keyof TeacherMemory; text: string }[],
+): { memory: TeacherMemory; saved: string[]; full: string[] } {
+  const next = { ...memory };
+  const saved: string[] = [];
+  const full: string[] = [];
+  for (const item of items) {
+    const text = item.text.replace(/\s+/g, ' ').trim();
+    if (text === '' || next[item.scope].includes(text)) continue;
+    const added = `${next[item.scope]}${next[item.scope] ? '\n' : ''}- ${text}`;
+    if (added.length > MEMORY_LIMITS[item.scope]) full.push(text);
+    else {
+      next[item.scope] = added;
+      saved.push(text);
+    }
+  }
+  return { memory: next, saved, full };
+}
+
+/** Lo que la ventana pide al proceso principal en cada turno. */
+export const TeacherAskSchema = z.object({
+  config: TeacherConfigSchema,
+  prompt: z.string().min(1).max(12_000),
+  /** La sesión de esta ficha, para no releer el repositorio. null: empezar. */
+  sessionId: SessionIdSchema.nullable(),
+});
+export type TeacherAsk = z.infer<typeof TeacherAskSchema>;
+
+export const TeacherResultSchema = z.object({
+  ok: z.boolean(),
+  answer: TeacherReplySchema.nullable(),
+  error: z.string().max(2000).nullable(),
+  sessionId: SessionIdSchema.nullable(),
+  usage: UsageSchema.nullable(),
+  model: z.string().max(80).nullable(),
+  /** Lo que ha guardado en su memoria este turno, y lo que no cabía. */
+  remembered: z.array(z.string().max(300)).max(5).default([]),
+  memoryFull: z.array(z.string().max(300)).max(5).default([]),
+});
+export type TeacherResult = z.infer<typeof TeacherResultSchema>;
+
+/** Lo que está mirando mientras piensa, para enseñarlo en el chat. */
+export const TeacherActivitySchema = z.object({ text: z.string().max(300) });
+export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
+
+/** Las instrucciones fijas del profesor. Cortas: se pagan en cada sesión. */
+export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_MEMORY): string {
+  const lines = [
+    `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
+    'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
+    'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
+    'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
+    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>). Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
+    'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
+    'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
+    'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
+    'Si Osel te pide recordar algo o deja clara una preferencia duradera, añádelo a remember en una línea corta (general: cómo trabaja él; proyecto: este repositorio). No repitas lo que ya recuerdas.',
+  ];
+  // La memoria va como foto fija al empezar la sesión: así no rompe la caché del prompt.
+  if (memory.general.trim())
+    lines.push('', '<recuerdos_generales>', memory.general.trim(), '</recuerdos_generales>');
+  if (memory.proyecto.trim())
+    lines.push('', '<recuerdos_del_proyecto>', memory.proyecto.trim(), '</recuerdos_del_proyecto>');
+  return lines.join('\n');
+}
+
+/** El aula resumida para el modelo: quién hay, qué hacen y qué zonas están ocupadas. */
+export function classroomContext(state: ClassroomState): string {
+  const providers = state.providers.map((p) => `${p.id} (${p.name})`).join(', ');
+  const agents = state.agents.map((agent) => {
+    const task = state.tasks.find((t) => t.id === agent.currentTaskId);
+    const busy = task ? `ocupado con ${task.id} en zona ${task.zone}` : 'libre';
+    return `- ${agent.id}: ${agent.animal} ${agent.name}, IA ${agent.providerId}, ${agent.real ? 'real' : 'simulado'}, ${busy}`;
+  });
+  const open = state.tasks
+    .filter((t) => !t.archived && t.status !== 'terminada')
+    .slice(-15)
+    .map((t) => `- ${t.id} «${t.title}» (${t.status}, zona ${t.zone})`);
+  return [
+    `IAs: ${providers}`,
+    'Alumnos:',
+    ...agents,
+    ...(open.length > 0 ? ['Tareas abiertas:', ...open] : ['Sin tareas abiertas.']),
+  ].join('\n');
+}
+
+/** El mensaje que recibe el modelo en un turno: el aula, la ficha que lleváis y lo que dice Osel. */
+export function buildTeacherPrompt(
+  state: ClassroomState,
+  message: string,
+  ficha: Ficha | null,
+  now: Date = new Date(),
+): string {
+  const lines = [
+    `<ahora>${localDateTime(now)}</ahora>`,
+    '<aula>',
+    classroomContext(state),
+    '</aula>',
+  ];
+  if (ficha) lines.push('<ficha_actual>', JSON.stringify(ficha), '</ficha_actual>');
+  lines.push('<osel>', message.trim().slice(0, 4000), '</osel>');
+  return lines.join('\n').slice(0, 12_000);
+}
+
+const START: Record<Ficha['destination'], NewTaskInput['start']> = {
+  pizarra: 'ahora',
+  baul: 'idea',
+  programada: 'programada',
+};
+
+/** «2026-12-06T14:05», en hora local: así habla el profesor de fechas. */
+export function localDateTime(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** «el lun, 7 dic a las 09:30», para el botón y la ficha. */
+export function scheduleLabel(value: string | null): string {
+  if (!value) return 'sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'sin fecha';
+  const day = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return `el ${day.format(date)} a las ${time.format(date)}`;
+}
+
+/** Convierte la ficha en la orden para el motor, o dice qué falta. */
+export function fichaToInput(
+  state: ClassroomState,
+  ficha: Ficha,
+  now: number = Date.now(),
+): { ok: true; input: NewTaskInput } | { ok: false; errors: string[] } {
+  const agent = state.agents.find((a) => a.id === ficha.assignedAgentId) ?? null;
+  const providerId =
+    agent?.providerId ??
+    (state.providers.some((p) => p.id === ficha.providerId) ? ficha.providerId : null) ??
+    (state.providers.some((p) => p.id === 'claude') ? 'claude' : (state.providers[0]?.id ?? ''));
+  const files = ficha.files?.map((f) => f.trim().replace(/^\.\//, '')).filter((f) => f !== '');
+  const input: NewTaskInput = {
+    title: ficha.title.trim(),
+    description: ficha.description.trim(),
+    doneWhen: ficha.doneWhen.trim(),
+    limits: ficha.limits.trim(),
+    budget: ficha.budget,
+    ...(files && files.length > 0 ? { files } : {}),
+    providerId,
+    assignedAgentId: agent?.id ?? null,
+    dependsOn: [],
+    zone: ficha.zone.trim().toLowerCase() || 'general',
+    start: START[ficha.destination],
+    scheduledAt: null,
+  };
+  const errors: string[] = [];
+  if (input.description === '') errors.push('Falta qué hay que hacer');
+  if (ficha.destination === 'programada') {
+    const at = ficha.scheduledAt ? new Date(ficha.scheduledAt).getTime() : NaN;
+    if (Number.isNaN(at)) errors.push('Falta la fecha y la hora de la programada');
+    else if (at <= now) errors.push('La hora de la programada ya ha pasado');
+    else input.scheduledAt = at;
+  }
+  const check = validateNewTask(state, input);
+  if (!check.ok) errors.push(...check.errors);
+  return errors.length === 0 ? { ok: true, input } : { ok: false, errors };
+}
+
+/**
+ * Lo que entiende el código sin gastar tokens. El resto, con el profesor real,
+ * va al modelo.
+ */
+export function isLocalCommand(text: string): boolean {
+  const plain = text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[¿?¡!.]/g, '')
+    .toLowerCase()
+    .trim();
+  return (
+    plain === '' ||
+    /^(ayuda|que puedes hacer|que sabes hacer)$/.test(plain) ||
+    /^(como va|estado|resumen|que hacen)$/.test(plain) ||
+    /^(que archivos tocan|archivos)$/.test(plain) ||
+    /^(aprueba|activa)\s+t\d+$/.test(plain)
+  );
+}
+
+/** «🦊 Zorro» o «el primero libre de Claude», para enseñar en la ficha. */
+export function fichaWho(state: ClassroomState, ficha: Ficha): string {
+  const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
+  if (agent) return `${agent.animal} ${agent.name}`;
+  const provider = state.providers.find((p) => p.id === ficha.providerId);
+  return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
+}
+
+/** «Profesor León». Sin profesor contratado (la demo), el búho de siempre. */
+export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
+  return `Profesor ${animalName(config?.animal ?? 'buho')}`;
+}
+
+/**
+ * Por qué no se puede trasladar al profesor ahora, o null si se puede. Con
+ * tareas en marcha o por revisar, irse dejaría trabajo a medias en el aire.
+ */
+export function transferBlocker(state: ClassroomState): string | null {
+  const open = state.tasks.filter(
+    (t) => !t.archived && (t.status === 'en_marcha' || t.status === 'en_revision'),
+  );
+  if (open.length === 0) return null;
+  const list = open
+    .map((t) => `${t.id} ${t.status === 'en_marcha' ? 'está en marcha' : 'está por revisar'}`)
+    .join(', ');
+  return `Todavía no puedo trasladarme: ${list}. Cuando acaben y las revises, me voy contigo.`;
+}
+
+/** Un aula nueva para un proyecto: los mismos pupitres, sin tareas ni historial. */
+export function emptyClassroom(state: ClassroomState): ClassroomState {
+  return {
+    ...state,
+    agents: state.agents.map((a) => ({ ...a, currentTaskId: null, wakeCount: 0 })),
+    tasks: [],
+    log: [],
+    nextTaskNumber: 1,
+    nextLogId: 1,
+  };
+}

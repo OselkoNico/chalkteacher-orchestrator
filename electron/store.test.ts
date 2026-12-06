@@ -57,3 +57,19 @@ describe('guardado en SQLite', () => {
     store.close();
   });
 });
+
+describe('ajustes por prefijo', () => {
+  it('lista los profesores de cada proyecto, sin tomar % ni _ por comodines', () => {
+    const store = openStore(tempFile());
+    store.setSetting('profesor:/a/100%_x', 'uno');
+    store.setSetting('profesor:/b', 'dos');
+    store.setSetting('repo', '/a');
+    expect(store.settingsWithPrefix('profesor:')).toEqual([
+      { key: 'profesor:/a/100%_x', value: 'uno' },
+      { key: 'profesor:/b', value: 'dos' },
+    ]);
+    expect(store.settingsWithPrefix('profesor:/a/100%')).toHaveLength(1);
+    expect(store.settingsWithPrefix('profesor:/a/1000')).toHaveLength(0);
+    store.close();
+  });
+});
