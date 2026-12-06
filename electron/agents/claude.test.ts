@@ -52,6 +52,7 @@ describe('Claude Code', () => {
     ].flatMap((line) => parser.feed(line));
 
     expect(events).toEqual([
+      { kind: 'modelo', model: 'claude-opus-5-5' },
       { kind: 'mensaje', text: 'Miro el archivo.' },
       { kind: 'herramienta', tool: 'Leer', target: 'src/a.ts', detail: '' },
       { kind: 'herramienta', tool: 'Editar', target: 'src/a.ts', detail: '' },

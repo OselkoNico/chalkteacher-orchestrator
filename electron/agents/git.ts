@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { FileChange } from '../../src/core/types';
 
@@ -34,6 +34,31 @@ async function branchExists(repo: string, branch: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Los archivos que git conoce en el repositorio (sin los ignorados), hasta un máximo. */
+export async function listFiles(
+  repo: string,
+  max = 5000,
+): Promise<{ files: string[]; total: number }> {
+  const out = await git(
+    repo,
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    50 * 1024 * 1024,
+  );
+  const all = [...new Set(out.split('\0').filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return { files: all.slice(0, max), total: all.length };
+}
+
+/**
+ * La ruta absoluta de un archivo del informe, solo si queda dentro del
+ * repositorio. Acepta el «:35» de línea que ponen los CLI y lo quita.
+ */
+export function insideRepo(repo: string, file: string): string | null {
+  const clean = file.replace(/^file:\/\//, '').replace(/(:\d+){1,2}$/, '');
+  const full = resolve(repo, clean);
+  const rel = relative(repo, full);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? full : null;
 }
 
 /** Crea (o reutiliza, si ya existe de un intento anterior) el worktree de la tarea. */

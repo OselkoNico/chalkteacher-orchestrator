@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { touchedFiles } from '../core/engine';
-import { formatTokens } from '../core/live';
+import { agentLabel, formatTokens } from '../core/live';
+import { Markdown } from './Markdown';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
@@ -40,7 +41,12 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real }: Props)
 
   const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
-  const files = projectFiles(state, state.tasks.filter(mine));
+  const taskFiles = projectFiles(state, state.tasks.filter(mine));
+  // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
+  const files = real.repoFiles
+    ? mergeRepoFiles(real.repoFiles.files, taskFiles, selected !== undefined)
+    : taskFiles;
+  const hidden = real.repoFiles ? real.repoFiles.total - real.repoFiles.files.length : 0;
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: 'revisar', label: 'Revisar', badge: review.length },
@@ -106,18 +112,39 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real }: Props)
           </>
         )}
 
-        {tab === 'proyecto' && <RepoBox real={real} />}
-
         {tab === 'proyecto' && (
           <section aria-label="Archivos del proyecto">
-            <h3 className={styles.heading}>Archivos</h3>
+            <h3 className={styles.heading}>
+              Archivos
+              {real.repoFiles && ` · ${real.repoFiles.total}`}
+            </h3>
+            {real.available && !real.repo && (
+              <p className={styles.empty}>
+                Elige el proyecto junto al profesor para ver sus archivos.
+              </p>
+            )}
             {files.length === 0 ? (
-              <p className={styles.empty}>Ningún archivo en uso.</p>
+              <p className={styles.empty}>
+                {selected && real.repoFiles
+                  ? 'No ha tocado ningún archivo.'
+                  : 'Ningún archivo en uso.'}
+              </p>
             ) : (
               <ul className={styles.files} data-testid="archivos-proyecto">
                 {files.map((file) => (
                   <li key={file.path} className={styles.file}>
-                    <span className={styles.path}>{file.path}</span>
+                    {real.repoFiles ? (
+                      <button
+                        type="button"
+                        className={styles.pathButton}
+                        title={`Abrir ${file.path}`}
+                        onClick={() => real.openFile(file.path)}
+                      >
+                        {file.path}
+                      </button>
+                    ) : (
+                      <span className={styles.path}>{file.path}</span>
+                    )}
                     {file.touchingAgent ? (
                       <span title={`Lo está tocando ${file.touchingAgent.name}`}>
                         ✎ {file.touchingAgent.animal}
@@ -132,6 +159,13 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real }: Props)
                   </li>
                 ))}
               </ul>
+            )}
+            {hidden > 0 && <p className={styles.empty}>Y {hidden} más que no caben en la lista.</p>}
+            {real.available && real.repo && (
+              <p className={styles.empty}>
+                Cada tarea real trabaja en su propia rama y carpeta; tu copia de trabajo no se toca.
+                Al aprobar, se confirma en esa rama y la fusionas tú.
+              </p>
             )}
           </section>
         )}
@@ -213,6 +247,8 @@ function ReviewItem({
   real: RealAgents;
 }) {
   const agent = state.agents.find((a) => a.id === task.agentId);
+  const provider = state.providers.find((p) => p.id === task.providerId);
+  const onlyReport = task.real && task.changes.length === 0;
   const [patch, setPatch] = useState<string | null>(null);
   const error = real.taskErrors[task.id];
 
@@ -225,8 +261,18 @@ function ReviewItem({
         </summary>
         {task.real ? (
           <div className={styles.task}>
-            {task.summary && <p className={styles.description}>{task.summary}</p>}
-            {task.branch && <p className={styles.branch}>{task.branch}</p>}
+            {agent && (
+              <p className={styles.usage}>
+                {agentLabel(agent, provider?.name, real.clis, task.model)}
+              </p>
+            )}
+            {onlyReport && (
+              <p className={styles.description}>
+                Informe sin cambios en archivos: no hay nada que confirmar.
+              </p>
+            )}
+            {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
+            {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
             <ul className={styles.diff}>
               {task.changes.map((change) => (
                 <li key={change.path} className={styles.change}>
@@ -253,9 +299,9 @@ function ReviewItem({
       {error && <p className={styles.error}>{error}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
-          {task.real ? 'Aprobar y confirmar' : 'Aprobar'}
+          {task.real && !onlyReport ? 'Aprobar y confirmar' : 'Aprobar'}
         </button>
-        {task.real && (
+        {task.real && !onlyReport && (
           <button
             type="button"
             className={styles.more}
@@ -272,31 +318,15 @@ function ReviewItem({
   );
 }
 
-/** Dónde trabajan los alumnos reales: tu repositorio, en ramas aparte. */
-function RepoBox({ real }: { real: RealAgents }) {
-  if (!real.available) {
-    return (
-      <section aria-label="Repositorio">
-        <h3 className={styles.heading}>Repositorio</h3>
-        <p className={styles.empty}>
-          En el navegador todo es simulado. Abre la app de escritorio para usar alumnos reales.
-        </p>
-      </section>
-    );
-  }
-  return (
-    <section aria-label="Repositorio" data-testid="repositorio">
-      <h3 className={styles.heading}>Repositorio</h3>
-      <p className={styles.branch}>{real.repo ?? 'Ninguno elegido'}</p>
-      {real.repoError && <p className={styles.error}>{real.repoError}</p>}
-      <button type="button" className={styles.more} onClick={() => void real.chooseRepo()}>
-        {real.repo ? 'Cambiar…' : 'Elegir…'}
-      </button>
-      <p className={styles.empty} style={{ marginTop: 8 }}>
-        Cada tarea real trabaja en su propia rama y carpeta; tu copia de trabajo no se toca. Al
-        aprobar, se confirma en esa rama y la fusionas tú.
-      </p>
-    </section>
+/**
+ * Los archivos reales del repositorio con las marcas de las tareas. Con un
+ * alumno elegido, solo los que ha tocado él.
+ */
+function mergeRepoFiles(repoFiles: string[], taskFiles: FileRow[], onlyTasks: boolean): FileRow[] {
+  const marks = new Map(taskFiles.map((row) => [row.path, row]));
+  if (onlyTasks) return taskFiles.filter((row) => repoFiles.includes(row.path) || row.changed);
+  return repoFiles.map(
+    (path) => marks.get(path) ?? { path, touchingAgent: undefined, changed: false },
   );
 }
 

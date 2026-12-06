@@ -131,6 +131,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     usage: null,
     changes: [],
     summary: null,
+    model: null,
     failure: null,
   };
   draft.tasks.push(task);
@@ -330,6 +331,7 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
   if (!event.success || !task || !task.real || task.status !== 'en_marcha') return;
 
   if (event.data.kind === 'uso') task.usage = event.data.usage;
+  if (event.data.kind === 'modelo') task.model = event.data.model;
   if (event.data.kind === 'herramienta') {
     // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
     task.progress = Math.min(90, task.progress + 3);
@@ -370,10 +372,27 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
     return;
   }
 
+  // Sin tocar archivos pero con su informe (una revisión, un análisis, feedback):
+  // también es una entrega. Se revisa el informe, no hay rama que confirmar.
+  if (result.data.ok && result.data.summary?.trim()) {
+    task.status = 'en_revision';
+    task.progress = 100;
+    task.changes = [];
+    task.files = [];
+    task.failure = null;
+    addLog(
+      draft,
+      now,
+      'revision',
+      `${name} entrega ${task.id} con un informe. Espera tu revisión.`,
+    );
+    return;
+  }
+
   task.status = 'idea';
   task.progress = 0;
   task.failure = result.data.ok
-    ? 'Terminó sin cambiar ningún archivo.'
+    ? 'Terminó sin cambiar ningún archivo ni dejar informe.'
     : (result.data.error ?? 'Falló sin explicar por qué.');
   addLog(
     draft,
@@ -383,6 +402,9 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   );
 }
 
+/** Lo que dejaban las versiones anteriores al terminar sin cambios aunque hubiera informe. */
+const OLD_NO_CHANGES = 'Terminó sin cambiar ningún archivo.';
+
 /**
  * Al abrir la app no hay ningún CLI trabajando: las tareas reales que estaban
  * en marcha se quedaron a medias y vuelven a ideas para no lanzarlas dos veces.
@@ -390,6 +412,14 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
 export function interruptRealTasks(state: ClassroomState, now: number): ClassroomState {
   const draft = structuredClone(state);
   for (const task of draft.tasks) {
+    // Un informe que se dio por fallo antes de que existieran las entregas sin cambios.
+    if (task.real && task.status === 'idea' && task.failure === OLD_NO_CHANGES && task.summary) {
+      task.status = 'en_revision';
+      task.progress = 100;
+      task.failure = null;
+      addLog(draft, now, 'revision', `${task.id} entregó un informe. Espera tu revisión.`);
+      continue;
+    }
     if (!task.real || task.status !== 'en_marcha') continue;
     const agent = draft.agents.find((a) => a.id === task.agentId);
     if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;

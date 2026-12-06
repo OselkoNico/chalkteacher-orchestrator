@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { EffortSchema, FileChangeSchema, UsageSchema, type Task, type Usage } from './types';
+import {
+  EffortSchema,
+  FileChangeSchema,
+  UsageSchema,
+  type Agent,
+  type Task,
+  type Usage,
+} from './types';
 
 /**
  * Lo que cruza entre la ventana y el proceso principal cuando trabaja un
@@ -30,12 +37,14 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
   /** Tokens gastados hasta ahora en la tarea (total, no la diferencia). */
   z.object({ kind: z.literal('uso'), usage: UsageSchema }),
   z.object({ kind: z.literal('aviso'), text: z.string().max(2000) }),
+  /** El modelo con el que trabaja el CLI en esta tarea (p. ej. gpt-6.2-sol o claude-opus-5-5). */
+  z.object({ kind: z.literal('modelo'), model: z.string().min(1).max(80) }),
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;
 
 export const RunResultSchema = z.object({
   ok: z.boolean(),
-  summary: z.string().max(4000).nullable(),
+  summary: z.string().max(16_000).nullable(),
   error: z.string().max(2000).nullable(),
   usage: UsageSchema.nullable(),
   files: z.array(FileChangeSchema).max(500),
@@ -61,7 +70,11 @@ export const AgentDoneMessageSchema = z.object({ taskId: TaskIdSchema, result: R
 export type AgentEventMessage = z.infer<typeof AgentEventMessageSchema>;
 export type AgentDone = z.infer<typeof AgentDoneMessageSchema>;
 
-export const CliInfoSchema = z.object({ version: z.string().max(40).nullable() });
+export const CliInfoSchema = z.object({
+  version: z.string().max(40).nullable(),
+  /** Modelo de tu configuración del CLI. null: el que el CLI use por defecto. */
+  model: z.string().max(80).nullable().default(null),
+});
 export const CliStatusSchema = z.object({ codex: CliInfoSchema, claude: CliInfoSchema });
 export type CliStatus = z.infer<typeof CliStatusSchema>;
 
@@ -96,6 +109,45 @@ export function addUsage(a: Usage, b: Usage): Usage {
     outputTokens: a.outputTokens + b.outputTokens,
     costUsd: a.costUsd === null && b.costUsd === null ? null : (a.costUsd ?? 0) + (b.costUsd ?? 0),
   };
+}
+
+/** El último modelo exacto que contó el CLI de un alumno en alguna de sus tareas. */
+export function lastModel(tasks: readonly Task[], agentId: string): string | null {
+  for (let i = tasks.length - 1; i >= 0; i -= 1) {
+    const task = tasks[i];
+    if (task?.agentId === agentId && task.model) return task.model;
+  }
+  return null;
+}
+
+/**
+ * El modelo exacto de un alumno. Si es real: el que contó su CLI en esa tarea;
+ * si no, el de tu configuración del CLI (el que usará la próxima vez); si no
+ * hay, el último que contó su CLI. Si es simulado, el inventado de la demo.
+ */
+export function agentModel(
+  agent: Agent,
+  clis: CliStatus | null,
+  taskModel: string | null = null,
+  lastSeen: string | null = null,
+): string {
+  if (!agent.real) return agent.model;
+  const configured = isRealProvider(agent.providerId) ? clis?.[agent.providerId].model : null;
+  return taskModel ?? configured ?? lastSeen ?? 'modelo por defecto (se verá al trabajar)';
+}
+
+/** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y cuánto piensa. */
+export function agentLabel(
+  agent: Agent,
+  providerName: string | undefined,
+  clis: CliStatus | null,
+  taskModel: string | null = null,
+  lastSeen: string | null = null,
+): string {
+  const model = agentModel(agent, clis, taskModel, lastSeen);
+  const name = providerName ?? agent.providerId;
+  const who = model.toLowerCase().startsWith(name.toLowerCase()) ? model : `${name} · ${model}`;
+  return `${who} · esfuerzo ${agent.effort}`;
 }
 
 /** «12,3 mil» o «1,2 M» tokens, para que quepa en la barra. */

@@ -77,7 +77,7 @@ export function createCodexParser(cwd: string): CliParser {
       case 'agent_message': {
         const message = text(field(item, 'text'), 20_000);
         if (!message) return [];
-        lastMessage = message.slice(0, 4000);
+        lastMessage = message.slice(0, 16_000);
         return [{ kind: 'mensaje', text: message }];
       }
       case 'command_execution': {

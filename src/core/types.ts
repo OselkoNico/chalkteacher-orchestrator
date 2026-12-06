@@ -115,7 +115,9 @@ export const TaskSchema = z.object({
   /** Cambios reales en su rama al entregarla. */
   changes: z.array(FileChangeSchema).max(500).default([]),
   /** Resumen final del alumno real. */
-  summary: z.string().max(4000).nullable().default(null),
+  summary: z.string().max(16_000).nullable().default(null),
+  /** Modelo con el que la hizo el alumno real, según su CLI. */
+  model: z.string().max(80).nullable().default(null),
   /** Por qué falló el último intento, si falló. */
   failure: z.string().max(2000).nullable().default(null),
 });

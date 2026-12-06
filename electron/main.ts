@@ -6,9 +6,12 @@ import {
   net,
   protocol,
   session,
+  shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import { pathToFileURL } from 'node:url';
 import {
   ConfirmMessageSchema,
@@ -18,8 +21,8 @@ import {
   type RunResult,
 } from '../src/core/live';
 import { ClassroomStateSchema } from '../src/core/types';
-import { adoptLoginShellPath, cliStatus } from './agents/cli';
-import { repoRoot } from './agents/git';
+import { adoptLoginShellPath, cliStatus, configuredModel } from './agents/cli';
+import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { IPC } from './ipc';
 import { openStore, type ClassroomStore } from './store';
@@ -101,6 +104,10 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
   });
 }
 
+/** Lo que el sistema ejecutaría al abrirlo con doble clic. */
+const RUNNABLE =
+  /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
+
 function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
   handle(IPC.load, () => classroom.load());
   handle(IPC.save, (input) => {
@@ -126,6 +133,22 @@ function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
       return { path: classroom.getSetting('repo'), error: 'Esa carpeta no es un repositorio git.' };
     classroom.setSetting('repo', root);
     return { path: root, error: null };
+  });
+
+  handle(IPC.repoFiles, async () => {
+    const repo = classroom.getSetting('repo');
+    return repo ? listFiles(repo) : { files: [], total: 0 };
+  });
+  handle(IPC.fileOpen, async (input) => {
+    const repo = classroom.getSetting('repo');
+    const file = repo ? insideRepo(repo, z.string().min(1).max(1000).parse(input)) : null;
+    if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
+    // Nada que se pueda ejecutar se abre: eso solo se enseña en el Finder.
+    if (statSync(file).isDirectory() || RUNNABLE.test(file)) shell.showItemInFolder(file);
+    else {
+      const error = await shell.openPath(file);
+      if (error) shell.showItemInFolder(file);
+    }
   });
 
   handle(IPC.clis, () => cliStatus());
@@ -210,6 +233,7 @@ if (!app.requestSingleInstanceLock()) {
       repo: () => classroom.getSetting('repo'),
       onEvent: (taskId: string, event: LiveEvent) => toWindow(IPC.agentEvent, { taskId, event }),
       onDone: (taskId: string, result: RunResult) => toWindow(IPC.agentDone, { taskId, result }),
+      model: configuredModel,
     });
     registerIpc(classroom, agents);
     void adoptLoginShellPath();

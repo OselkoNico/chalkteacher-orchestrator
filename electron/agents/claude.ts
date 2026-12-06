@@ -63,6 +63,10 @@ export function createClaudeParser(cwd: string): CliParser {
     feed(line) {
       const type = field(line, 'type');
       if (type === 'assistant') return assistantEvents(field(field(line, 'message'), 'content'));
+      if (type === 'system' && field(line, 'subtype') === 'init') {
+        const model = text(field(line, 'model'), 80);
+        return model ? [{ kind: 'modelo', model }] : [];
+      }
       if (type === 'system' && field(line, 'subtype') === 'api_retry') {
         return [
           { kind: 'aviso', text: `Reintentando (${text(field(line, 'error'), 100) || 'error'})…` },
@@ -82,7 +86,7 @@ export function createClaudeParser(cwd: string): CliParser {
         };
         result = {
           isError: field(line, 'is_error') === true,
-          text: text(field(line, 'result'), 4000) || null,
+          text: text(field(line, 'result'), 16_000) || null,
           usage,
         };
         const events: LiveEvent[] = [{ kind: 'uso', usage }];
@@ -120,7 +124,7 @@ export function createClaudeParser(cwd: string): CliParser {
       if (kind === 'text') {
         const message = text(field(block, 'text'), 20_000);
         if (message.trim()) {
-          lastMessage = message.slice(0, 4000);
+          lastMessage = message.slice(0, 16_000);
           events.push({ kind: 'mensaje', text: message });
         }
       } else if (kind === 'tool_use') {

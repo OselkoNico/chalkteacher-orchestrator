@@ -23,6 +23,8 @@ const bridge: DesktopBridge = {
   stopAgent: (taskId) => ipcRenderer.invoke(IPC.agentStop, taskId),
   taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
   confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
+  repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
+  openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
   onAgentEvent: (listener) => subscribe(IPC.agentEvent, listener),
   onAgentDone: (listener) => subscribe(IPC.agentDone, listener),
 };

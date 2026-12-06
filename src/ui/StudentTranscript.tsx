@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { formatTokens, isRealProvider } from '../core/live';
+import { agentLabel, agentModel, formatTokens, isRealProvider, lastModel } from '../core/live';
+import { Markdown } from './Markdown';
 import { studentTranscript } from '../core/transcript';
 import type { Agent, ClassroomState } from '../core/types';
 import type { StudentNote } from '../useClassroom';
@@ -85,7 +86,7 @@ function ModeBar({
       </div>
       <span className={styles.modeInfo}>
         {agent.real && cli?.version
-          ? `${provider?.name} CLI ${cli.version} · trabaja en una rama aparte de tu repositorio`
+          ? `${provider?.name} CLI ${cli.version} · ${agentModel(agent, real.clis, null, lastModel(state.tasks, agent.id))} · trabaja en una rama aparte de tu repositorio`
           : (blocker ??
             (busy
               ? 'Termina su tarea antes de cambiar de modo.'
@@ -127,6 +128,14 @@ function RealSession({
           <li key={task.id} className={styles.taskBlock}>
             <p className={styles.taskTitle}>
               {task.id} · {task.title}
+              <span className={styles.usage}>
+                {agentLabel(
+                  agent,
+                  state.providers.find((p) => p.id === agent.providerId)?.name,
+                  real.clis,
+                  task.model,
+                )}
+              </span>
               {task.usage && (
                 <span className={styles.usage}>
                   {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} entrada ·{' '}
@@ -141,7 +150,7 @@ function RealSession({
                     <span className={styles.avatar} aria-hidden="true">
                       {agent.animal}
                     </span>
-                    <p>{event.text}</p>
+                    <Markdown text={event.text} onOpenFile={real.openFile} />
                   </li>
                 ) : event.kind === 'herramienta' ? (
                   <li key={id} className={styles.tool} data-tool={event.tool}>

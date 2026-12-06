@@ -262,3 +262,19 @@
   font-size: 12px;
   color: var(--tiza-rosa);
 }
+
+.pathButton {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pathButton:hover {
+  color: var(--tiza-azul);
+}

@@ -229,6 +229,7 @@ describe('archivos tocados', () => {
     usage: null,
     changes: [],
     summary: null,
+    model: null,
     failure: null,
   };
 

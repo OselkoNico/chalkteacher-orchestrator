@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LiveEvent, RealProvider, RunResult, StartAgentRequest } from '../../src/core/live';
 import { claudeArgs, createClaudeParser } from './claude';
@@ -33,6 +34,8 @@ export interface ManagerDeps {
   onDone: (taskId: string, result: RunResult) => void;
   clis?: Record<RealProvider, CliSpec>;
   timeoutMs?: number;
+  /** Modelo de tu configuración del CLI; el propio CLI puede corregirlo al arrancar. */
+  model?: (provider: RealProvider) => Promise<string | null>;
 }
 
 /** Una tarea real no debería pasar de media hora: si pasa, algo va mal. */
@@ -64,13 +67,17 @@ export function createAgentManager(deps: ManagerDeps) {
       return fail(`No pude preparar la rama ${request.branch}: ${String(error).slice(0, 300)}`);
     }
 
+    // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var).
+    const cwd = await realpath(dir).catch(() => dir);
     const spec = clis[request.providerId];
+    const model = await deps.model?.(request.providerId).catch(() => null);
+    if (model) deps.onEvent(taskId, { kind: 'modelo', model });
     const outcome = await runCli({
       command: spec.command,
       args: spec.args(request.effort),
       cwd: dir,
       prompt: request.prompt,
-      parser: spec.parser(dir),
+      parser: spec.parser(cwd),
       onEvent: (event) => deps.onEvent(taskId, event),
       signal: controller.signal,
       timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT,
@@ -83,7 +90,7 @@ export function createAgentManager(deps: ManagerDeps) {
       // Sin poder leer los cambios, la tarea no se puede revisar.
       if (outcome.ok) return fail('No pude leer los cambios de la tarea.');
     }
-    return { ...outcome, files };
+    return { ...outcome, summary: withoutDir(withoutDir(outcome.summary, cwd), dir), files };
   }
 
   return {
@@ -130,6 +137,16 @@ export function createAgentManager(deps: ManagerDeps) {
       await commitAndRemove(repo, taskDir(repo, taskId), message);
     },
   };
+}
+
+/**
+ * Los CLI enlazan archivos con la ruta absoluta de su carpeta de trabajo, que
+ * se borra al aprobar. En el informe se dejan relativos al repositorio.
+ */
+export function withoutDir(summary: string | null, dir: string): string | null {
+  if (summary === null) return null;
+  const prefix = dir.endsWith('/') ? dir : `${dir}/`;
+  return summary.split(prefix).join('');
 }
 
 export type AgentManager = ReturnType<typeof createAgentManager>;
