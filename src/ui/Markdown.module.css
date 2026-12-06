@@ -1,5 +1,11 @@
+/*
+ * El contenedor de consulta no toma ancho de su contenido: dentro de una fila
+ * flexible (avatar + mensaje) tiene que crecer él, o se queda en cero.
+ */
 .md {
   container-type: inline-size;
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
   gap: 8px;
   font-size: 12.5px;
