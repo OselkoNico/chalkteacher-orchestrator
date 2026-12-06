@@ -12,6 +12,9 @@ async function mockBridge(page: Page) {
     const done: Listener[] = [];
     const calls: unknown[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
+    // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
+    const teacher: unknown[] = [];
+    (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
     (window as unknown as { chalk: unknown }).chalk = {
       loadClassroom: () => Promise.resolve(null),
       saveClassroom: () => Promise.resolve(),
@@ -71,6 +74,46 @@ async function mockBridge(page: Page) {
         calls.push({ confirm: taskId, message });
         return Promise.resolve({ ok: true, error: null });
       },
+      // El profesor real de mentira: a la primera ya tiene la ficha lista.
+      getTeacherConfig: () =>
+        Promise.resolve({ provider: 'claude', model: 'opus', effort: 'media' }),
+      setTeacherConfig: (config: unknown) => {
+        teacher.push({ config });
+        return Promise.resolve();
+      },
+      stopTeacher: () => Promise.resolve(),
+      onTeacherActivity: () => () => undefined,
+      askTeacher: (request: { prompt: string; sessionId: string | null }) => {
+        teacher.push(request);
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                error: null,
+                sessionId: 'sesion-profe-1',
+                model: 'claude-opus-5-5',
+                usage: { inputTokens: 900, cachedTokens: 9000, outputTokens: 300, costUsd: 0.03 },
+                answer: {
+                  reply: 'He mirado `src/login.ts`. La ficha está **lista**.',
+                  ready: true,
+                  ficha: {
+                    title: 'Arreglar el login',
+                    description: 'Que el botón de entrar funcione con Enter en src/login.ts.',
+                    doneWhen: 'Las pruebas del login pasan.',
+                    zone: 'login',
+                    files: null,
+                    limits: '',
+                    budget: 'medio',
+                    providerId: 'codex',
+                    assignedAgentId: null,
+                  },
+                },
+              }),
+            150,
+          ),
+        );
+      },
       onAgentEvent: (listener: Listener) => {
         events.push(listener);
         return () => undefined;
@@ -96,19 +139,18 @@ async function realTaskForPenguin(page: Page) {
   // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   const input = page.getByLabel('Mensaje para el profesor');
-  for (const text of [
-    'Nueva tarea: arreglar el login',
-    'Que el botón de entrar funcione con Enter.',
-    'Las pruebas del login pasan.',
-    'para Codex en login',
-    'los que hagan falta',
-    'nada',
-    'normal',
-    'sí',
-  ]) {
-    await input.fill(text);
-    await input.press('Enter');
-  }
+  await expect(page.getByTestId('agente-profesor')).toBeVisible();
+  await input.fill('Quiero que el login funcione con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('lista para apuntar');
+  await expect(page.getByTestId('chat')).toContainText('claude-opus-5-5');
+  await page.getByRole('button', { name: 'Apuntar en la pizarra' }).click();
+  await expect(page.getByTestId('chat')).toContainText('Apuntada en la pizarra');
+  const asked = await page.evaluate(
+    () => (window as unknown as { __teacher: { prompt: string }[] }).__teacher,
+  );
+  expect(asked).toHaveLength(1);
+  expect(asked[0]?.prompt).toContain('codex-2: 🐧 Pingüino, IA codex, real, libre');
 }
 
 test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
@@ -146,7 +188,7 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
   await expect(review).toHaveCount(0);
   const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
-  expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: arreglar el login' });
+  expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: Arreglar el login' });
 });
 
 test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión', async ({

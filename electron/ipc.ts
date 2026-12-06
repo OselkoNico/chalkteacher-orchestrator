@@ -1,4 +1,5 @@
 import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
+import type { TeacherActivity, TeacherConfig, TeacherResult } from '../src/core/teacherBrain';
 import type { ClassroomState } from '../src/core/types';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
@@ -14,9 +15,14 @@ export const IPC = {
   taskConfirm: 'tarea:confirmar',
   repoFiles: 'repo:archivos',
   fileOpen: 'archivo:abrir',
+  teacherAsk: 'profesor:preguntar',
+  teacherStop: 'profesor:parar',
+  teacherConfigGet: 'profesor:config',
+  teacherConfigSet: 'profesor:elegir',
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
+  teacherActivity: 'profesor:actividad',
 } as const;
 
 /**
@@ -49,6 +55,17 @@ export interface DesktopBridge {
   repoFiles(): Promise<{ files: string[]; total: number }>;
   /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
   openFile(path: string): Promise<void>;
+  /** Un turno del profesor real: el CLI elegido lee el repositorio y contesta con la ficha. */
+  askTeacher(request: {
+    config: TeacherConfig;
+    prompt: string;
+    sessionId: string | null;
+  }): Promise<TeacherResult>;
+  stopTeacher(): Promise<void>;
+  /** Con qué agente piensa el profesor (se guarda entre sesiones). */
+  getTeacherConfig(): Promise<TeacherConfig>;
+  setTeacherConfig(config: TeacherConfig): Promise<void>;
+  onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;
 }

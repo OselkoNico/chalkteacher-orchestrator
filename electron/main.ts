@@ -20,10 +20,17 @@ import {
   type LiveEvent,
   type RunResult,
 } from '../src/core/live';
+import {
+  DEFAULT_TEACHER,
+  TeacherAskSchema,
+  TeacherConfigSchema,
+  type TeacherResult,
+} from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
 import { adoptLoginShellPath, cliStatus, configuredModel } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { createAgentManager, type AgentManager } from './agents/manager';
+import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { openStore, type ClassroomStore } from './store';
 
@@ -51,6 +58,7 @@ protocol.registerSchemesAsPrivileged([
 
 let store: ClassroomStore | null = null;
 let agents: AgentManager | null = null;
+let teacher: ReturnType<typeof createTeacher> | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
@@ -108,7 +116,42 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
 const RUNNABLE =
   /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
 
-function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
+function teacherConfig(classroom: ClassroomStore) {
+  try {
+    const saved = classroom.getSetting('profesor');
+    const parsed = TeacherConfigSchema.safeParse(saved ? JSON.parse(saved) : null);
+    return parsed.success ? parsed.data : DEFAULT_TEACHER;
+  } catch {
+    return DEFAULT_TEACHER;
+  }
+}
+
+function registerIpc(
+  classroom: ClassroomStore,
+  manager: AgentManager,
+  owl: ReturnType<typeof createTeacher>,
+): void {
+  handle(IPC.teacherConfigGet, () => teacherConfig(classroom));
+  handle(IPC.teacherConfigSet, (input) => {
+    classroom.setSetting('profesor', JSON.stringify(TeacherConfigSchema.parse(input)));
+  });
+  handle(IPC.teacherStop, () => owl.stop());
+  handle(IPC.teacherAsk, async (input): Promise<TeacherResult> => {
+    const request = TeacherAskSchema.parse(input);
+    const repo = classroom.getSetting('repo');
+    if (!repo) {
+      return {
+        ok: false,
+        answer: null,
+        error: 'Elige primero el repositorio del proyecto.',
+        sessionId: null,
+        usage: null,
+        model: null,
+      };
+    }
+    return owl.ask(request, repo);
+  });
+
   handle(IPC.load, () => classroom.load());
   handle(IPC.save, (input) => {
     const parsed = ClassroomStateSchema.safeParse(input);
@@ -238,7 +281,11 @@ if (!app.requestSingleInstanceLock()) {
       onDone: (taskId: string, result: RunResult) => toWindow(IPC.agentDone, { taskId, result }),
       model: configuredModel,
     });
-    registerIpc(classroom, agents);
+    teacher = createTeacher({
+      dataDir: app.getPath('userData'),
+      onActivity: (text) => toWindow(IPC.teacherActivity, { text }),
+    });
+    registerIpc(classroom, agents, teacher);
     void adoptLoginShellPath();
     createWindow();
 
@@ -253,6 +300,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     agents?.stopAll();
+    teacher?.stop();
     store?.close();
     store = null;
   });
