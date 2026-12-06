@@ -10,11 +10,12 @@ import {
 } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
-import { Owl } from './Owl';
+import { ChalkAnimal } from './ChalkAnimal';
+import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
-export type View = 'profesor' | 'pizarra' | (string & {});
+export type View = 'profesor' | 'pizarra' | 'ajustes' | (string & {});
 
 interface Props {
   state: ClassroomState;
@@ -22,6 +23,16 @@ interface Props {
   onSelect: (view: View) => void;
   /** Los alumnos reales: el modelo de cada CLI y el proyecto donde trabajan. */
   real?: RealAgents;
+  /** El profesor de este proyecto. Sin él (la demo), el búho de siempre. */
+  teacher?: { animal: TeacherAnimal } | null;
+  /** Si se puede ajustar el profesor (en la app, con proyecto). */
+  canConfigure?: boolean;
+  /** El proyecto aún no tiene profesor: hay que contratarlo. */
+  vacant?: boolean;
+  /** Trasladar al profesor a otro proyecto (o elegir el primero). */
+  onTransfer?: () => void;
+  /** Por qué no se ha podido trasladar, si no se ha podido. */
+  transferError?: string | null;
 }
 
 /**
@@ -29,29 +40,84 @@ interface Props {
  * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
  * reordena.
  */
-export function AgentList({ state, view, onSelect, real }: Props) {
+export function AgentList({
+  state,
+  view,
+  onSelect,
+  real,
+  teacher = null,
+  canConfigure = false,
+  vacant = false,
+  onTransfer,
+  transferError = null,
+}: Props) {
   const clis = real?.clis ?? null;
+  const project = real?.available ? (
+    <ProjectSection
+      real={real}
+      onTransfer={onTransfer ?? (() => void real.chooseRepo())}
+      error={transferError}
+    />
+  ) : null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
-      <button
-        type="button"
-        className={styles.teacher}
-        aria-current={view === 'profesor' ? 'page' : undefined}
-        onClick={() => onSelect('profesor')}
-      >
-        <span className={styles.owl}>
-          <Owl />
-        </span>
-        <span className={styles.body}>
-          <span className={styles.teacherName}>Profesor Búho</span>
-          <span className={styles.sub} data-testid="resumen-profesor">
-            <span className={styles.pulse} aria-hidden="true" />
-            {summary(state)}
+      {vacant ? (
+        <div className={styles.vacant} data-testid="se-busca-profesor">
+          <span className={styles.owl}>
+            <WantedSign />
           </span>
-        </span>
-      </button>
-
-      {real?.available && <ProjectPicker real={real} />}
+          <span className={styles.body}>
+            <span className={styles.teacherName}>Se busca profesor</span>
+            <span className={styles.sub}>Este proyecto aún no tiene</span>
+          </span>
+          <button type="button" className={styles.hireButton} onClick={() => onSelect('ajustes')}>
+            Contratar profesor
+          </button>
+          {project}
+        </div>
+      ) : (
+        <div className={styles.teacherBox}>
+          <button
+            type="button"
+            className={styles.teacher}
+            aria-current={view === 'profesor' ? 'page' : undefined}
+            onClick={() => onSelect('profesor')}
+          >
+            <span className={styles.owl}>
+              <ChalkAnimal animal={teacher?.animal ?? 'buho'} />
+            </span>
+            <span className={styles.body}>
+              <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
+              <span className={styles.sub} data-testid="resumen-profesor">
+                <span className={styles.pulse} aria-hidden="true" />
+                {summary(state)}
+              </span>
+            </span>
+          </button>
+          {canConfigure && (
+            <button
+              type="button"
+              className={styles.gear}
+              aria-label="Ajustes del profesor"
+              title="Ajustes del profesor: cambiarlo, su IA, su modelo y su memoria"
+              aria-current={view === 'ajustes' ? 'page' : undefined}
+              onClick={() => onSelect('ajustes')}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+            </button>
+          )}
+          {project}
+        </div>
+      )}
 
       <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
       <div className={styles.trays}>
@@ -295,29 +361,41 @@ function MiniBoard({
 }
 
 /**
- * El proyecto (repositorio local) en el que trabaja la clase, junto al
- * profesor: es lo primero que decides y cambia todo lo que hay debajo.
+ * El proyecto del profesor, dentro de su recuadro: cada profesor trabaja en
+ * uno. Trasladarlo guarda la pizarra y la memoria de este y trae las del otro.
  */
-function ProjectPicker({ real }: { real: RealAgents }) {
+function ProjectSection({
+  real,
+  onTransfer,
+  error,
+}: {
+  real: RealAgents;
+  onTransfer: () => void;
+  error: string | null;
+}) {
   const name = real.repo?.split('/').filter(Boolean).pop();
   return (
     <div className={styles.project} data-testid="repositorio">
-      <span className={styles.projectIcon} aria-hidden="true">
-        ▤
-      </span>
-      <span className={styles.body}>
-        <span className={styles.projectName}>{name ?? 'Sin proyecto'}</span>
-        <span className={styles.projectPath} title={real.repo ?? undefined}>
-          {real.repoError ?? real.repo ?? 'Elige la carpeta del repositorio'}
+      <span className={styles.projectName} title={real.repo ?? undefined}>
+        <span className={styles.projectIcon} aria-hidden="true">
+          ▤
         </span>
-        <button
-          type="button"
-          className={styles.projectButton}
-          onClick={() => void real.chooseRepo()}
-        >
-          {real.repo ? 'Cambiar de proyecto…' : 'Elegir proyecto…'}
-        </button>
+        {name ?? 'Sin proyecto'}
       </span>
+      {real.repoError && <span className={styles.projectPath}>{real.repoError}</span>}
+      <button
+        type="button"
+        className={styles.projectButton}
+        title={real.repo ? 'Cambiar de proyecto' : 'Elegir la carpeta del repositorio'}
+        onClick={onTransfer}
+      >
+        {real.repo ? 'Trasladar al profesor' : 'Elegir proyecto…'}
+      </button>
+      {error && (
+        <span className={styles.projectBlocked} role="status">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -412,4 +490,30 @@ function summary(state: ClassroomState): string {
   const waiting = count('bloqueada');
   if (waiting > 0) parts.push(`${waiting} esperando`);
   return parts.join(' · ');
+}
+
+/** Un cartel de «Se busca» colgado de un clavo, a tiza: el puesto de profesor está libre. */
+function WantedSign() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="var(--tiza)"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="16" cy="4.5" r="1" fill="var(--tiza)" stroke="none" />
+      <path d="M16 5 8 12M16 5l8 7" />
+      <rect x="5" y="12" width="22" height="15" rx="1.5" />
+      <path
+        d="M13.5 17a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.6v.4"
+        stroke="var(--tiza-amarilla)"
+      />
+      <circle cx="16" cy="24" r="0.9" fill="var(--tiza-amarilla)" stroke="none" />
+    </svg>
+  );
 }

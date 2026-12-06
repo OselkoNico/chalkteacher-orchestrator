@@ -104,6 +104,28 @@ cd - && npm run app
 
 Elige `~/tmp/aula-prueba` como repositorio, haz real a Pingüino (Codex) y pide al profesor una tarea para Codex, por ejemplo «nueva tarea: que saludo.ts diga hola, Osel». Para probar Claude Code, haz real a Zorro cuando termine su tarea simulada.
 
+## El profesor real
+
+En la app de escritorio eres **el director de la escuela** y **cada proyecto tiene su profesor**. Al elegir un proyecto sin profesor, lo contratas: eliges su animal (todos dibujados a tiza; nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo de la lista de esa IA y el esfuerzo. Por defecto se propone Claude con Opus y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Su animal, su IA, su modelo y su esfuerzo se cambian con la **rueda de ajustes** de su recuadro en la barra lateral (solo se ofrecen los animales libres: ni alumnos ni profesores de otros proyectos; cambiar de animal empieza el chat de nuevo y la memoria se queda); sin profesor, el recuadro es un cartel de «Se busca profesor».
+
+El proyecto va en el mismo recuadro, bajo una línea. **Trasladar al profesor** (al pasar el ratón: «Cambiar de proyecto») lo lleva a otra carpeta: solo si no hay tareas en marcha ni por revisar (si las hay, dice cuáles). La pizarra y la memoria del proyecto que deja se guardan y vuelven cuando regresas; en el nuevo se carga su memoria y el chat empieza de nuevo. Si el proyecto nuevo ya tiene profesor, te encuentras con ese.
+
+La lista de modelos sale de lo que ya saben los CLI: en Codex, `~/.codex/models_cache.json` (los que enseña su selector); en Claude Code, sus alias (`opus`, `sonnet`, `haiku`) y los extra de tu cuenta en `~/.claude.json`. Solo se leen nombres, nunca credenciales.
+
+**Memoria del profesor.** Dos capas pequeñas, con tope porque se pagan en cada sesión: cómo trabajas tú (vale para todos los proyectos, 1.500 caracteres) y lo que sabe de este proyecto (2.500). Las guarda la app en SQLite, no la IA: cambiar de IA o de modelo no las pierde. Entran como foto fija al empezar cada conversación (así la caché del prompt sigue valiendo). El profesor apunta solo lo que le pides recordar o dejas claro; si no cabe, avisa y no borra nada. Se ordenan a mano en los mismos ajustes. Los alumnos no la reciben.
+
+Con un repositorio elegido, el profesor lo lee y prepara contigo la ficha de cada tarea (qué hacer, archivos o zona, límites, esfuerzo, criterio de terminado y quién la hace). Cada ficha lleva destino: la **pizarra** (empieza en cuanto haya alguien libre), el **baúl de ideas** o **programada** con fecha y hora. El profesor te lo pregunta o lo propone, y la ficha solo se guarda cuando pulsas su botón («Apuntar en la pizarra», «Guardar en el baúl de ideas» o «Programar…») o dices «sí».
+
+| IA     | Cómo se lanza                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude | `claude -p --model … --effort … --tools Read,Glob,Grep --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --system-prompt … --json-schema …` |
+| Codex  | `codex exec --sandbox read-only -m … -c model_reasoning_effort=… --output-schema … -`                                                                            |
+
+- **Solo lectura**: no edita, no ejecuta órdenes con efectos y no carga MCP. Nunca necesita pedir permiso, así que el chat no se llena de avisos.
+- **Ahorro de tokens**: «¿cómo va?», «aprueba T1», «activa T4» y «¿qué archivos tocan?» los contesta el código, sin modelo. Cada ficha sigue la misma sesión del CLI (`--resume`), así no relee el repositorio en cada mensaje. La confirmación la hace la app, no el modelo. Cada respuesta enseña el modelo y los tokens gastados.
+- **Validado**: contesta en JSON con un esquema fijo; la app lo valida con Zod y el motor vuelve a validar la tarea antes de apuntarla.
+- En el navegador (`npm run dev`) sigue el profesor simulado.
+
 ## Comandos
 
 | Comando            | Qué hace                                                                |
@@ -128,5 +150,6 @@ Elige `~/tmp/aula-prueba` como repositorio, haz real a Pingüino (Codex) y pide 
 1. ~~Maqueta del aula y la pizarra con agentes falsos.~~
 2. ~~Guardar tareas en SQLite, recuperar el estado al reabrir y probar permisos.~~
 3. ~~Conectar Claude Code y Codex en un repositorio de prueba, con worktrees, diffs y consumo.~~
-4. Profesor real (que entienda lo que le pides), mensajes en vivo a un alumno real y fusionar ramas desde la app.
-5. Empaquetar con Electron + Forge para macOS (con xterm.js + node-pty, WebContentsView y powerSaveBlocker).
+4. ~~Profesor real que lee el repositorio y prepara las fichas contigo.~~ Mensajes en vivo a un alumno real y fusionar ramas desde la app.
+5. Más alumnos por IA (N de Codex y N de Claude Code) con un catálogo de animales por IA.
+6. Empaquetar con Electron + Forge para macOS (con xterm.js + node-pty, WebContentsView y powerSaveBlocker).

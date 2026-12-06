@@ -20,10 +20,20 @@ import {
   type LiveEvent,
   type RunResult,
 } from '../src/core/live';
+import {
+  EMPTY_MEMORY,
+  remember,
+  TeacherAskSchema,
+  TeacherConfigSchema,
+  TeacherMemorySchema,
+  type TeacherMemory,
+  type TeacherResult,
+} from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
-import { adoptLoginShellPath, cliStatus, configuredModel } from './agents/cli';
+import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { createAgentManager, type AgentManager } from './agents/manager';
+import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { openStore, type ClassroomStore } from './store';
 
@@ -51,6 +61,7 @@ protocol.registerSchemesAsPrivileged([
 
 let store: ClassroomStore | null = null;
 let agents: AgentManager | null = null;
+let teacher: ReturnType<typeof createTeacher> | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
@@ -108,7 +119,95 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
 const RUNNABLE =
   /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
 
-function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
+/** Cada proyecto tiene su profesor y su memoria; la memoria general vale para todos. */
+const teacherKey = (repo: string) => `profesor:${repo}`;
+const projectMemoryKey = (repo: string) => `memoria:proyecto:${repo}`;
+const GENERAL_MEMORY_KEY = 'memoria:general';
+const classroomKey = (repo: string) => `aula:${repo}`;
+
+/** El profesor contratado para un proyecto, o null si aún no hay ninguno. */
+function teacherConfig(classroom: ClassroomStore, repo: string | null) {
+  if (!repo) return null;
+  try {
+    const saved = classroom.getSetting(teacherKey(repo));
+    const parsed = TeacherConfigSchema.safeParse(saved ? JSON.parse(saved) : null);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function readMemory(classroom: ClassroomStore, repo: string | null): TeacherMemory {
+  const parsed = TeacherMemorySchema.safeParse({
+    general: classroom.getSetting(GENERAL_MEMORY_KEY) ?? '',
+    proyecto: repo ? (classroom.getSetting(projectMemoryKey(repo)) ?? '') : '',
+  });
+  return parsed.success ? parsed.data : EMPTY_MEMORY;
+}
+
+function writeMemory(classroom: ClassroomStore, repo: string, memory: TeacherMemory): void {
+  classroom.setSetting(GENERAL_MEMORY_KEY, memory.general);
+  classroom.setSetting(projectMemoryKey(repo), memory.proyecto);
+}
+
+function registerIpc(
+  classroom: ClassroomStore,
+  manager: AgentManager,
+  owl: ReturnType<typeof createTeacher>,
+): void {
+  const repo = () => classroom.getSetting('repo');
+  handle(IPC.teacherConfigGet, () => teacherConfig(classroom, repo()));
+  handle(IPC.teacherConfigSet, (input) => {
+    const current = repo();
+    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    classroom.setSetting(teacherKey(current), JSON.stringify(TeacherConfigSchema.parse(input)));
+  });
+  handle(IPC.teacherModels, () => teacherModels());
+  // Los animales que ya son profesor de otro proyecto: no se pueden contratar aquí.
+  handle(IPC.teacherTaken, () => {
+    const current = repo();
+    const taken = new Set<string>();
+    for (const { key, value } of classroom.settingsWithPrefix('profesor:')) {
+      if (current && key === teacherKey(current)) continue;
+      try {
+        const parsed = TeacherConfigSchema.safeParse(JSON.parse(value));
+        if (parsed.success) taken.add(parsed.data.animal);
+      } catch {
+        // Un ajuste roto no ocupa ningún animal.
+      }
+    }
+    return [...taken];
+  });
+  handle(IPC.teacherMemoryGet, () => readMemory(classroom, repo()));
+  handle(IPC.teacherMemorySet, (input) => {
+    const current = repo();
+    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    writeMemory(classroom, current, TeacherMemorySchema.parse(input));
+  });
+  handle(IPC.teacherStop, () => owl.stop());
+  handle(IPC.teacherAsk, async (input): Promise<TeacherResult> => {
+    const request = TeacherAskSchema.parse(input);
+    const current = repo();
+    if (!current) {
+      return {
+        ok: false,
+        answer: null,
+        error: 'Elige primero el repositorio del proyecto.',
+        sessionId: null,
+        usage: null,
+        model: null,
+        remembered: [],
+        memoryFull: [],
+      };
+    }
+    const turn = await owl.ask(request, current);
+    const wanted = turn.answer?.remember ?? [];
+    if (wanted.length === 0) return { ...turn, remembered: [], memoryFull: [] };
+    const result = remember(readMemory(classroom, current), wanted);
+    writeMemory(classroom, current, result.memory);
+    return { ...turn, remembered: result.saved, memoryFull: result.full };
+  });
+
   handle(IPC.load, () => classroom.load());
   handle(IPC.save, (input) => {
     const parsed = ClassroomStateSchema.safeParse(input);
@@ -117,22 +216,53 @@ function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
   });
 
   handle(IPC.repoGet, () => classroom.getSetting('repo'));
-  handle(IPC.repoChoose, async () => {
+  /**
+   * Elegir proyecto o trasladar al profesor a otro. Cada proyecto guarda su
+   * aula (pizarra, alumnos e historial): la del proyecto que se deja se queda
+   * guardada y vuelve al regresar. Si el proyecto nuevo no tiene profesor, el
+   * actual se va con él; si ya tiene, se queda cada uno en el suyo.
+   */
+  handle(IPC.repoChoose, async (input) => {
+    const leaving = classroom.getSetting('repo');
     const window = BrowserWindow.getFocusedWindow();
     const options = {
-      title: 'Elige el repositorio del proyecto',
+      title: leaving
+        ? 'Trasladar al profesor a otro proyecto'
+        : 'Elige el repositorio del proyecto',
       properties: ['openDirectory' as const],
     };
     const picked = window
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);
+    const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const folder = picked.filePaths[0];
-    if (picked.canceled || !folder) return { path: classroom.getSetting('repo'), error: null };
+    if (picked.canceled || !folder) return same;
     const root = await repoRoot(folder);
-    if (!root)
-      return { path: classroom.getSetting('repo'), error: 'Esa carpeta no es un repositorio git.' };
+    if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
+    if (root === leaving) return same;
+
+    let saved: unknown = null;
+    let teacherMoved = false;
+    if (leaving) {
+      const current = ClassroomStateSchema.safeParse(input);
+      if (current.success)
+        classroom.setSetting(classroomKey(leaving), JSON.stringify(current.data));
+      try {
+        const stored = classroom.getSetting(classroomKey(root));
+        saved = stored ? JSON.parse(stored) : null;
+      } catch {
+        saved = null;
+      }
+      const ours = teacherConfig(classroom, leaving);
+      if (ours && !teacherConfig(classroom, root)) {
+        classroom.setSetting(teacherKey(root), JSON.stringify(ours));
+        classroom.setSetting(teacherKey(leaving), '');
+        teacherMoved = true;
+      }
+    }
     classroom.setSetting('repo', root);
-    return { path: root, error: null };
+    const state = ClassroomStateSchema.safeParse(saved);
+    return { path: root, error: null, state: state.success ? state.data : null, teacherMoved };
   });
 
   handle(IPC.repoFiles, async () => {
@@ -238,7 +368,12 @@ if (!app.requestSingleInstanceLock()) {
       onDone: (taskId: string, result: RunResult) => toWindow(IPC.agentDone, { taskId, result }),
       model: configuredModel,
     });
-    registerIpc(classroom, agents);
+    teacher = createTeacher({
+      dataDir: app.getPath('userData'),
+      onActivity: (text) => toWindow(IPC.teacherActivity, { text }),
+      memory: (repo) => readMemory(classroom, repo),
+    });
+    registerIpc(classroom, agents, teacher);
     void adoptLoginShellPath();
     createWindow();
 
@@ -253,6 +388,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     agents?.stopAll();
+    teacher?.stop();
     store?.close();
     store = null;
   });

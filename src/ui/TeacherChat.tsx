@@ -1,13 +1,23 @@
 import { useEffect, useRef } from 'react';
 import { Composer } from './Composer';
-import { Owl } from './Owl';
+import { Markdown } from './Markdown';
 import type { TaskDraft } from '../core/teacherBot';
+import { scheduleLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
+import { ChalkAnimal } from './ChalkAnimal';
 import type { ChatMessage } from '../useClassroom';
+import type { Teacher } from '../useTeacher';
 import styles from './TeacherChat.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 const SUGGESTIONS = ['Nueva tarea', '¿Cómo va?', '¿Qué archivos tocan?', 'Ayuda'];
+const REAL_SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?'];
+
+const BUDGET_WORDS: Record<Ficha['budget'], string> = {
+  bajo: 'poco',
+  medio: 'normal',
+  alto: 'mucho',
+};
 
 const DRAFT_STEPS: Record<TaskDraft['step'], string> = {
   titulo: 'título',
@@ -24,23 +34,36 @@ interface Props {
   chat: ChatMessage[];
   draft: TaskDraft | null;
   onSend: (text: string) => void;
+  /** El profesor real, si estás en la app de escritorio. */
+  teacher?: Teacher;
+  /** Alumnos del aula, para enseñar quién hará la ficha. */
+  who?: (ficha: Ficha) => string;
 }
 
 /**
  * Chat con el Profesor Búho. Solo hay conversación; las revisiones y los
  * avisos viven en la pizarra y en el panel del proyecto.
  */
-export function TeacherChat({ chat, draft, onSend }: Props) {
+export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
+  const real = teacher?.available === true;
+  const config = teacher?.config ?? null;
+  const title = teacherTitle(config);
   const listRef = useRef<HTMLOListElement>(null);
 
   // Baja al último mensaje cada vez que llega uno.
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [chat.length]);
+  }, [chat.length, teacher?.thinking]);
 
   return (
     <section className={styles.chat} aria-label="Chat con el profesor">
+      {teacher && !teacher.available && (
+        <p className={styles.agentBar} data-testid="profesor-simulado">
+          Elige el proyecto en la barra lateral para contratar a su profesor. Mientras, te atiende
+          el profesor simulado.
+        </p>
+      )}
       <ol
         ref={listRef}
         className={styles.messages}
@@ -56,27 +79,64 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
           >
             {message.from === 'profesor' && (
               <span className={styles.avatar}>
-                <Owl size={20} />
+                <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
               </span>
             )}
             <div className={styles.bubble}>
               {message.from === 'profesor' && (
                 <span className={styles.who}>
-                  Profesor Búho · <time>{timeFormat.format(message.at)}</time>
+                  {title} · <time>{timeFormat.format(message.at)}</time>
+                  {message.meta ? ` · ${message.meta}` : ''}
                 </span>
               )}
-              <p className={styles.text}>{message.text}</p>
+              {message.markdown ? (
+                <Markdown text={message.text} />
+              ) : (
+                <p className={styles.text}>{message.text}</p>
+              )}
             </div>
           </li>
         ))}
+        {teacher?.thinking && (
+          <li className={styles.teacher} data-testid="profesor-pensando">
+            <span className={styles.avatar}>
+              <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
+            </span>
+            <div className={styles.bubble}>
+              <p className={`${styles.text} ${styles.thinking}`}>
+                Pensando…{teacher.activity ? ` ${teacher.activity}` : ''}
+              </p>
+            </div>
+          </li>
+        )}
       </ol>
 
       <Composer
         label="Mensaje para el profesor"
-        placeholder="Escribe al Profesor Búho… («nueva tarea» para preparar una)"
+        placeholder={
+          real
+            ? `Cuéntale al ${title} qué quieres hacer y preparáis la ficha juntos…`
+            : `Escribe al ${title}… («nueva tarea» para preparar una)`
+        }
         onSend={onSend}
       >
-        {draft ? (
+        {real && teacher?.ficha ? (
+          <FichaCard
+            ficha={teacher.ficha}
+            ready={teacher.ready}
+            who={who?.(teacher.ficha) ?? ''}
+            onConfirm={teacher.confirm}
+            onCancel={teacher.cancel}
+          />
+        ) : real ? (
+          <div className={styles.suggestions}>
+            {REAL_SUGGESTIONS.map((suggestion) => (
+              <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        ) : draft ? (
           <div className={styles.draft} data-testid="borrador-tarea">
             <span>
               Preparando tarea{draft.title ? ` «${draft.title}»` : ''} · falta:{' '}
@@ -98,4 +158,73 @@ export function TeacherChat({ chat, draft, onSend }: Props) {
       </Composer>
     </section>
   );
+}
+
+/** La ficha que va montando el profesor. Solo se apunta en la pizarra si la confirmas. */
+function FichaCard({
+  ficha,
+  ready,
+  who,
+  onConfirm,
+  onCancel,
+}: {
+  ficha: Ficha;
+  ready: boolean;
+  who: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const rows: [string, string][] = [
+    ['Qué hay que hacer', ficha.description],
+    ['Terminada cuando', ficha.doneWhen],
+    ['Para', `${who}${ficha.zone ? `, zona «${ficha.zone}»` : ''}`],
+    ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
+    ['Límites', ficha.limits || 'ninguno'],
+    ['Esfuerzo', BUDGET_WORDS[ficha.budget]],
+    ['Destino', destinationLabel(ficha)],
+  ];
+  return (
+    <div
+      className={ready ? `${styles.ficha} ${styles.fichaReady}` : styles.ficha}
+      data-testid="ficha"
+    >
+      <div className={styles.fichaHead}>
+        <strong>{ficha.title || 'Ficha sin título'}</strong>
+        <span>{ready ? 'lista para apuntar' : 'en preparación'}</span>
+      </div>
+      {ready && (
+        <dl className={styles.fichaRows}>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className={styles.fichaActions}>
+        {ready && (
+          <button type="button" className={styles.primary} onClick={onConfirm}>
+            {confirmLabel(ficha)}
+          </button>
+        )}
+        <button type="button" onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function destinationLabel(ficha: Ficha): string {
+  if (ficha.destination === 'baul') return 'baúl de ideas (arranca cuando la actives)';
+  if (ficha.destination === 'programada') return `programada ${scheduleLabel(ficha.scheduledAt)}`;
+  return 'pizarra (empieza en cuanto haya alguien libre)';
+}
+
+/** El botón dice adónde va la ficha. */
+function confirmLabel(ficha: Ficha): string {
+  if (ficha.destination === 'baul') return 'Guardar en el baúl de ideas';
+  if (ficha.destination === 'programada') return `Programar ${scheduleLabel(ficha.scheduledAt)}`;
+  return 'Apuntar en la pizarra';
 }
