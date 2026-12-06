@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
 import {
   agentLabel,
@@ -56,6 +56,7 @@ export function AgentList({ state, view, onSelect, real }: Props) {
       <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
       <div className={styles.trays}>
         <TrayButton
+          icon={<ChestIcon />}
           label="Baúl de ideas"
           count={state.tasks.filter((t) => t.status === 'idea' && !t.archived).length}
           detail="sin arrancar"
@@ -63,6 +64,7 @@ export function AgentList({ state, view, onSelect, real }: Props) {
           onSelect={() => onSelect('ideas')}
         />
         <TrayButton
+          icon={<ClockIcon />}
           label="Programadas"
           count={state.tasks.filter((t) => t.status === 'programada' && !t.archived).length}
           detail={nextScheduled(state)}
@@ -150,14 +152,65 @@ function nextScheduled(state: ClassroomState): string {
   return next === null ? 'ninguna en cola' : `la próxima, ${nextFormat.format(next)}`;
 }
 
+/** Un baúl abierto y lleno de cosas, dibujado a tiza. */
+function ChestIcon() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {/* Lo que asoma: una bombilla, un lápiz y una hoja. */}
+      <path d="M11.5 12.2c-1.9-1.2-2-4.1-.1-5.3 1.9-1.3 4.4.1 4.4 2.4 0 1.1-.6 1.8-1.2 2.5" />
+      <path d="M12 12.6l2.4-.1" />
+      <path d="M17.6 12.4l4.6-7.1 1.7 1.1-4.4 6.2" />
+      <path d="M8.1 12.3l-.6-3.4 3 .4" opacity=".7" />
+      {/* La tapa abierta, echada hacia atrás. */}
+      <path d="M5.3 12.8c.2-2.6 1.5-4.9 3.1-6.2" opacity=".6" />
+      {/* El cuerpo del baúl, con sus flejes y la cerradura. */}
+      <path d="M4.6 13.1l22.9-.2.3 13.6-23 .3z" />
+      <path d="M4.7 17.2l22.9-.2" />
+      <path d="M10.2 13.1l.1 13.5M21.9 12.9l.1 13.5" opacity=".7" />
+      <path d="M14.6 16.1h2.9v3.3h-2.9z" />
+    </svg>
+  );
+}
+
+/** Un reloj de pared a tiza, con las agujas a punto de dar la hora. */
+function ClockIcon() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16.2 5.1c6.2-.2 11 4.6 10.8 10.9-.1 6-5 10.8-11 10.7-6-.1-10.6-5-10.5-11 .1-5.9 4.8-10.4 10.7-10.6z" />
+      <path d="M16 5.6v2M16 24.3v2M5.6 16h2M24.4 16h2" opacity=".7" />
+      <path d="M16 16.2l.1-6.4" />
+      <path d="M16 16.2l4.4 2.7" />
+      <circle cx="16" cy="16.1" r=".9" fill="currentColor" />
+      {/* Las campanas de arriba: lo programado suena solo. */}
+      <path d="M7.2 7.4c-.9-1.6.2-3.5 2-3.6M24.8 7.4c.9-1.6-.2-3.5-2-3.6" opacity=".7" />
+    </svg>
+  );
+}
+
 /** Una bandeja aparte de la pizarra (ideas o programadas), con su contador. */
 function TrayButton({
+  icon,
   label,
   count,
   detail,
   current,
   onSelect,
 }: {
+  icon: ReactNode;
   label: string;
   count: number;
   detail: string;
@@ -171,11 +224,16 @@ function TrayButton({
       aria-current={current ? 'page' : undefined}
       onClick={onSelect}
     >
-      <span className={styles.trayHead}>
-        <span>{label}</span>
-        <span className={count === 0 ? styles.zero : undefined}>{count}</span>
+      <span className={styles.trayIcon} aria-hidden="true">
+        {icon}
       </span>
-      <small>{count === 0 ? 'vacío' : detail}</small>
+      <span className={styles.trayBody}>
+        <span className={styles.trayHead}>
+          <span>{label}</span>
+          <span className={count === 0 ? styles.zero : styles.trayCount}>{count}</span>
+        </span>
+        <small>{count === 0 ? 'vacío' : detail}</small>
+      </span>
     </button>
   );
 }

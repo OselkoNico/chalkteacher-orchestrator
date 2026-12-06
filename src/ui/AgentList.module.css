@@ -343,20 +343,19 @@
   color: var(--texto-suave);
 }
 
-/* El baúl de ideas y las programadas: dos bandejas pequeñas bajo la pizarra. */
+/* El baúl de ideas y las programadas: dos bandejas a lo ancho bajo la pizarra, cada una con su dibujo. */
 .trays {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   gap: 6px;
   margin-top: 6px;
 }
 
 .tray {
-  container-type: inline-size;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  padding: 7px 9px;
+  padding: 8px 10px;
   text-align: left;
   border-radius: var(--radio);
   border: 1px solid rgb(0 0 0 / 40%);
@@ -373,12 +372,49 @@
   box-shadow: var(--brillo);
 }
 
+.tray-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px dashed rgb(241 239 227 / 25%);
+  color: var(--tiza);
+  opacity: 0.9;
+}
+
+.tray-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* El baúl va en amarillo de tiza; el reloj, en azul. */
+.tray:first-child .tray-icon {
+  color: var(--tiza-amarilla);
+}
+
+.tray:last-child .tray-icon {
+  color: var(--tiza-azul);
+}
+
+.tray-body {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
 .tray-head {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
+}
+
+.tray-count {
+  color: var(--tiza-amarilla);
 }
 
 .tray small {
