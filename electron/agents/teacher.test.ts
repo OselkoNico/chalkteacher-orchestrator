@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEACHER } from '../../src/core/teacherBrain';
 import { createTeacher, parseAnswer, teacherClaudeArgs, teacherCodexArgs } from './teacher';
 
-const answer = { reply: 'Hola', ficha: null, ready: false };
+const answer = { reply: 'Hola', ficha: null, ready: false, remember: [] };
 
 describe('profesor real en el proceso principal', () => {
   it('Claude solo puede leer, sin MCP ni comandos, y sigue su sesión', () => {
-    const args = teacherClaudeArgs(DEFAULT_TEACHER, 'abcdef12-3456');
+    const args = teacherClaudeArgs(DEFAULT_TEACHER, 'abcdef12-3456', 'instrucciones');
     expect(args.slice(0, 2)).toEqual(['--resume', 'abcdef12-3456']);
     expect(args[args.indexOf('--tools') + 1]).toBe('Read,Glob,Grep');
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
@@ -92,5 +92,35 @@ describe('profesor real en el proceso principal', () => {
     );
     expect(result.ok).toBe(false);
     expect(result.error).toContain('formato');
+  });
+});
+
+describe('memoria en las instrucciones', () => {
+  it('se fija al empezar la sesión y no cambia a mitad (la caché sigue valiendo)', async () => {
+    const systems: string[] = [];
+    let memory = { general: '- Primero', proyecto: '' };
+    const teacher = createTeacher({
+      dataDir: tmpdir(),
+      onActivity: () => undefined,
+      memory: () => memory,
+      run: (options) => {
+        systems.push(options.args[options.args.indexOf('--system-prompt') + 1] ?? '');
+        return Promise.resolve({
+          ok: true,
+          summary: JSON.stringify(answer),
+          error: null,
+          usage: null,
+          sessionId: 'abcdef12-3456',
+          denied: null,
+        });
+      },
+    });
+    await teacher.ask({ config: DEFAULT_TEACHER, prompt: 'a', sessionId: null }, '/r');
+    memory = { general: '- Primero\n- Segundo', proyecto: '' };
+    await teacher.ask({ config: DEFAULT_TEACHER, prompt: 'b', sessionId: 'abcdef12-3456' }, '/r');
+    await teacher.ask({ config: DEFAULT_TEACHER, prompt: 'c', sessionId: null }, '/r');
+    expect(systems[0]).toContain('- Primero');
+    expect(systems[1]).toBe(systems[0]);
+    expect(systems[2]).toContain('- Segundo');
   });
 });

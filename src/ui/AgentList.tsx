@@ -10,12 +10,12 @@ import {
 } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
-import { TeacherAvatar } from './TeacherAvatar';
-import { teacherTitle } from '../core/teacherBrain';
+import { ChalkAnimal } from './ChalkAnimal';
+import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
-export type View = 'profesor' | 'pizarra' | (string & {});
+export type View = 'profesor' | 'pizarra' | 'ajustes' | (string & {});
 
 interface Props {
   state: ClassroomState;
@@ -23,8 +23,12 @@ interface Props {
   onSelect: (view: View) => void;
   /** Los alumnos reales: el modelo de cada CLI y el proyecto donde trabajan. */
   real?: RealAgents;
-  /** El profesor contratado. Sin él (la demo), el búho de siempre. */
-  teacher?: { animal: string; name: string } | null;
+  /** El profesor de este proyecto. Sin él (la demo), el búho de siempre. */
+  teacher?: { animal: TeacherAnimal } | null;
+  /** Si se puede ajustar el profesor (en la app, con proyecto). */
+  canConfigure?: boolean;
+  /** El proyecto aún no tiene profesor: hay que contratarlo. */
+  vacant?: boolean;
 }
 
 /**
@@ -32,27 +36,60 @@ interface Props {
  * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
  * reordena.
  */
-export function AgentList({ state, view, onSelect, real, teacher = null }: Props) {
+export function AgentList({
+  state,
+  view,
+  onSelect,
+  real,
+  teacher = null,
+  canConfigure = false,
+  vacant = false,
+}: Props) {
   const clis = real?.clis ?? null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
-      <button
-        type="button"
-        className={styles.teacher}
-        aria-current={view === 'profesor' ? 'page' : undefined}
-        onClick={() => onSelect('profesor')}
-      >
-        <span className={styles.owl}>
-          <TeacherAvatar animal={teacher?.animal} />
-        </span>
-        <span className={styles.body}>
-          <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
-          <span className={styles.sub} data-testid="resumen-profesor">
-            <span className={styles.pulse} aria-hidden="true" />
-            {summary(state)}
+      <div className={styles.teacherBox}>
+        <button
+          type="button"
+          className={styles.teacher}
+          aria-current={view === 'profesor' ? 'page' : undefined}
+          onClick={() => onSelect('profesor')}
+        >
+          <span className={styles.owl}>
+            <ChalkAnimal animal={teacher?.animal ?? 'buho'} />
           </span>
-        </span>
-      </button>
+          <span className={styles.body}>
+            <span className={styles.teacherName}>
+              {vacant ? 'Sin profesor' : teacherTitle(teacher)}
+            </span>
+            <span className={styles.sub} data-testid="resumen-profesor">
+              <span className={styles.pulse} aria-hidden="true" />
+              {vacant ? 'Contrata uno para este proyecto' : summary(state)}
+            </span>
+          </span>
+        </button>
+        {canConfigure && (
+          <button
+            type="button"
+            className={styles.gear}
+            aria-label="Ajustes del profesor"
+            title="Ajustes del profesor: cambiarlo, su IA, su modelo y su memoria"
+            aria-current={view === 'ajustes' ? 'page' : undefined}
+            onClick={() => onSelect('ajustes')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </button>
+        )}
+      </div>
 
       {real?.available && <ProjectPicker real={real} />}
 

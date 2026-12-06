@@ -52,6 +52,11 @@ export const TeacherReplySchema = z.object({
   ficha: FichaSchema.nullable(),
   /** La ficha está completa y hay que enseñártela para que la confirmes. */
   ready: z.boolean(),
+  /** Lo que quiere recordar para siempre: cómo trabajas (general) o algo de este proyecto. */
+  remember: z
+    .array(z.object({ scope: z.enum(['general', 'proyecto']), text: clip(300) }))
+    .default([])
+    .transform((items) => items.slice(0, 5)),
 });
 export type TeacherReply = z.infer<typeof TeacherReplySchema>;
 
@@ -63,8 +68,22 @@ export type TeacherReply = z.infer<typeof TeacherReplySchema>;
 export const TEACHER_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'ficha', 'ready'],
+  required: ['reply', 'ficha', 'ready', 'remember'],
   properties: {
+    remember: {
+      type: 'array',
+      description:
+        'Casi siempre vacío. Solo hechos duraderos que Osel te pida recordar o que deje claros: general = cómo trabaja él; proyecto = de este repositorio.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['scope', 'text'],
+        properties: {
+          scope: { type: 'string', enum: ['general', 'proyecto'] },
+          text: { type: 'string' },
+        },
+      },
+    },
     reply: { type: 'string', description: 'Tu mensaje para Osel, en español y markdown breve.' },
     ready: {
       type: 'boolean',
@@ -104,16 +123,43 @@ export const TEACHER_JSON_SCHEMA = {
   },
 } as const;
 
-/** Con qué agente piensa el profesor. Se cambia cuando quieras desde el chat. */
+/**
+ * Los animales que puedes contratar como profesor, todos dibujados a tiza.
+ * Ninguno es de los alumnos: profesor y alumnos nunca se confunden.
+ */
+export const TEACHER_ANIMALS = [
+  { id: 'buho', name: 'Búho' },
+  { id: 'leon', name: 'León' },
+  { id: 'oso', name: 'Oso' },
+  { id: 'lobo', name: 'Lobo' },
+  { id: 'elefante', name: 'Elefante' },
+  { id: 'pulpo', name: 'Pulpo' },
+  { id: 'erizo', name: 'Erizo' },
+] as const;
+export const TeacherAnimalSchema = z.enum([
+  'buho',
+  'leon',
+  'oso',
+  'lobo',
+  'elefante',
+  'pulpo',
+  'erizo',
+]);
+export type TeacherAnimal = z.infer<typeof TeacherAnimalSchema>;
+
+/** Los que se pueden contratar en esta aula: ninguno que ya sea alumno. */
+export function hireableAnimals(state: ClassroomState) {
+  const taken = new Set(state.agents.map((a) => a.name.toLowerCase()));
+  return TEACHER_ANIMALS.filter((t) => !taken.has(t.name.toLowerCase()));
+}
+
+export function animalName(animal: TeacherAnimal): string {
+  return TEACHER_ANIMALS.find((t) => t.id === animal)?.name ?? 'Búho';
+}
+
+/** El profesor de un proyecto: su animal y con qué piensa (IA, modelo y esfuerzo). */
 export const TeacherConfigSchema = z.object({
-  /** El animal que has contratado como profesor (nunca uno de los alumnos). */
-  animal: z.string().min(1).max(8),
-  name: z
-    .string()
-    .trim()
-    .min(2)
-    .max(30)
-    .regex(/^[\p{L} .-]+$/u),
+  animal: TeacherAnimalSchema,
   provider: RealProviderSchema,
   model: z.string().regex(/^[\w.:/[\]-]{1,80}$/, 'Nombre de modelo no válido'),
   effort: EffortSchema,
@@ -122,41 +168,58 @@ export type TeacherConfig = z.infer<typeof TeacherConfigSchema>;
 
 /** El planificador es el modelo caro; los alumnos ejecutan con los baratos. */
 export const DEFAULT_TEACHER: TeacherConfig = {
-  animal: '🦉',
-  name: 'Búho',
+  animal: 'buho',
   provider: 'claude',
   model: 'opus',
   effort: 'media',
 };
 
+/** Un modelo que se puede elegir, con el nombre que enseña su CLI. */
+export const ModelOptionSchema = z.object({
+  value: z.string().regex(/^[\w.:/[\]-]{1,80}$/),
+  label: z.string().max(120),
+});
+export type ModelOption = z.infer<typeof ModelOptionSchema>;
+export const TeacherModelsSchema = z.object({
+  claude: z.array(ModelOptionSchema).max(50),
+  codex: z.array(ModelOptionSchema).max(50),
+});
+export type TeacherModels = z.infer<typeof TeacherModelsSchema>;
+
 /**
- * Los animales que puedes contratar como profesor. Al contratar se quitan los
- * que ya son alumnos: profesor y alumnos nunca se confunden.
+ * La memoria del profesor, en dos capas: cómo trabajas tú (vale para todos los
+ * proyectos) y lo que ha aprendido de este proyecto. Es pequeña y con tope
+ * porque se paga en cada sesión. La guarda la app, no la IA: cambiar de IA o
+ * de modelo no la pierde. Si se llena, no se borra nada en silencio.
  */
-export const TEACHER_ANIMALS: readonly { animal: string; name: string }[] = [
-  { animal: '🦉', name: 'Búho' },
-  { animal: '🦁', name: 'León' },
-  { animal: '🐻', name: 'Oso' },
-  { animal: '🦅', name: 'Águila' },
-  { animal: '🐘', name: 'Elefante' },
-  { animal: '🦒', name: 'Jirafa' },
-  { animal: '🐙', name: 'Pulpo' },
-  { animal: '🦔', name: 'Erizo' },
-  { animal: '🐺', name: 'Lobo' },
-  { animal: '🦝', name: 'Mapache' },
-];
+export const MEMORY_LIMITS = { general: 1500, proyecto: 2500 } as const;
+export const TeacherMemorySchema = z.object({
+  general: z.string().max(MEMORY_LIMITS.general),
+  proyecto: z.string().max(MEMORY_LIMITS.proyecto),
+});
+export type TeacherMemory = z.infer<typeof TeacherMemorySchema>;
+export const EMPTY_MEMORY: TeacherMemory = { general: '', proyecto: '' };
 
-/** Los que se pueden contratar en esta aula: ninguno que ya sea alumno. */
-export function hireableAnimals(state: ClassroomState) {
-  const taken = new Set(state.agents.map((a) => a.animal));
-  return TEACHER_ANIMALS.filter((t) => !taken.has(t.animal));
+/** Añade lo que quiere recordar sin pasar del tope; lo que no cabe se dice, no se tira. */
+export function remember(
+  memory: TeacherMemory,
+  items: readonly { scope: keyof TeacherMemory; text: string }[],
+): { memory: TeacherMemory; saved: string[]; full: string[] } {
+  const next = { ...memory };
+  const saved: string[] = [];
+  const full: string[] = [];
+  for (const item of items) {
+    const text = item.text.replace(/\s+/g, ' ').trim();
+    if (text === '' || next[item.scope].includes(text)) continue;
+    const added = `${next[item.scope]}${next[item.scope] ? '\n' : ''}- ${text}`;
+    if (added.length > MEMORY_LIMITS[item.scope]) full.push(text);
+    else {
+      next[item.scope] = added;
+      saved.push(text);
+    }
+  }
+  return { memory: next, saved, full };
 }
-
-/** Sugerencias para el selector de modelo. Se puede escribir cualquier otro. */
-export const TEACHER_MODELS: Record<TeacherConfig['provider'], string[]> = {
-  claude: ['opus', 'sonnet', 'haiku', 'fable'],
-  codex: [],
-};
 
 /** Lo que la ventana pide al proceso principal en cada turno. */
 export const TeacherAskSchema = z.object({
@@ -174,6 +237,9 @@ export const TeacherResultSchema = z.object({
   sessionId: SessionIdSchema.nullable(),
   usage: UsageSchema.nullable(),
   model: z.string().max(80).nullable(),
+  /** Lo que ha guardado en su memoria este turno, y lo que no cabía. */
+  remembered: z.array(z.string().max(300)).max(5).default([]),
+  memoryFull: z.array(z.string().max(300)).max(5).default([]),
 });
 export type TeacherResult = z.infer<typeof TeacherResultSchema>;
 
@@ -182,8 +248,8 @@ export const TeacherActivitySchema = z.object({ text: z.string().max(300) });
 export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
 
 /** Las instrucciones fijas del profesor. Cortas: se pagan en cada sesión. */
-export function teacherSystemPrompt(name: string): string {
-  return [
+export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_MEMORY): string {
+  const lines = [
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
@@ -192,7 +258,14 @@ export function teacherSystemPrompt(name: string): string {
     'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
-  ].join('\n');
+    'Si Osel te pide recordar algo o deja clara una preferencia duradera, añádelo a remember en una línea corta (general: cómo trabaja él; proyecto: este repositorio). No repitas lo que ya recuerdas.',
+  ];
+  // La memoria va como foto fija al empezar la sesión: así no rompe la caché del prompt.
+  if (memory.general.trim())
+    lines.push('', '<recuerdos_generales>', memory.general.trim(), '</recuerdos_generales>');
+  if (memory.proyecto.trim())
+    lines.push('', '<recuerdos_del_proyecto>', memory.proyecto.trim(), '</recuerdos_del_proyecto>');
+  return lines.join('\n');
 }
 
 /** El aula resumida para el modelo: quién hay, qué hacen y qué zonas están ocupadas. */
@@ -288,6 +361,6 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
 }
 
 /** «Profesor León». Sin profesor contratado (la demo), el búho de siempre. */
-export function teacherTitle(config: Pick<TeacherConfig, 'name'> | null): string {
-  return `Profesor ${config?.name ?? 'Búho'}`;
+export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
+  return `Profesor ${animalName(config?.animal ?? 'buho')}`;
 }

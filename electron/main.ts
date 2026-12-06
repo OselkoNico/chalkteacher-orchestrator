@@ -21,12 +21,16 @@ import {
   type RunResult,
 } from '../src/core/live';
 import {
+  EMPTY_MEMORY,
+  remember,
   TeacherAskSchema,
   TeacherConfigSchema,
+  TeacherMemorySchema,
+  type TeacherMemory,
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
-import { adoptLoginShellPath, cliStatus, configuredModel } from './agents/cli';
+import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { createTeacher } from './agents/teacher';
@@ -115,10 +119,16 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
 const RUNNABLE =
   /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
 
-/** El profesor contratado, o null si aún no has contratado a ninguno. */
-function teacherConfig(classroom: ClassroomStore) {
+/** Cada proyecto tiene su profesor y su memoria; la memoria general vale para todos. */
+const teacherKey = (repo: string) => `profesor:${repo}`;
+const projectMemoryKey = (repo: string) => `memoria:proyecto:${repo}`;
+const GENERAL_MEMORY_KEY = 'memoria:general';
+
+/** El profesor contratado para un proyecto, o null si aún no hay ninguno. */
+function teacherConfig(classroom: ClassroomStore, repo: string | null) {
+  if (!repo) return null;
   try {
-    const saved = classroom.getSetting('profesor');
+    const saved = classroom.getSetting(teacherKey(repo));
     const parsed = TeacherConfigSchema.safeParse(saved ? JSON.parse(saved) : null);
     return parsed.success ? parsed.data : null;
   } catch {
@@ -126,20 +136,43 @@ function teacherConfig(classroom: ClassroomStore) {
   }
 }
 
+function readMemory(classroom: ClassroomStore, repo: string | null): TeacherMemory {
+  const parsed = TeacherMemorySchema.safeParse({
+    general: classroom.getSetting(GENERAL_MEMORY_KEY) ?? '',
+    proyecto: repo ? (classroom.getSetting(projectMemoryKey(repo)) ?? '') : '',
+  });
+  return parsed.success ? parsed.data : EMPTY_MEMORY;
+}
+
+function writeMemory(classroom: ClassroomStore, repo: string, memory: TeacherMemory): void {
+  classroom.setSetting(GENERAL_MEMORY_KEY, memory.general);
+  classroom.setSetting(projectMemoryKey(repo), memory.proyecto);
+}
+
 function registerIpc(
   classroom: ClassroomStore,
   manager: AgentManager,
   owl: ReturnType<typeof createTeacher>,
 ): void {
-  handle(IPC.teacherConfigGet, () => teacherConfig(classroom));
+  const repo = () => classroom.getSetting('repo');
+  handle(IPC.teacherConfigGet, () => teacherConfig(classroom, repo()));
   handle(IPC.teacherConfigSet, (input) => {
-    classroom.setSetting('profesor', JSON.stringify(TeacherConfigSchema.parse(input)));
+    const current = repo();
+    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    classroom.setSetting(teacherKey(current), JSON.stringify(TeacherConfigSchema.parse(input)));
+  });
+  handle(IPC.teacherModels, () => teacherModels());
+  handle(IPC.teacherMemoryGet, () => readMemory(classroom, repo()));
+  handle(IPC.teacherMemorySet, (input) => {
+    const current = repo();
+    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    writeMemory(classroom, current, TeacherMemorySchema.parse(input));
   });
   handle(IPC.teacherStop, () => owl.stop());
   handle(IPC.teacherAsk, async (input): Promise<TeacherResult> => {
     const request = TeacherAskSchema.parse(input);
-    const repo = classroom.getSetting('repo');
-    if (!repo) {
+    const current = repo();
+    if (!current) {
       return {
         ok: false,
         answer: null,
@@ -147,9 +180,16 @@ function registerIpc(
         sessionId: null,
         usage: null,
         model: null,
+        remembered: [],
+        memoryFull: [],
       };
     }
-    return owl.ask(request, repo);
+    const turn = await owl.ask(request, current);
+    const wanted = turn.answer?.remember ?? [];
+    if (wanted.length === 0) return { ...turn, remembered: [], memoryFull: [] };
+    const result = remember(readMemory(classroom, current), wanted);
+    writeMemory(classroom, current, result.memory);
+    return { ...turn, remembered: result.saved, memoryFull: result.full };
   });
 
   handle(IPC.load, () => classroom.load());
@@ -284,6 +324,7 @@ if (!app.requestSingleInstanceLock()) {
     teacher = createTeacher({
       dataDir: app.getPath('userData'),
       onActivity: (text) => toWindow(IPC.teacherActivity, { text }),
+      memory: (repo) => readMemory(classroom, repo),
     });
     registerIpc(classroom, agents, teacher);
     void adoptLoginShellPath();
