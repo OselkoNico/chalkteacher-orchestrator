@@ -21,8 +21,11 @@ const BOARD_STATUSES = TASK_STATUSES.filter((s) => s !== 'idea' && s !== 'progra
 export function Blackboard({
   classroom,
   onReview,
+  mode = 'pizarra',
 }: {
   classroom: Classroom;
+  /** La pizarra de las IA, o una de sus bandejas aparte (baúl de ideas, programadas). */
+  mode?: 'pizarra' | 'ideas' | 'programadas';
   /** Lleva a la revisión de una tarea entregada. */
   onReview?: (taskId: string) => void;
 }) {
@@ -43,6 +46,56 @@ export function Blackboard({
   const scheduled = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived)
     .sort((a, b) => (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0));
+
+  if (mode !== 'pizarra') {
+    return (
+      <div className={styles.wrap}>
+        <div className={styles.slate}>
+          {mode === 'ideas' ? (
+            <section className={styles.tray} aria-label="Baúl de ideas" data-testid="baul-ideas">
+              <h2 className={styles.trayTitle}>
+                Baúl de ideas <span className={styles.count}>{ideas.length}</span>
+                <small>No arrancan solas: mándalas a la pizarra cuando quieras.</small>
+              </h2>
+              <div className={styles.trayCards}>
+                {ideas.length === 0 && <p className={styles.empty}>Vacío.</p>}
+                {ideas.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    state={state}
+                    classroom={classroom}
+                    onReview={onReview}
+                    showProvider
+                  />
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className={styles.tray} aria-label="Programadas" data-testid="programadas">
+              <h2 className={styles.trayTitle}>
+                Programadas <span className={styles.count}>{scheduled.length}</span>
+                <small>A su hora pasan solas a la pizarra.</small>
+              </h2>
+              <div className={styles.trayCards}>
+                {scheduled.length === 0 && <p className={styles.empty}>Ninguna.</p>}
+                {scheduled.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    state={state}
+                    classroom={classroom}
+                    onReview={onReview}
+                    showProvider
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.wrap}>
@@ -109,47 +162,6 @@ export function Blackboard({
             </div>
           </section>
         ))}
-
-        <div className={styles.trays}>
-          <section className={styles.tray} aria-label="Baúl de ideas" data-testid="baul-ideas">
-            <h2 className={styles.trayTitle}>
-              Baúl de ideas <span className={styles.count}>{ideas.length}</span>
-              <small>No arrancan solas: mándalas a la pizarra cuando quieras.</small>
-            </h2>
-            <div className={styles.trayCards}>
-              {ideas.length === 0 && <p className={styles.empty}>Vacío.</p>}
-              {ideas.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  state={state}
-                  classroom={classroom}
-                  onReview={onReview}
-                  showProvider
-                />
-              ))}
-            </div>
-          </section>
-          <section className={styles.tray} aria-label="Programadas" data-testid="programadas">
-            <h2 className={styles.trayTitle}>
-              Programadas <span className={styles.count}>{scheduled.length}</span>
-              <small>A su hora pasan solas a la pizarra.</small>
-            </h2>
-            <div className={styles.trayCards}>
-              {scheduled.length === 0 && <p className={styles.empty}>Ninguna.</p>}
-              {scheduled.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  state={state}
-                  classroom={classroom}
-                  onReview={onReview}
-                  showProvider
-                />
-              ))}
-            </div>
-          </section>
-        </div>
 
         <p className={styles.scribble}>
           Hoy: {count('en_marcha')} en marcha, {count('en_revision')} para revisar y{' '}
