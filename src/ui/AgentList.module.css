@@ -464,3 +464,29 @@
 .teacherBox .teacher {
   padding-right: 38px;
 }
+
+/* Sin profesor: un cartel de «Se busca» y el botón para contratar. */
+.vacant {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px dashed rgb(244 224 122 / 45%);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+
+.hireButton {
+  grid-column: 1 / -1;
+  padding: 5px 10px;
+  border: 1px solid var(--tiza-amarilla);
+  border-radius: 8px;
+  background: rgb(244 224 122 / 8%);
+  font-size: 12.5px;
+  color: var(--tiza-amarilla);
+}
+
+.hireButton:hover {
+  background: rgb(244 224 122 / 14%);
+}

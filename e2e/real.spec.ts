@@ -249,6 +249,11 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
   await mockBridge(page);
   await page.goto('/');
 
+  // Sin profesor no sale ninguno: un cartel de «Se busca profesor» con su botón.
+  const wanted = page.getByTestId('se-busca-profesor');
+  await expect(wanted).toContainText('Se busca profesor');
+  await expect(page.getByRole('navigation').getByText('Profesor Búho')).toHaveCount(0);
+  await wanted.getByRole('button', { name: 'Contratar profesor' }).click();
   const hire = page.getByTestId('ajustes-profesor');
   await expect(hire).toContainText('Eres el director de la escuela');
   // Los animales de los alumnos no se pueden contratar.
