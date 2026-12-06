@@ -6,7 +6,7 @@ import { answerStudent, studentTranscript } from './core/transcript';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
-import { isLocalCommand } from './core/teacherBrain';
+import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
 
 /** Cada cuánto avanza el reloj de la clase. */
@@ -126,6 +126,38 @@ export function useClassroom() {
     setChat(lines.map((line, i) => ({ ...line, id: i + 1, at: now })));
   }, []);
   const teacher = useTeacher(state, send, real.repo, say, restartChat);
+  /** Por qué no se ha podido trasladar al profesor, para enseñarlo en su recuadro. */
+  const [transferError, setTransferError] = useState<string | null>(null);
+
+  /**
+   * Elegir proyecto, o trasladar al profesor a otro: el aula que se deja se
+   * guarda con su proyecto y se trae la del nuevo; el chat empieza de nuevo.
+   */
+  const transferTeacher = useCallback(async () => {
+    const leaving = real.repo;
+    if (leaving) {
+      const blocker = transferBlocker(state);
+      setTransferError(blocker);
+      if (blocker) return;
+    }
+    const picked = await real.chooseRepo(leaving ? state : undefined);
+    if (!picked || !leaving || picked.path === leaving || !picked.path) return;
+    const saved = ClassroomStateSchema.safeParse(picked.state);
+    const now = Date.now();
+    send({ type: 'load', now, state: saved.success ? saved.data : emptyClassroom(state) });
+    setDraft(null);
+    teacher.forget();
+    const name = picked.path.split('/').filter(Boolean).at(-1) ?? 'el proyecto nuevo';
+    const who = teacher.config ? teacherTitle(teacher.config) : 'el profesor';
+    restartChat([
+      {
+        from: 'profesor',
+        text: picked.teacherMoved
+          ? `Ya estoy en ${name}, director. Soy el ${who}: cuéntame qué quieres hacer aquí.`
+          : `Ya estás en ${name}.${saved.success ? ' Su pizarra está como la dejaste.' : ''}`,
+      },
+    ]);
+  }, [real, state, teacher, restartChat]);
 
   /** Aprobar una tarea real es confirmar sus cambios en su rama; si git falla, no se aprueba. */
   const approve = useCallback(
@@ -237,6 +269,8 @@ export function useClassroom() {
     chat,
     draft,
     teacher,
+    transferTeacher,
+    transferError,
     sendToTeacher,
     activateIdea,
     approve,

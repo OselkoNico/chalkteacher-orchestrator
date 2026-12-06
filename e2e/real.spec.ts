@@ -19,7 +19,15 @@ async function mockBridge(page: Page) {
       loadClassroom: () => Promise.resolve(null),
       saveClassroom: () => Promise.resolve(),
       getRepo: () => Promise.resolve('/Users/osel/proyecto'),
-      chooseRepo: () => Promise.resolve({ path: '/Users/osel/proyecto', error: null }),
+      chooseRepo: (current: unknown) => {
+        teacher.push({ chooseRepo: current !== undefined });
+        return Promise.resolve({
+          path: '/Users/osel/otro',
+          error: null,
+          state: null,
+          teacherMoved: true,
+        });
+      },
       cliStatus: () =>
         Promise.resolve({
           codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
@@ -328,4 +336,26 @@ test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page
   await expect(page.getByTestId('chat')).toContainText('Guardada en el baúl de ideas como T6');
   await page.getByRole('button', { name: /Baúl de ideas/ }).click();
   await expect(page.getByText('Arreglar el login')).toBeVisible();
+});
+
+test('el profesor no se traslada de proyecto con tareas en marcha o por revisar', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+
+  // El proyecto va dentro del recuadro del profesor, con su botón y su aviso al pasar el ratón.
+  const project = page.getByRole('navigation').getByTestId('repositorio');
+  await expect(project).toContainText('proyecto');
+  const move = project.getByRole('button', { name: 'Trasladar al profesor' });
+  await expect(move).toHaveAttribute('title', 'Cambiar de proyecto');
+
+  // En la clase de ejemplo hay tareas en marcha: no se va y dice por qué.
+  await move.click();
+  await expect(project.getByRole('status')).toContainText('Todavía no puedo trasladarme');
+  await expect(project.getByRole('status')).toContainText('está en marcha');
+  const asked = await page.evaluate(
+    () => (window as unknown as { __teacher: unknown[] }).__teacher,
+  );
+  expect(asked).not.toContainEqual({ chooseRepo: true });
 });

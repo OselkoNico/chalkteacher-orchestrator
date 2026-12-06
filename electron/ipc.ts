@@ -44,8 +44,17 @@ export interface DesktopBridge {
   saveClassroom(state: ClassroomState): Promise<void>;
   /** Carpeta del repositorio donde trabajan los alumnos reales. */
   getRepo(): Promise<string | null>;
-  /** Abre el selector de carpetas. Devuelve la raíz del repositorio elegido. */
-  chooseRepo(): Promise<{ path: string | null; error: string | null }>;
+  /**
+   * Abre el selector de carpetas. Al cambiar de proyecto guarda el aula
+   * actual con el suyo y devuelve la del nuevo (o null si es la primera vez),
+   * y si el profesor se ha ido con él.
+   */
+  chooseRepo(current?: ClassroomState): Promise<{
+    path: string | null;
+    error: string | null;
+    state: unknown;
+    teacherMoved: boolean;
+  }>;
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;

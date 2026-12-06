@@ -123,6 +123,7 @@ const RUNNABLE =
 const teacherKey = (repo: string) => `profesor:${repo}`;
 const projectMemoryKey = (repo: string) => `memoria:proyecto:${repo}`;
 const GENERAL_MEMORY_KEY = 'memoria:general';
+const classroomKey = (repo: string) => `aula:${repo}`;
 
 /** El profesor contratado para un proyecto, o null si aún no hay ninguno. */
 function teacherConfig(classroom: ClassroomStore, repo: string | null) {
@@ -215,22 +216,53 @@ function registerIpc(
   });
 
   handle(IPC.repoGet, () => classroom.getSetting('repo'));
-  handle(IPC.repoChoose, async () => {
+  /**
+   * Elegir proyecto o trasladar al profesor a otro. Cada proyecto guarda su
+   * aula (pizarra, alumnos e historial): la del proyecto que se deja se queda
+   * guardada y vuelve al regresar. Si el proyecto nuevo no tiene profesor, el
+   * actual se va con él; si ya tiene, se queda cada uno en el suyo.
+   */
+  handle(IPC.repoChoose, async (input) => {
+    const leaving = classroom.getSetting('repo');
     const window = BrowserWindow.getFocusedWindow();
     const options = {
-      title: 'Elige el repositorio del proyecto',
+      title: leaving
+        ? 'Trasladar al profesor a otro proyecto'
+        : 'Elige el repositorio del proyecto',
       properties: ['openDirectory' as const],
     };
     const picked = window
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options);
+    const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const folder = picked.filePaths[0];
-    if (picked.canceled || !folder) return { path: classroom.getSetting('repo'), error: null };
+    if (picked.canceled || !folder) return same;
     const root = await repoRoot(folder);
-    if (!root)
-      return { path: classroom.getSetting('repo'), error: 'Esa carpeta no es un repositorio git.' };
+    if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
+    if (root === leaving) return same;
+
+    let saved: unknown = null;
+    let teacherMoved = false;
+    if (leaving) {
+      const current = ClassroomStateSchema.safeParse(input);
+      if (current.success)
+        classroom.setSetting(classroomKey(leaving), JSON.stringify(current.data));
+      try {
+        const stored = classroom.getSetting(classroomKey(root));
+        saved = stored ? JSON.parse(stored) : null;
+      } catch {
+        saved = null;
+      }
+      const ours = teacherConfig(classroom, leaving);
+      if (ours && !teacherConfig(classroom, root)) {
+        classroom.setSetting(teacherKey(root), JSON.stringify(ours));
+        classroom.setSetting(teacherKey(leaving), '');
+        teacherMoved = true;
+      }
+    }
     classroom.setSetting('repo', root);
-    return { path: root, error: null };
+    const state = ClassroomStateSchema.safeParse(saved);
+    return { path: root, error: null, state: state.success ? state.data : null, teacherMoved };
   });
 
   handle(IPC.repoFiles, async () => {

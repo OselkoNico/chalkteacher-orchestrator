@@ -77,6 +77,8 @@ export function App() {
             teacher={teacher.config}
             canConfigure={teacher.config !== null}
             vacant={teacher.mustHire}
+            onTransfer={() => void classroom.transferTeacher()}
+            transferError={classroom.transferError}
           />
         </aside>
         <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
