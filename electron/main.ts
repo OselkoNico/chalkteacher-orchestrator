@@ -162,6 +162,21 @@ function registerIpc(
     classroom.setSetting(teacherKey(current), JSON.stringify(TeacherConfigSchema.parse(input)));
   });
   handle(IPC.teacherModels, () => teacherModels());
+  // Los animales que ya son profesor de otro proyecto: no se pueden contratar aquí.
+  handle(IPC.teacherTaken, () => {
+    const current = repo();
+    const taken = new Set<string>();
+    for (const { key, value } of classroom.settingsWithPrefix('profesor:')) {
+      if (current && key === teacherKey(current)) continue;
+      try {
+        const parsed = TeacherConfigSchema.safeParse(JSON.parse(value));
+        if (parsed.success) taken.add(parsed.data.animal);
+      } catch {
+        // Un ajuste roto no ocupa ningún animal.
+      }
+    }
+    return [...taken];
+  });
   handle(IPC.teacherMemoryGet, () => readMemory(classroom, repo()));
   handle(IPC.teacherMemorySet, (input) => {
     const current = repo();

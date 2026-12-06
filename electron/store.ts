@@ -17,6 +17,8 @@ export interface ClassroomStore {
   /** Ajustes sueltos de la app, como la carpeta del repositorio. */
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
+  /** Los ajustes cuya clave empieza por este prefijo (sin el prefijo de los ajustes). */
+  settingsWithPrefix(prefix: string): { key: string; value: string }[];
   close(): void;
 }
 
@@ -43,6 +45,10 @@ export function openStore(file: string): ClassroomStore {
   const readValue = db.prepare('SELECT valor FROM aula WHERE clave = ?');
   const writeValue = db.prepare(
     'INSERT INTO aula (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor',
+  );
+  // Sin LIKE: así ningún carácter de una ruta se toma por comodín.
+  const readPrefix = db.prepare(
+    'SELECT clave, valor FROM aula WHERE substr(clave, 1, length(?)) = ? ORDER BY clave',
   );
   const readTasks = db.prepare('SELECT datos FROM tareas ORDER BY posicion');
   const clearTasks = db.prepare('DELETE FROM tareas');
@@ -88,6 +94,17 @@ export function openStore(file: string): ClassroomStore {
 
     setSetting(key, value) {
       writeValue.run(`ajuste:${key}`, value);
+    },
+
+    settingsWithPrefix(prefix) {
+      const full = `ajuste:${prefix}`;
+      return readPrefix
+        .all(full, full)
+        .filter((row) => typeof row['clave'] === 'string' && typeof row['valor'] === 'string')
+        .map((row) => ({
+          key: String(row['clave']).slice('ajuste:'.length),
+          value: String(row['valor']),
+        }));
     },
 
     close() {

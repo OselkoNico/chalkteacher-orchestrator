@@ -106,7 +106,7 @@ Elige `~/tmp/aula-prueba` como repositorio, haz real a Pingüino (Codex) y pide 
 
 ## El profesor real
 
-En la app de escritorio eres **el director de la escuela** y **cada proyecto tiene su profesor**. Al elegir un proyecto sin profesor, lo contratas: eliges su animal (todos dibujados a tiza; nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo de la lista de esa IA y el esfuerzo. Por defecto se propone Claude con Opus y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Su IA, su modelo y su esfuerzo se cambian con la **rueda de ajustes** de su recuadro en la barra lateral; sin profesor, el recuadro es un cartel de «Se busca profesor».
+En la app de escritorio eres **el director de la escuela** y **cada proyecto tiene su profesor**. Al elegir un proyecto sin profesor, lo contratas: eliges su animal (todos dibujados a tiza; nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo de la lista de esa IA y el esfuerzo. Por defecto se propone Claude con Opus y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Su animal, su IA, su modelo y su esfuerzo se cambian con la **rueda de ajustes** de su recuadro en la barra lateral (solo se ofrecen los animales libres: ni alumnos ni profesores de otros proyectos; cambiar de animal empieza el chat de nuevo y la memoria se queda); sin profesor, el recuadro es un cartel de «Se busca profesor».
 
 La lista de modelos sale de lo que ya saben los CLI: en Codex, `~/.codex/models_cache.json` (los que enseña su selector); en Claude Code, sus alias (`opus`, `sonnet`, `haiku`) y los extra de tu cuenta en `~/.claude.json`. Solo se leen nombres, nunca credenciales.
 

@@ -59,6 +59,8 @@ export function useTeacher(
   const [knownFor, setKnownFor] = useState<string | null>(null);
   const [models, setModels] = useState<TeacherModels>({ claude: [], codex: [] });
   const [memory, setMemoryState] = useState<TeacherMemory>(EMPTY_MEMORY);
+  /** Animales que ya son profesor de otro proyecto. */
+  const [taken, setTaken] = useState<string[]>([]);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [ready, setReady] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -113,6 +115,10 @@ export function useTeacher(
         if (live) setKnownFor(repo);
       });
     loadMemory();
+    bridge.teachersTaken().then(
+      (list) => live && setTaken(list.filter((a) => typeof a === 'string').slice(0, 50)),
+      (error: unknown) => console.error('No se pudieron leer los otros profesores', error),
+    );
     return () => {
       live = false;
     };
@@ -287,6 +293,7 @@ export function useTeacher(
     name: config ? animalName(config.animal) : null,
     setConfig,
     models,
+    taken,
     memory,
     setMemory,
     ficha,
