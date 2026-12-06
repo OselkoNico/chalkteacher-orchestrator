@@ -48,48 +48,61 @@ export function AgentList({
   const clis = real?.clis ?? null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
-      <div className={styles.teacherBox}>
-        <button
-          type="button"
-          className={styles.teacher}
-          aria-current={view === 'profesor' ? 'page' : undefined}
-          onClick={() => onSelect('profesor')}
-        >
+      {vacant ? (
+        <div className={styles.vacant} data-testid="se-busca-profesor">
           <span className={styles.owl}>
-            <ChalkAnimal animal={teacher?.animal ?? 'buho'} />
+            <WantedSign />
           </span>
           <span className={styles.body}>
-            <span className={styles.teacherName}>
-              {vacant ? 'Sin profesor' : teacherTitle(teacher)}
-            </span>
-            <span className={styles.sub} data-testid="resumen-profesor">
-              <span className={styles.pulse} aria-hidden="true" />
-              {vacant ? 'Contrata uno para este proyecto' : summary(state)}
-            </span>
+            <span className={styles.teacherName}>Se busca profesor</span>
+            <span className={styles.sub}>Este proyecto aún no tiene</span>
           </span>
-        </button>
-        {canConfigure && (
+          <button type="button" className={styles.hireButton} onClick={() => onSelect('ajustes')}>
+            Contratar profesor
+          </button>
+        </div>
+      ) : (
+        <div className={styles.teacherBox}>
           <button
             type="button"
-            className={styles.gear}
-            aria-label="Ajustes del profesor"
-            title="Ajustes del profesor: cambiarlo, su IA, su modelo y su memoria"
-            aria-current={view === 'ajustes' ? 'page' : undefined}
-            onClick={() => onSelect('ajustes')}
+            className={styles.teacher}
+            aria-current={view === 'profesor' ? 'page' : undefined}
+            onClick={() => onSelect('profesor')}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-            </svg>
+            <span className={styles.owl}>
+              <ChalkAnimal animal={teacher?.animal ?? 'buho'} />
+            </span>
+            <span className={styles.body}>
+              <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
+              <span className={styles.sub} data-testid="resumen-profesor">
+                <span className={styles.pulse} aria-hidden="true" />
+                {summary(state)}
+              </span>
+            </span>
           </button>
-        )}
-      </div>
+          {canConfigure && (
+            <button
+              type="button"
+              className={styles.gear}
+              aria-label="Ajustes del profesor"
+              title="Ajustes del profesor: cambiarlo, su IA, su modelo y su memoria"
+              aria-current={view === 'ajustes' ? 'page' : undefined}
+              onClick={() => onSelect('ajustes')}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
 
       {real?.available && <ProjectPicker real={real} />}
 
@@ -452,4 +465,30 @@ function summary(state: ClassroomState): string {
   const waiting = count('bloqueada');
   if (waiting > 0) parts.push(`${waiting} esperando`);
   return parts.join(' · ');
+}
+
+/** Un cartel de «Se busca» colgado de un clavo, a tiza: el puesto de profesor está libre. */
+function WantedSign() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="var(--tiza)"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="16" cy="4.5" r="1" fill="var(--tiza)" stroke="none" />
+      <path d="M16 5 8 12M16 5l8 7" />
+      <rect x="5" y="12" width="22" height="15" rx="1.5" />
+      <path
+        d="M13.5 17a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.6v.4"
+        stroke="var(--tiza-amarilla)"
+      />
+      <circle cx="16" cy="24" r="0.9" fill="var(--tiza-amarilla)" stroke="none" />
+    </svg>
+  );
 }
