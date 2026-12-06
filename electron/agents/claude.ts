@@ -1,6 +1,7 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
-import { count, field, relative, text, tool, type CliParser } from './parser';
+import type { PermissionRequest } from '../../src/core/permissions';
+import { count, field, relative, sessionId, text, tool, type CliParser } from './parser';
 
 /**
  * Claude Code en modo no interactivo: `claude -p --output-format stream-json`.
@@ -23,8 +24,21 @@ const ALLOWED = [
 ];
 const DISALLOWED = ['Bash(git commit *)', 'Bash(git push *)', 'Bash(git checkout *)'];
 
-export function claudeArgs(effort: Effort): string[] {
+/** Cómo se le concede a Claude Code lo que pidió: la orden exacta, nunca un comodín. */
+export function claudeAllowRule(permission: PermissionRequest): string | null {
+  if (permission.command.includes(',') || /[()]/.test(permission.command)) return null;
+  return permission.tool === 'Bash' ? `Bash(${permission.command})` : permission.tool;
+}
+
+export function claudeArgs(
+  effort: Effort,
+  resume: { sessionId: string; permission: PermissionRequest } | null = null,
+): string[] {
+  const allowed = [...ALLOWED];
+  const rule = resume ? claudeAllowRule(resume.permission) : null;
+  if (rule) allowed.push(rule);
   return [
+    ...(resume ? ['--resume', resume.sessionId] : []),
     '-p',
     '--output-format',
     'stream-json',
@@ -36,7 +50,7 @@ export function claudeArgs(effort: Effort): string[] {
     '--effort',
     EFFORT[effort],
     '--allowedTools',
-    ALLOWED.join(','),
+    allowed.join(','),
     '--disallowedTools',
     DISALLOWED.join(','),
   ];
@@ -58,12 +72,15 @@ const TOOLS: Record<string, { kind: 'Leer' | 'Editar' | 'Terminal' | 'Buscar'; k
 export function createClaudeParser(cwd: string): CliParser {
   let result: { isError: boolean; text: string | null; usage: Usage } | null = null;
   let lastMessage: string | null = null;
+  let session: string | null = null;
+  let denied: PermissionRequest | null = null;
 
   return {
     feed(line) {
       const type = field(line, 'type');
       if (type === 'assistant') return assistantEvents(field(field(line, 'message'), 'content'));
       if (type === 'system' && field(line, 'subtype') === 'init') {
+        session = sessionId(field(line, 'session_id')) ?? session;
         const model = text(field(line, 'model'), 80);
         return model ? [{ kind: 'modelo', model }] : [];
       }
@@ -91,6 +108,8 @@ export function createClaudeParser(cwd: string): CliParser {
         };
         const events: LiveEvent[] = [{ kind: 'uso', usage }];
         const denials = field(line, 'permission_denials');
+        session = sessionId(field(line, 'session_id')) ?? session;
+        if (Array.isArray(denials)) denied = firstDenial(denials);
         if (Array.isArray(denials) && denials.length > 0) {
           events.push({
             kind: 'aviso',
@@ -112,9 +131,29 @@ export function createClaudeParser(cwd: string): CliParser {
           : ((result?.isError ? result.text : null) ??
             `Claude Code terminó con el código ${exitCode ?? '?'}.`),
         usage: result?.usage ?? null,
+        sessionId: session,
+        denied,
       };
     },
   };
+
+  /** Lo primero que se le negó, como una petición de permiso. */
+  function firstDenial(denials: unknown[]): PermissionRequest | null {
+    for (const denial of denials) {
+      const name = text(field(denial, 'tool_name'), 60);
+      const input = field(denial, 'tool_input');
+      if (!name) continue;
+      const command =
+        name === 'Bash'
+          ? text(field(input, 'command'), 300)
+          : relative(
+              text(field(input, 'file_path') ?? field(input, 'url') ?? field(input, 'path'), 300),
+              cwd,
+            ) || name;
+      if (command) return { tool: name, command, reason: text(field(input, 'description'), 300) };
+    }
+    return null;
+  }
 
   function assistantEvents(content: unknown): LiveEvent[] {
     if (!Array.isArray(content)) return [];

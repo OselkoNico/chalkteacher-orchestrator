@@ -8,6 +8,7 @@ import { collectChanges, commitAndRemove, prepareWorktree, readPatch } from './g
 import type { CliParser } from './parser';
 import { runCli } from './runner';
 import type { Effort } from '../../src/core/types';
+import { extractPermission, resumePrompt } from '../../src/core/permissions';
 
 /**
  * Lleva a los alumnos reales: para cada tarea prepara su worktree, lanza el
@@ -17,7 +18,7 @@ import type { Effort } from '../../src/core/types';
 
 export interface CliSpec {
   command: string;
-  args: (effort: Effort) => string[];
+  args: (effort: Effort, resume: StartAgentRequest['resume']) => string[];
   parser: (cwd: string) => CliParser;
 }
 
@@ -60,6 +61,8 @@ export function createAgentManager(deps: ManagerDeps) {
       error,
       usage: null,
       files: [],
+      sessionId: null,
+      permission: null,
     });
     try {
       await prepareWorktree(repo, request.branch, dir);
@@ -74,9 +77,9 @@ export function createAgentManager(deps: ManagerDeps) {
     if (model) deps.onEvent(taskId, { kind: 'modelo', model });
     const outcome = await runCli({
       command: spec.command,
-      args: spec.args(request.effort),
+      args: spec.args(request.effort, request.resume),
       cwd: dir,
-      prompt: request.prompt,
+      prompt: request.resume ? resumePrompt(request.resume.permission) : request.prompt,
       parser: spec.parser(cwd),
       onEvent: (event) => deps.onEvent(taskId, event),
       signal: controller.signal,
@@ -90,7 +93,15 @@ export function createAgentManager(deps: ManagerDeps) {
       // Sin poder leer los cambios, la tarea no se puede revisar.
       if (outcome.ok) return fail('No pude leer los cambios de la tarea.');
     }
-    return { ...outcome, summary: withoutDir(withoutDir(outcome.summary, cwd), dir), files };
+    // Si se paró a pedir permiso: la línea PERMISO de su mensaje o lo que el CLI le negó.
+    const { denied, ...rest } = outcome;
+    const asked = extractPermission(withoutDir(withoutDir(outcome.summary, cwd), dir));
+    return {
+      ...rest,
+      summary: asked.summary,
+      permission: asked.request ?? denied,
+      files,
+    };
   }
 
   return {
@@ -106,6 +117,8 @@ export function createAgentManager(deps: ManagerDeps) {
           error: 'Elige primero el repositorio del proyecto.',
           usage: null,
           files: [],
+          sessionId: null,
+          permission: null,
         });
         return;
       }
@@ -130,11 +143,11 @@ export function createAgentManager(deps: ManagerDeps) {
       return repo ? readPatch(taskDir(repo, taskId)) : '';
     },
 
-    async confirm(taskId: string, message: string): Promise<void> {
+    async confirm(taskId: string, message: string) {
       const repo = deps.repo();
       if (!repo) throw new Error('No hay repositorio elegido.');
       if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
-      await commitAndRemove(repo, taskDir(repo, taskId), message);
+      return commitAndRemove(repo, taskDir(repo, taskId), message);
     },
   };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PermissionSchema } from './permissions';
 
 /**
  * Tipos del aula. Cada tipo nace de un esquema de Zod, así el mismo código
@@ -29,7 +30,7 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   terminada: 'Terminada',
 };
 
-/** Cuánto puede gastar un alumno en una tarea. Con agentes reales se traducirá a pasos y tokens. */
+/** Cuánto esfuerzo pone el alumno en una tarea («poco», «normal», «mucho»). Con un alumno real es el esfuerzo de su CLI. */
 export const BudgetSchema = z.enum(['bajo', 'medio', 'alto']);
 export type Budget = z.infer<typeof BudgetSchema>;
 
@@ -118,6 +119,14 @@ export const TaskSchema = z.object({
   summary: z.string().max(16_000).nullable().default(null),
   /** Modelo con el que la hizo el alumno real, según su CLI. */
   model: z.string().max(80).nullable().default(null),
+  /** Terminada y quitada de la pizarra; se guarda en el historial. */
+  archived: z.boolean().default(false),
+  /** Sesión del CLI en la que trabajó, para seguirla tras un permiso. */
+  sessionId: z.string().max(80).nullable().default(null),
+  /** Permiso que pidió al pararse: pendiente de tu respuesta, o aprobado y siguiendo. */
+  permission: PermissionSchema.nullable().default(null),
+  /** Tokens de los turnos anteriores, cuando sigue tras un permiso. */
+  usageBefore: UsageSchema.nullable().default(null),
   /** Por qué falló el último intento, si falló. */
   failure: z.string().max(2000).nullable().default(null),
 });

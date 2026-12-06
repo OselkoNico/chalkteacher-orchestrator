@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import { z } from 'zod';
 import type { Action } from './core/engine';
 import {
   AgentDoneMessageSchema,
@@ -6,6 +7,7 @@ import {
   buildPrompt,
   CliStatusSchema,
   isRealProvider,
+  taskEffort,
   type CliStatus,
   type LiveEvent,
 } from './core/live';
@@ -17,6 +19,19 @@ export interface LiveEntry {
   id: number;
   event: LiveEvent;
 }
+
+/** Lo que pasó al aprobar una entrega real: el commit en su rama y dónde fusionarla. */
+const ApprovalSchema = z.object({
+  taskId: z.string(),
+  commit: z
+    .string()
+    .regex(/^[0-9a-f]{4,40}$/)
+    .nullable()
+    .default(null),
+  branch: z.string().max(200).default(''),
+  base: z.string().max(200).nullable().default(null),
+});
+export type Approval = z.infer<typeof ApprovalSchema>;
 
 /** Máximo de entradas por tarea que se guardan en memoria. */
 const MAX_LIVE_ENTRIES = 500;
@@ -39,6 +54,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   const [clis, setClis] = useState<CliStatus | null>(null);
   const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
+  const [approvals, setApprovals] = useState<Approval[]>([]);
   const started = useRef(new Set<string>());
   const nextId = useRef(1);
 
@@ -76,11 +92,17 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   // cuando llega el aviso de fin (podría colarse un repintado antiguo y relanzarla).
   useEffect(() => {
     if (!bridge || !loaded) return;
+    // Una tarea sale de «lanzadas» cuando deja de estar en marcha o cuando su CLI se
+    // ha parado a pedir permiso: al aprobarlo, vuelve a lanzarse siguiendo su sesión.
     for (const id of started.current) {
-      if (state.tasks.find((t) => t.id === id)?.status !== 'en_marcha') started.current.delete(id);
+      const task = state.tasks.find((t) => t.id === id);
+      if (task?.status !== 'en_marcha' || task.permission?.state === 'pendiente') {
+        started.current.delete(id);
+      }
     }
     for (const task of state.tasks) {
       if (!task.real || task.status !== 'en_marcha' || started.current.has(task.id)) continue;
+      if (task.permission?.state === 'pendiente') continue;
       const agent = state.agents.find((a) => a.id === task.agentId);
       if (!agent || !task.branch || !isRealProvider(task.providerId)) continue;
       started.current.add(task.id);
@@ -90,7 +112,18 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           providerId: task.providerId,
           branch: task.branch,
           prompt: buildPrompt(task),
-          effort: agent.effort,
+          effort: taskEffort(task),
+          resume:
+            task.permission?.state === 'aprobado' && task.sessionId
+              ? {
+                  sessionId: task.sessionId,
+                  permission: {
+                    tool: task.permission.tool,
+                    command: task.permission.command,
+                    reason: task.permission.reason,
+                  },
+                }
+              : null,
         })
         .catch((error: unknown) => {
           send({
@@ -141,6 +174,14 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     async (taskId: string, message: string) => {
       if (!bridge) return false;
       const result = await bridge.confirmTask(taskId, message);
+      if (result.ok) {
+        const approval = ApprovalSchema.safeParse({ taskId, ...result });
+        if (approval.success) {
+          setApprovals((all) =>
+            [approval.data, ...all.filter((a) => a.taskId !== taskId)].slice(0, 5),
+          );
+        }
+      }
       setTaskErrors((all) => {
         const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
         return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo confirmar.' };
@@ -163,6 +204,9 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     stop,
     patch,
     confirm,
+    approvals,
+    dismissApproval: (taskId: string) =>
+      setApprovals((all) => all.filter((a) => a.taskId !== taskId)),
   };
 }
 

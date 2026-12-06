@@ -160,8 +160,11 @@ function registerIpc(classroom: ClassroomStore, manager: AgentManager): void {
   handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
   handle(IPC.taskConfirm, async (taskId, message) => {
     try {
-      await manager.confirm(TaskIdSchema.parse(taskId), ConfirmMessageSchema.parse(message));
-      return { ok: true, error: null };
+      const done = await manager.confirm(
+        TaskIdSchema.parse(taskId),
+        ConfirmMessageSchema.parse(message),
+      );
+      return { ok: true, error: null, ...done };
     } catch (error) {
       return {
         ok: false,

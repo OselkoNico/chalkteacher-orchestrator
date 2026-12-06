@@ -40,6 +40,8 @@ const ok: RunResult = {
   error: null,
   usage: { inputTokens: 100, cachedTokens: 50, outputTokens: 10, costUsd: null },
   files: [{ path: 'saludo.ts', added: 1, removed: 1 }],
+  sessionId: 'sesion-123',
+  permission: null,
 };
 
 describe('alumnos reales en el motor', () => {
@@ -190,8 +192,9 @@ describe('agente y modelo de cada alumno', () => {
     const tortuga = state.agents.find((a) => a.id === 'codex-1');
     const zorro = state.agents.find((a) => a.id === 'claude-1');
     if (!tortuga || !zorro) throw new Error('Faltan alumnos');
-    expect(agentLabel(tortuga, 'Codex', clis)).toBe(
-      `Codex · gpt-6.2-sol · esfuerzo ${tortuga.effort}`,
+    expect(agentLabel(tortuga, 'Codex', clis)).toBe('Codex · gpt-6.2-sol');
+    expect(agentLabel(tortuga, 'Codex', clis, null, null, 'media')).toBe(
+      'Codex · gpt-6.2-sol · esfuerzo media',
     );
     // Lo que dijo el CLI en la tarea manda sobre la configuración.
     expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');

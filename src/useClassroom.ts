@@ -120,6 +120,17 @@ export function useClassroom() {
     },
     [state.tasks, real],
   );
+  /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
+  const answerPermission = useCallback(
+    (taskId: string, allow: boolean) =>
+      send({ type: 'answerPermission', now: Date.now(), taskId, allow }),
+    [],
+  );
+  /** Quita de la pizarra tareas terminadas (siguen en el historial). */
+  const archive = useCallback(
+    (taskIds: string[]) => send({ type: 'archive', now: Date.now(), taskIds }),
+    [],
+  );
   const setAgentReal = useCallback(
     (agentId: string, isReal: boolean) =>
       send({ type: 'setAgentReal', now: Date.now(), agentId, real: isReal }),
@@ -190,6 +201,8 @@ export function useClassroom() {
     sendToTeacher,
     activateIdea,
     approve,
+    answerPermission,
+    archive,
     addProvider,
     reset,
     real,

@@ -9,7 +9,7 @@ import { ProjectPanel } from './ui/ProjectPanel';
 import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
-import { agentLabel, lastModel } from './core/live';
+import { agentLabel, lastModel, taskEffort } from './core/live';
 
 /**
  * Disposición al estilo de Orca y Hermes: barra de arriba con los mandos de la
@@ -81,6 +81,7 @@ export function App() {
                       classroom.real.clis,
                       studentTask?.model,
                       lastModel(state.tasks, student.id),
+                      studentTask ? taskEffort(studentTask) : null,
                     ),
                     studentTask?.branch ?? 'sin rama',
                   ].join(' · ')
@@ -114,6 +115,7 @@ export function App() {
                 onSend={(text) => classroom.sendToStudent(student.id, text)}
                 real={classroom.real}
                 onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
+                onAnswerPermission={classroom.answerPermission}
               />
             ) : onBoard ? (
               <Blackboard classroom={classroom} onReview={openReview} />
@@ -142,6 +144,7 @@ export function App() {
               selectedAgentId={student?.id ?? null}
               focus={focus}
               onApprove={classroom.approve}
+              onAnswerPermission={classroom.answerPermission}
               real={classroom.real}
             />
           </aside>

@@ -1,4 +1,5 @@
 import type { LiveEvent, ToolKind } from '../../src/core/live';
+import type { PermissionRequest } from '../../src/core/permissions';
 import type { Usage } from '../../src/core/types';
 
 /**
@@ -14,7 +15,16 @@ export interface CliParser {
     summary: string | null;
     error: string | null;
     usage: Usage | null;
+    /** Sesión del CLI, para seguirla después de un permiso. */
+    sessionId: string | null;
+    /** Algo que el CLI le negó por falta de permiso, si lo hubo. */
+    denied: PermissionRequest | null;
   };
+}
+
+/** El id de sesión, solo si tiene forma de id (nada de rutas ni opciones). */
+export function sessionId(value: unknown): string | null {
+  return typeof value === 'string' && /^[\w-]{8,80}$/.test(value) ? value : null;
 }
 
 /** Lee un campo sin fiarse de su tipo: la salida de un CLI puede cambiar. */

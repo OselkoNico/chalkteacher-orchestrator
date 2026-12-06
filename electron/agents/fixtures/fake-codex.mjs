@@ -7,7 +7,7 @@ if (process.env.FAKE_LOG) writeFileSync(process.env.FAKE_LOG, `${process.cwd()}\
 const mode = process.env.FAKE_MODE ?? 'ok';
 const say = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
 
-say({ type: 'thread.started', thread_id: 'hilo-1' });
+say({ type: 'thread.started', thread_id: 'hilo-1-de-prueba' });
 say({ type: 'turn.started' });
 
 if (mode === 'slow') {
@@ -43,7 +43,10 @@ if (mode === 'slow') {
     item: {
       id: 'i4',
       type: 'agent_message',
-      text: `He cambiado el saludo. Encargo: ${prompt.split('\n')[0]}`,
+      text:
+        mode === 'permiso'
+          ? 'Cambié el saludo, pero faltan las dependencias.\nPERMISO: npm ci | para pasar las pruebas'
+          : `He cambiado el saludo. Encargo: ${prompt.split('\n')[0]}`,
     },
   });
   say({

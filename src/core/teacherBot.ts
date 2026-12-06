@@ -62,7 +62,8 @@ const ASK_FILES =
   '¿Qué archivos puede tocar? Escríbelos separados por comas (p. ej. «src/login/Login.tsx, src/login/login.test.ts») o di «los que hagan falta».';
 const ASK_LIMITS =
   '¿Hay algo que no deba hacer? Por ejemplo «no cambiar el diseño» o «no añadir dependencias». Si no, di «nada».';
-const ASK_BUDGET = '¿Cuánto puede gastar? «Poco», «normal» o «mucho».';
+const ASK_BUDGET =
+  '¿Con cuánto esfuerzo? «Poco», «normal» o «mucho». Más esfuerzo: piensa más y gasta más tokens.';
 const MIN_DESCRIPTION = 15;
 const FILE_PATH = /^[\w./-]{1,120}$/;
 
@@ -210,6 +211,8 @@ function isWhatever(text: string): boolean {
   return /^(da igual|no se|nada)\b/.test(normalize(text));
 }
 
+const BUDGET_WORDS: Record<Budget, string> = { bajo: 'poco', medio: 'normal', alto: 'mucho' };
+
 function parseBudget(text: string): Budget | null {
   const plain = normalize(text);
   if (/\b(poco|bajo|barato)\b/.test(plain)) return 'bajo';
@@ -238,7 +241,7 @@ function cardSummary(state: ClassroomState, draft: TaskDraft): string {
     `• Para: ${who}, zona «${draft.zone ?? 'general'}»`,
     `• Archivos: ${draft.files ? draft.files.join(', ') : 'los que hagan falta en la zona'}`,
     `• Límites: ${draft.limits || 'ninguno'}`,
-    `• Presupuesto: ${draft.budget}`,
+    `• Esfuerzo: ${BUDGET_WORDS[draft.budget]}`,
   ].join('\n');
 }
 

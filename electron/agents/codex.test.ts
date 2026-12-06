@@ -55,6 +55,8 @@ describe('Codex', () => {
       summary: 'Listo.',
       error: null,
       usage: { inputTokens: 10, cachedTokens: 5, outputTokens: 5, costUsd: null },
+      sessionId: null,
+      denied: null,
     });
   });
 
@@ -71,5 +73,20 @@ describe('Codex', () => {
       parser.feed({ type: 'item.completed', item: { type: 'file_change', changes: 'x' } }),
     ).toEqual([]);
     expect(parser.finish(1)).toMatchObject({ ok: false, usage: null });
+  });
+});
+
+describe('Codex y los permisos', () => {
+  it('al aprobar sigue su sesión con red en ese turno y sin salir de su carpeta', () => {
+    const args = codexArgs('alta', {
+      sessionId: '0199aaaa-bbbb-cccc',
+      permission: { tool: 'Bash', command: 'npm ci', reason: '' },
+    });
+    expect(args.slice(0, 3)).toEqual(['exec', 'resume', '--json']);
+    expect(args).toContain('sandbox_mode="workspace-write"');
+    expect(args).toContain('sandbox_workspace_write.network_access=true');
+    expect(args).toContain('model_reasoning_effort="high"');
+    expect(args.slice(-2)).toEqual(['0199aaaa-bbbb-cccc', '-']);
+    expect(args.join(' ')).not.toContain('dangerously');
   });
 });
