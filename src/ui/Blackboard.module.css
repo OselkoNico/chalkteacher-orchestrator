@@ -42,7 +42,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
   gap: 12px;
   overflow-x: auto;
   padding: 10px 0 4px;
@@ -281,4 +281,53 @@
 .more-done:hover {
   opacity: 1;
   border-style: solid;
+}
+
+/* Debajo de las IA: el baúl de ideas y las programadas, con fichas en rejilla ancha. */
+.trays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  padding: 14px 0 10px;
+  border-bottom: 2px dashed rgb(241 239 227 / 22%);
+}
+
+.tray {
+  min-width: 0;
+}
+
+.tray-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+  font: 700 22px/1.1 var(--letra-tiza-titulo);
+}
+
+.tray-title small {
+  flex-basis: 100%;
+  font: 400 13.5px var(--letra-tiza);
+  opacity: 0.6;
+}
+
+.tray-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  max-height: min(40vh, 340px);
+  overflow-y: auto;
+  align-items: start;
+}
+
+.empty {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.45;
+}
+
+.when {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--tiza-amarilla);
 }

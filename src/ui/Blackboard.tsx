@@ -8,9 +8,16 @@ import styles from './Blackboard.module.css';
 /** Terminadas que se ven sin desplegar en cada sección. */
 const DONE_VISIBLE = 2;
 
-const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+const timeFormat = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
-/** La pizarra: una sección por IA, con una columna por estado. */
+/** Las columnas de cada IA. Ideas y Programadas van aparte, debajo, para que las fichas respiren. */
+const BOARD_STATUSES = TASK_STATUSES.filter((s) => s !== 'idea' && s !== 'programada');
+
+/** La pizarra: una sección por IA con lo que está en curso, y debajo el baúl de ideas y las programadas. */
 export function Blackboard({
   classroom,
   onReview,
@@ -32,6 +39,10 @@ export function Blackboard({
 
   const count = (status: Task['status']) =>
     state.tasks.filter((t) => t.status === status && !t.archived).length;
+  const ideas = state.tasks.filter((t) => t.status === 'idea' && !t.archived);
+  const scheduled = state.tasks
+    .filter((t) => t.status === 'programada' && !t.archived)
+    .sort((a, b) => (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0));
 
   return (
     <div className={styles.wrap}>
@@ -53,7 +64,7 @@ export function Blackboard({
               </small>
             </h2>
             <div className={styles.columns}>
-              {TASK_STATUSES.map((status) => {
+              {BOARD_STATUSES.map((status) => {
                 const all = state.tasks.filter(
                   (t) => t.providerId === provider.id && t.status === status && !t.archived,
                 );
@@ -99,6 +110,47 @@ export function Blackboard({
           </section>
         ))}
 
+        <div className={styles.trays}>
+          <section className={styles.tray} aria-label="Baúl de ideas" data-testid="baul-ideas">
+            <h2 className={styles.trayTitle}>
+              Baúl de ideas <span className={styles.count}>{ideas.length}</span>
+              <small>No arrancan solas: mándalas a la pizarra cuando quieras.</small>
+            </h2>
+            <div className={styles.trayCards}>
+              {ideas.length === 0 && <p className={styles.empty}>Vacío.</p>}
+              {ideas.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  state={state}
+                  classroom={classroom}
+                  onReview={onReview}
+                  showProvider
+                />
+              ))}
+            </div>
+          </section>
+          <section className={styles.tray} aria-label="Programadas" data-testid="programadas">
+            <h2 className={styles.trayTitle}>
+              Programadas <span className={styles.count}>{scheduled.length}</span>
+              <small>A su hora pasan solas a la pizarra.</small>
+            </h2>
+            <div className={styles.trayCards}>
+              {scheduled.length === 0 && <p className={styles.empty}>Ninguna.</p>}
+              {scheduled.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  state={state}
+                  classroom={classroom}
+                  onReview={onReview}
+                  showProvider
+                />
+              ))}
+            </div>
+          </section>
+        </div>
+
         <p className={styles.scribble}>
           Hoy: {count('en_marcha')} en marcha, {count('en_revision')} para revisar y{' '}
           {count('bloqueada')} esperando.
@@ -126,11 +178,14 @@ function TaskCard({
   state,
   classroom,
   onReview,
+  showProvider = false,
 }: {
   task: Task;
   state: ClassroomState;
   classroom: Classroom;
   onReview: ((taskId: string) => void) | undefined;
+  /** Fuera de la sección de su IA, la ficha dice para qué IA es. */
+  showProvider?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const reviewable = task.status === 'en_revision' && onReview !== undefined;
@@ -170,11 +225,15 @@ function TaskCard({
       </header>
 
       <p className={styles.line}>
+        {showProvider && provider && `${provider.name} · `}
         {worker ? `${worker.animal} ${worker.name}` : 'El primero libre'}
         {' · '}
         {taskEffort(task)}
         {tokens !== null && ` · ${formatTokens(tokens)}`}
       </p>
+      {task.status === 'programada' && task.scheduledAt !== null && (
+        <p className={styles.when}>{timeFormat.format(task.scheduledAt)}</p>
+      )}
       {task.permission?.state === 'pendiente' ? (
         <PermissionBox task={task} onAnswer={classroom.answerPermission} compact />
       ) : (
@@ -207,9 +266,6 @@ function TaskCard({
               </li>
             )}
             {task.dependsOn.length > 0 && <li>Depende de: {task.dependsOn.join(', ')}</li>}
-            {task.scheduledAt !== null && task.status === 'programada' && (
-              <li>A las {timeFormat.format(task.scheduledAt)}</li>
-            )}
             {task.branch && <li className={styles.branch}>{task.branch}</li>}
           </ul>
         </div>
@@ -217,7 +273,7 @@ function TaskCard({
 
       {task.status === 'idea' && (
         <button type="button" onClick={() => classroom.activateIdea(task.id)}>
-          {task.failure ? 'Reintentar' : 'Activar'}
+          {task.failure ? 'Reintentar' : 'A la pizarra →'}
         </button>
       )}
       {task.status === 'en_revision' && (
