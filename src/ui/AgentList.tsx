@@ -29,6 +29,10 @@ interface Props {
   canConfigure?: boolean;
   /** El proyecto aún no tiene profesor: hay que contratarlo. */
   vacant?: boolean;
+  /** Trasladar al profesor a otro proyecto (o elegir el primero). */
+  onTransfer?: () => void;
+  /** Por qué no se ha podido trasladar, si no se ha podido. */
+  transferError?: string | null;
 }
 
 /**
@@ -44,8 +48,17 @@ export function AgentList({
   teacher = null,
   canConfigure = false,
   vacant = false,
+  onTransfer,
+  transferError = null,
 }: Props) {
   const clis = real?.clis ?? null;
+  const project = real?.available ? (
+    <ProjectSection
+      real={real}
+      onTransfer={onTransfer ?? (() => void real.chooseRepo())}
+      error={transferError}
+    />
+  ) : null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
       {vacant ? (
@@ -60,6 +73,7 @@ export function AgentList({
           <button type="button" className={styles.hireButton} onClick={() => onSelect('ajustes')}>
             Contratar profesor
           </button>
+          {project}
         </div>
       ) : (
         <div className={styles.teacherBox}>
@@ -101,10 +115,9 @@ export function AgentList({
               </svg>
             </button>
           )}
+          {project}
         </div>
       )}
-
-      {real?.available && <ProjectPicker real={real} />}
 
       <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
       <div className={styles.trays}>
@@ -348,29 +361,41 @@ function MiniBoard({
 }
 
 /**
- * El proyecto (repositorio local) en el que trabaja la clase, junto al
- * profesor: es lo primero que decides y cambia todo lo que hay debajo.
+ * El proyecto del profesor, dentro de su recuadro: cada profesor trabaja en
+ * uno. Trasladarlo guarda la pizarra y la memoria de este y trae las del otro.
  */
-function ProjectPicker({ real }: { real: RealAgents }) {
+function ProjectSection({
+  real,
+  onTransfer,
+  error,
+}: {
+  real: RealAgents;
+  onTransfer: () => void;
+  error: string | null;
+}) {
   const name = real.repo?.split('/').filter(Boolean).pop();
   return (
     <div className={styles.project} data-testid="repositorio">
-      <span className={styles.projectIcon} aria-hidden="true">
-        ▤
-      </span>
-      <span className={styles.body}>
-        <span className={styles.projectName}>{name ?? 'Sin proyecto'}</span>
-        <span className={styles.projectPath} title={real.repo ?? undefined}>
-          {real.repoError ?? real.repo ?? 'Elige la carpeta del repositorio'}
+      <span className={styles.projectName} title={real.repo ?? undefined}>
+        <span className={styles.projectIcon} aria-hidden="true">
+          ▤
         </span>
-        <button
-          type="button"
-          className={styles.projectButton}
-          onClick={() => void real.chooseRepo()}
-        >
-          {real.repo ? 'Cambiar de proyecto…' : 'Elegir proyecto…'}
-        </button>
+        {name ?? 'Sin proyecto'}
       </span>
+      {real.repoError && <span className={styles.projectPath}>{real.repoError}</span>}
+      <button
+        type="button"
+        className={styles.projectButton}
+        title={real.repo ? 'Cambiar de proyecto' : 'Elegir la carpeta del repositorio'}
+        onClick={onTransfer}
+      >
+        {real.repo ? 'Trasladar al profesor' : 'Elegir proyecto…'}
+      </button>
+      {error && (
+        <span className={styles.projectBlocked} role="status">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

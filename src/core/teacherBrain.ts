@@ -426,3 +426,30 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
 export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
   return `Profesor ${animalName(config?.animal ?? 'buho')}`;
 }
+
+/**
+ * Por qué no se puede trasladar al profesor ahora, o null si se puede. Con
+ * tareas en marcha o por revisar, irse dejaría trabajo a medias en el aire.
+ */
+export function transferBlocker(state: ClassroomState): string | null {
+  const open = state.tasks.filter(
+    (t) => !t.archived && (t.status === 'en_marcha' || t.status === 'en_revision'),
+  );
+  if (open.length === 0) return null;
+  const list = open
+    .map((t) => `${t.id} ${t.status === 'en_marcha' ? 'está en marcha' : 'está por revisar'}`)
+    .join(', ');
+  return `Todavía no puedo trasladarme: ${list}. Cuando acaben y las revises, me voy contigo.`;
+}
+
+/** Un aula nueva para un proyecto: los mismos pupitres, sin tareas ni historial. */
+export function emptyClassroom(state: ClassroomState): ClassroomState {
+  return {
+    ...state,
+    agents: state.agents.map((a) => ({ ...a, currentTaskId: null, wakeCount: 0 })),
+    tasks: [],
+    log: [],
+    nextTaskNumber: 1,
+    nextLogId: 1,
+  };
+}

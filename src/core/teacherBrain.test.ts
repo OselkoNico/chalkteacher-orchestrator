@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDemoClassroom } from './demo';
 import {
   buildTeacherPrompt,
+  emptyClassroom,
   EMPTY_MEMORY,
   fichaToInput,
   hireableAnimals,
@@ -10,6 +11,7 @@ import {
   remember,
   teacherSystemPrompt,
   TeacherReplySchema,
+  transferBlocker,
   type Ficha,
 } from './teacherBrain';
 
@@ -149,5 +151,26 @@ describe('destino de la ficha', () => {
   it('el profesor sabe qué hora es para programar', () => {
     const prompt = buildTeacherPrompt(state, 'mañana a las 9', null, new Date('2026-12-06T12:05'));
     expect(prompt.startsWith('<ahora>2026-12-06T12:05</ahora>')).toBe(true);
+  });
+});
+
+describe('trasladar al profesor', () => {
+  it('no se va con tareas en marcha o por revisar, y dice cuáles', () => {
+    const state = createDemoClassroom(0);
+    const busy = state.tasks.filter((t) => t.status === 'en_marcha' || t.status === 'en_revision');
+    expect(busy.length).toBeGreaterThan(0);
+    const reason = transferBlocker(state);
+    expect(reason).toContain(busy[0]?.id ?? '?');
+    expect(transferBlocker(emptyClassroom(state))).toBeNull();
+  });
+
+  it('un aula nueva conserva los pupitres pero sin tareas ni historial', () => {
+    const state = createDemoClassroom(0);
+    const fresh = emptyClassroom(state);
+    expect(fresh.agents.map((a) => a.id)).toEqual(state.agents.map((a) => a.id));
+    expect(fresh.agents.every((a) => a.currentTaskId === null)).toBe(true);
+    expect(fresh.tasks).toEqual([]);
+    expect(fresh.log).toEqual([]);
+    expect(fresh.nextTaskNumber).toBe(1);
   });
 });
