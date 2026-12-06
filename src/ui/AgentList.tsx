@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
-import { formatTokens } from '../core/live';
+import { agentLabel, agentModel, formatTokens, lastModel, type CliStatus } from '../core/live';
+import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
 import { Owl } from './Owl';
 import styles from './AgentList.module.css';
@@ -12,6 +13,8 @@ interface Props {
   state: ClassroomState;
   view: View;
   onSelect: (view: View) => void;
+  /** Los alumnos reales: el modelo de cada CLI y el proyecto donde trabajan. */
+  real?: RealAgents;
 }
 
 /**
@@ -19,7 +22,8 @@ interface Props {
  * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
  * reordena.
  */
-export function AgentList({ state, view, onSelect }: Props) {
+export function AgentList({ state, view, onSelect, real }: Props) {
+  const clis = real?.clis ?? null;
   return (
     <nav className={styles.sidebar} aria-label="Agentes">
       <button
@@ -40,6 +44,8 @@ export function AgentList({ state, view, onSelect }: Props) {
         </span>
       </button>
 
+      {real?.available && <ProjectPicker real={real} />}
+
       <MiniBoard state={state} current={view === 'pizarra'} onSelect={() => onSelect('pizarra')} />
 
       <h2 className={styles.heading}>
@@ -53,6 +59,7 @@ export function AgentList({ state, view, onSelect }: Props) {
             agent={agent}
             seat={index + 1}
             state={state}
+            clis={clis}
             current={view === agent.id}
             onSelect={() => onSelect(agent.id)}
           />
@@ -160,22 +167,54 @@ function MiniBoard({
   );
 }
 
+/**
+ * El proyecto (repositorio local) en el que trabaja la clase, junto al
+ * profesor: es lo primero que decides y cambia todo lo que hay debajo.
+ */
+function ProjectPicker({ real }: { real: RealAgents }) {
+  const name = real.repo?.split('/').filter(Boolean).pop();
+  return (
+    <div className={styles.project} data-testid="repositorio">
+      <span className={styles.projectIcon} aria-hidden="true">
+        ▤
+      </span>
+      <span className={styles.body}>
+        <span className={styles.projectName}>{name ?? 'Sin proyecto'}</span>
+        <span className={styles.projectPath} title={real.repo ?? undefined}>
+          {real.repoError ?? real.repo ?? 'Elige la carpeta del repositorio'}
+        </span>
+        <button
+          type="button"
+          className={styles.projectButton}
+          onClick={() => void real.chooseRepo()}
+        >
+          {real.repo ? 'Cambiar de proyecto…' : 'Elegir proyecto…'}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 function StudentRow({
   agent,
   seat,
   state,
+  clis,
   current,
   onSelect,
 }: {
   agent: Agent;
   seat: number;
   state: ClassroomState;
+  clis: CliStatus | null;
   current: boolean;
   onSelect: () => void;
 }) {
   const provider = state.providers.find((p) => p.id === agent.providerId);
   const task = state.tasks.find((t) => t.id === agent.currentTaskId);
   const status = agentStatus(state, agent);
+  const seen = lastModel(state.tasks, agent.id);
+  const model = agentModel(agent, clis, task?.model ?? null, seen);
 
   return (
     <li data-testid={`alumno-${agent.id}`}>
@@ -185,6 +224,7 @@ function StudentRow({
         style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
         aria-label={`Pupitre ${seat}: ${agent.name}`}
+        title={agentLabel(agent, provider?.name, clis, task?.model ?? null, seen)}
         onClick={onSelect}
       >
         <span className={styles.avatar} aria-hidden="true">
@@ -199,11 +239,10 @@ function StudentRow({
               {agent.real && ' · real'}
             </span>
           </span>
-          <span className={styles.sub}>
+          <span className={styles.studentSub}>
             <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
             <span className={styles.detail}>
-              {' · '}
-              {task ? `${task.id} ${task.title}` : `${agent.model} · ${agent.effort}`}
+              {task ? `${task.id} ${task.title}` : `${model} · esfuerzo ${agent.effort}`}
             </span>
           </span>
         </span>

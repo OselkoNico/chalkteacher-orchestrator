@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
-import { formatTokens } from '../core/live';
+import { agentLabel, formatTokens } from '../core/live';
 import styles from './Blackboard.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -91,6 +91,7 @@ function TaskCard({
   classroom: Classroom;
 }) {
   const worker = state.agents.find((a) => a.id === (task.agentId ?? task.assignedAgentId));
+  const provider = state.providers.find((p) => p.id === (worker?.providerId ?? task.providerId));
 
   return (
     <article className={styles.card} data-testid={`tarea-${task.id}`} data-status={task.status}>
@@ -105,7 +106,12 @@ function TaskCard({
         <li>Presupuesto: {task.budget}</li>
         <li>
           {worker
-            ? `${task.agentId ? 'Alumno' : 'Para'}: ${worker.animal} ${worker.name}`
+            ? `${task.agentId ? 'Alumno' : 'Para'}: ${worker.animal} ${worker.name} · ${agentLabel(
+                worker,
+                provider?.name,
+                classroom.real.clis,
+                task.model,
+              )}`
             : 'Para: el primero libre'}
         </li>
         {task.dependsOn.length > 0 && <li>Depende de: {task.dependsOn.join(', ')}</li>}

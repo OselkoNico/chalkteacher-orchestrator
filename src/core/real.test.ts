@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyClassroom } from './demo';
 import { interruptRealTasks, reducer, touchedFiles, type Action } from './engine';
-import { buildPrompt, formatTokens, type RunResult } from './live';
+import { agentLabel, agentModel, buildPrompt, formatTokens, type RunResult } from './live';
 import type { ClassroomState } from './types';
 
 const T0 = 1_000_000;
@@ -101,7 +101,54 @@ describe('alumnos reales en el motor', () => {
     expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
   });
 
-  it('si falla o no cambia nada, vuelve a ideas con el motivo y se puede reintentar', () => {
+  it('si termina bien sin tocar archivos, entrega su informe para revisar', () => {
+    const report =
+      '## Revisión\n\n| Prioridad | Cambio |\n|---|---|\n| Alta | Validar `JWT_SECRET` |';
+    const state = run(
+      realClassroom(),
+      {
+        type: 'realActivity',
+        now: T0,
+        taskId: 'T1',
+        event: { kind: 'modelo', model: 'gpt-6.2-sol' },
+      },
+      {
+        type: 'realFinished',
+        now: T0,
+        taskId: 'T1',
+        result: { ...ok, summary: report, files: [] },
+      },
+    );
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_revision',
+      changes: [],
+      failure: null,
+      summary: report,
+      model: 'gpt-6.2-sol',
+    });
+  });
+
+  it('un informe que se dio por fallo en una versión anterior pasa a revisar al abrir', () => {
+    const failed = run(realClassroom(), {
+      type: 'realFinished',
+      now: T0,
+      taskId: 'T1',
+      result: { ...ok, files: [] },
+    });
+    // Así lo dejaba la versión anterior.
+    const old = structuredClone(failed);
+    Object.assign(old.tasks[0] ?? {}, {
+      status: 'idea',
+      progress: 0,
+      failure: 'Terminó sin cambiar ningún archivo.',
+    });
+    expect(interruptRealTasks(old, T0).tasks[0]).toMatchObject({
+      status: 'en_revision',
+      failure: null,
+    });
+  });
+
+  it('si falla o no deja nada, vuelve a ideas con el motivo y se puede reintentar', () => {
     let state = run(realClassroom(), {
       type: 'realFinished',
       now: T0,
@@ -117,9 +164,9 @@ describe('alumnos reales en el motor', () => {
       type: 'realFinished',
       now: T0,
       taskId: 'T1',
-      result: { ...ok, files: [] },
+      result: { ...ok, summary: '  ', files: [] },
     });
-    expect(state.tasks[0]?.failure).toBe('Terminó sin cambiar ningún archivo.');
+    expect(state.tasks[0]?.failure).toBe('Terminó sin cambiar ningún archivo ni dejar informe.');
   });
 
   it('al abrir la app, lo que se quedó a medias no se relanza solo', () => {
@@ -129,6 +176,31 @@ describe('alumnos reales en el motor', () => {
       failure: 'La app se cerró mientras trabajaba.',
     });
     expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
+  });
+});
+
+describe('agente y modelo de cada alumno', () => {
+  const clis = {
+    codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+    claude: { version: '3.1.0', model: null },
+  };
+
+  it('un alumno real enseña su CLI y el modelo con el que trabaja', () => {
+    const state = realClassroom();
+    const tortuga = state.agents.find((a) => a.id === 'codex-1');
+    const zorro = state.agents.find((a) => a.id === 'claude-1');
+    if (!tortuga || !zorro) throw new Error('Faltan alumnos');
+    expect(agentLabel(tortuga, 'Codex', clis)).toBe(
+      `Codex · gpt-6.2-sol · esfuerzo ${tortuga.effort}`,
+    );
+    // Lo que dijo el CLI en la tarea manda sobre la configuración.
+    expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');
+    expect(agentModel({ ...zorro, real: true }, clis)).toMatch(/^modelo por defecto/);
+    expect(agentModel({ ...zorro, real: true }, clis, null, 'claude-opus-5-5')).toBe(
+      'claude-opus-5-5',
+    );
+    // Uno simulado conserva el modelo inventado de la demo.
+    expect(agentModel(zorro, clis)).toBe(zorro.model);
   });
 });
 

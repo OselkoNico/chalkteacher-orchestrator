@@ -125,6 +125,7 @@
 .mode-bar {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px max(20px, calc((100% - 700px) / 2));
@@ -178,6 +179,7 @@
 
 .task-title {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   margin: 0;
@@ -190,7 +192,6 @@
 .usage {
   font: 400 11.5px var(--letra-mono);
   color: var(--texto-suave);
-  white-space: nowrap;
 }
 
 .inner {

@@ -30,6 +30,12 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   const bridge = desktopBridge();
   const [repo, setRepo] = useState<string | null>(null);
   const [repoError, setRepoError] = useState<string | null>(null);
+  const [fileList, setFileList] = useState<{
+    repo: string;
+    files: string[];
+    total: number;
+  } | null>(null);
+  const repoFiles = repo && fileList?.repo === repo ? fileList : null;
   const [clis, setClis] = useState<CliStatus | null>(null);
   const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
@@ -97,6 +103,25 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     }
   }, [bridge, loaded, state, send]);
 
+  // Los archivos del repositorio: al elegirlo y cada vez que termina o se aprueba una tarea.
+  const finished = state.tasks.filter((t) => t.real && t.status !== 'en_marcha').length;
+  useEffect(() => {
+    if (!bridge || !repo) return;
+    let live = true;
+    bridge.repoFiles().then(
+      (list) => live && setFileList({ repo, ...list }),
+      () => live && setFileList(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [bridge, repo, finished]);
+
+  const openFile = useCallback(
+    (path: string) => void bridge?.openFile(path).catch(() => undefined),
+    [bridge],
+  );
+
   const chooseRepo = useCallback(async () => {
     if (!bridge) return;
     const picked = await bridge.chooseRepo();
@@ -130,6 +155,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     repo,
     repoError,
     chooseRepo,
+    repoFiles,
+    openFile,
     clis,
     live,
     taskErrors,

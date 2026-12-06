@@ -12,6 +12,8 @@ export const IPC = {
   agentStop: 'alumno:parar',
   taskPatch: 'tarea:cambios',
   taskConfirm: 'tarea:confirmar',
+  repoFiles: 'repo:archivos',
+  fileOpen: 'archivo:abrir',
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
@@ -33,6 +35,10 @@ export interface DesktopBridge {
   stopAgent(taskId: string): Promise<void>;
   taskPatch(taskId: string): Promise<string>;
   confirmTask(taskId: string, message: string): Promise<{ ok: boolean; error: string | null }>;
+  /** Los archivos del repositorio elegido, relativos a su raíz. */
+  repoFiles(): Promise<{ files: string[]; total: number }>;
+  /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
+  openFile(path: string): Promise<void>;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;
 }

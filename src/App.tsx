@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import styles from './App.module.css';
 import { useClassroom } from './useClassroom';
 import { AgentList, type View } from './ui/AgentList';
@@ -8,6 +8,8 @@ import { Blackboard } from './ui/Blackboard';
 import { ProjectPanel } from './ui/ProjectPanel';
 import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
+import { Resizer, useColumnWidths } from './ui/Resizer';
+import { agentLabel, lastModel } from './core/live';
 
 /**
  * Disposición al estilo de Orca y Hermes: barra de arriba con los mandos de la
@@ -20,6 +22,7 @@ export function App() {
   const { state } = classroom;
   const [view, setView] = useState<View>('profesor');
   const [showPanel, setShowPanel] = useState(true);
+  const { widths, resize } = useColumnWidths();
 
   // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
   const student = state.agents.find((a) => a.id === view);
@@ -33,10 +36,19 @@ export function App() {
     <div className={styles.app}>
       <TopBar classroom={classroom} />
 
-      <div className={panelVisible ? styles.main : `${styles.main} ${styles.noPanel}`}>
+      <div
+        className={panelVisible ? styles.main : `${styles.main} ${styles.noPanel}`}
+        style={
+          {
+            '--ancho-barra': `${widths.rail}px`,
+            '--ancho-panel': `${widths.panel}px`,
+          } as CSSProperties
+        }
+      >
         <aside className={styles.rail}>
-          <AgentList state={state} view={current} onSelect={setView} />
+          <AgentList state={state} view={current} onSelect={setView} real={classroom.real} />
         </aside>
+        <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
 
         <main className={styles.pane}>
           <header className={styles.paneHead}>
@@ -54,9 +66,13 @@ export function App() {
             <span className={styles.paneMeta}>
               {student
                 ? [
-                    provider?.name,
-                    student.model,
-                    `esfuerzo ${student.effort}`,
+                    agentLabel(
+                      student,
+                      provider?.name,
+                      classroom.real.clis,
+                      studentTask?.model,
+                      lastModel(state.tasks, student.id),
+                    ),
                     studentTask?.branch ?? 'sin rama',
                   ].join(' · ')
                 : onBoard
@@ -102,6 +118,14 @@ export function App() {
           </div>
         </main>
 
+        {panelVisible && (
+          <Resizer
+            side="panel"
+            label="Ancho del panel del proyecto"
+            widths={widths}
+            onResize={resize}
+          />
+        )}
         {panelVisible && (
           <aside className={styles.panel}>
             <ProjectPanel

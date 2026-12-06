@@ -19,7 +19,12 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
       getRepo: () => Promise.resolve('/Users/osel/proyecto'),
       chooseRepo: () => Promise.resolve({ path: '/Users/osel/proyecto', error: null }),
       cliStatus: () =>
-        Promise.resolve({ codex: { version: '0.174.0' }, claude: { version: '2.1.337' } }),
+        Promise.resolve({
+          codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+          claude: { version: '2.1.337', model: null },
+        }),
+      repoFiles: () => Promise.resolve({ files: ['README.md', 'src/login.ts'], total: 2 }),
+      openFile: () => Promise.resolve(),
       startAgent: (request: { taskId: string }) => {
         calls.push(request);
         const { taskId } = request;
@@ -77,7 +82,7 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
   await expect(page.getByTestId('modo-alumno')).toContainText('Listo para trabajar de verdad');
   await page.getByTestId('modo-alumno').getByRole('button', { name: 'Real' }).click();
-  await expect(page.getByTestId('modo-alumno')).toContainText('Codex CLI 0.174.0');
+  await expect(page.getByTestId('modo-alumno')).toContainText('Codex CLI 0.174.0 · gpt-6.2-sol');
 
   // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
