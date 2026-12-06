@@ -98,3 +98,29 @@ describe('Claude Code', () => {
     });
   });
 });
+
+describe('Claude Code y los permisos', () => {
+  it('cuenta lo que se le negó y su sesión, y al aprobar sigue la sesión con esa orden', () => {
+    const parser = createClaudeParser(CWD);
+    parser.feed({ type: 'system', subtype: 'init', session_id: 'sesion-abc-123', model: 'x' });
+    parser.feed({
+      type: 'result',
+      is_error: false,
+      result: 'No pude instalar.',
+      usage: {},
+      permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'npm ci' } }],
+    });
+    expect(parser.finish(0)).toMatchObject({
+      sessionId: 'sesion-abc-123',
+      denied: { tool: 'Bash', command: 'npm ci' },
+    });
+
+    const args = claudeArgs('media', {
+      sessionId: 'sesion-abc-123',
+      permission: { tool: 'Bash', command: 'npm ci', reason: '' },
+    });
+    expect(args.slice(0, 2)).toEqual(['--resume', 'sesion-abc-123']);
+    expect(args[args.indexOf('--allowedTools') + 1]).toContain('Bash(npm ci)');
+    expect(args.join(' ')).toContain('--effort medium');
+  });
+});

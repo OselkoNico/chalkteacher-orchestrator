@@ -1,12 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * El camino de un alumno real en la interfaz, con un puente de escritorio de
  * mentira: el proceso principal (CLI, git) tiene sus propias pruebas.
  */
-test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
-  page,
-}) => {
+/** Un puente de escritorio de mentira, con un CLI que contesta solo. */
+async function mockBridge(page: Page) {
   await page.addInitScript(() => {
     type Listener = (message: unknown) => void;
     const events: Listener[] = [];
@@ -49,6 +48,13 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
               taskId,
               result: {
                 ok: true,
+                // En modo permiso, el primer turno se para a pedir «npm ci».
+                ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
+                  ? {
+                      sessionId: 'sesion-abc-123',
+                      permission: { tool: 'Bash', command: 'npm ci', reason: 'para las pruebas' },
+                    }
+                  : {}),
                 summary: 'He arreglado el login con Enter.',
                 error: null,
                 usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
@@ -75,7 +81,10 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
       },
     };
   });
+}
 
+/** Pingüino pasa a real y el profesor le apunta una tarea de login. */
+async function realTaskForPenguin(page: Page) {
   await page.goto('/');
 
   // Pingüino (Codex, libre) pasa a ser real.
@@ -100,6 +109,13 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
     await input.fill(text);
     await input.press('Enter');
   }
+}
+
+test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await realTaskForPenguin(page);
 
   await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
   const transcript = page.getByTestId('transcripcion');
@@ -107,7 +123,8 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await expect(transcript).toContainText('src/login.ts');
 
   const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
-  expect(calls[0]).toMatchObject({ taskId: 'T6', providerId: 'codex', effort: 'baja' });
+  // El esfuerzo es el que se pidió en la tarea («normal»), no el del alumno (baja).
+  expect(calls[0]).toMatchObject({ taskId: 'T6', providerId: 'codex', effort: 'media' });
   expect(JSON.stringify(calls[0])).toContain('No hagas commit');
 
   const review = page.getByTestId('revision-T6');
@@ -130,4 +147,35 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await expect(review).toHaveCount(0);
   const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
   expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: arreglar el login' });
+});
+
+test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('modo', 'permiso'));
+  await mockBridge(page);
+  await realTaskForPenguin(page);
+
+  // La petición sale en el panel, en su sesión y en su ficha; no en el chat del profesor.
+  const panel = page.getByTestId('panel-permisos');
+  await expect(panel).toContainText('npm ci');
+  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await expect(page.getByTestId('transcripcion')).toContainText('Pide permiso para');
+  await expect(page.getByTestId('pupitres')).toContainText('Esperando');
+
+  await panel.getByRole('button', { name: 'Aprobar' }).click();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+    )
+    .toBe(2);
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(calls[1]).toMatchObject({
+    taskId: 'T6',
+    resume: { sessionId: 'sesion-abc-123', permission: { command: 'npm ci' } },
+  });
+  await expect(page.getByTestId('revision-T6')).toContainText('src/login.ts');
+
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  await expect(page.getByTestId('chat')).not.toContainText('npm ci');
 });

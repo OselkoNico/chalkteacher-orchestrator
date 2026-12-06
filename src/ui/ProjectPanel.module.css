@@ -284,3 +284,48 @@
   box-shadow: var(--brillo);
   transition: box-shadow 300ms ease;
 }
+
+.asking {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.asking-head {
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.approved {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgb(143 220 170 / 45%);
+  border-radius: var(--radio);
+  background: rgb(143 220 170 / 7%);
+}
+
+.approved-head {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--tiza-verde);
+  overflow-wrap: anywhere;
+}
+
+.approved code {
+  font: 11px var(--letra-mono);
+  overflow-wrap: anywhere;
+}
+
+.command {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--superficie-2);
+  font: 11.5px var(--letra-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

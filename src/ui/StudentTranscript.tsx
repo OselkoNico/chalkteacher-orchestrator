@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { agentLabel, agentModel, formatTokens, isRealProvider, lastModel } from '../core/live';
+import {
+  agentLabel,
+  agentModel,
+  formatTokens,
+  isRealProvider,
+  lastModel,
+  taskEffort,
+} from '../core/live';
 import { Markdown } from './Markdown';
+import { PermissionBox } from './PermissionBox';
 import { studentTranscript } from '../core/transcript';
 import type { Agent, ClassroomState } from '../core/types';
 import type { StudentNote } from '../useClassroom';
@@ -17,18 +25,32 @@ interface Props {
   onSend: (text: string) => void;
   real: RealAgents;
   onSetReal: (real: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean) => void;
 }
 
 /**
  * La sesión de un alumno, como la conversación de un agente en la app de
  * Claude o de Codex: lo que va haciendo en vivo y una caja para intervenir.
  */
-export function StudentTranscript({ state, agent, notes, onSend, real, onSetReal }: Props) {
+export function StudentTranscript({
+  state,
+  agent,
+  notes,
+  onSend,
+  real,
+  onSetReal,
+  onAnswerPermission,
+}: Props) {
   return (
     <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
       <ModeBar state={state} agent={agent} real={real} onSetReal={onSetReal} />
       {agent.real ? (
-        <RealSession state={state} agent={agent} real={real} />
+        <RealSession
+          state={state}
+          agent={agent}
+          real={real}
+          onAnswerPermission={onAnswerPermission}
+        />
       ) : (
         <SimulatedSession state={state} agent={agent} notes={notes} onSend={onSend} />
       )}
@@ -101,10 +123,12 @@ function RealSession({
   state,
   agent,
   real,
+  onAnswerPermission,
 }: {
   state: ClassroomState;
   agent: Agent;
   real: RealAgents;
+  onAnswerPermission: (taskId: string, allow: boolean) => void;
 }) {
   const tasks = state.tasks.filter((t) => t.agentId === agent.id && t.real);
   const listRef = useRef<HTMLOListElement>(null);
@@ -134,6 +158,8 @@ function RealSession({
                   state.providers.find((p) => p.id === agent.providerId)?.name,
                   real.clis,
                   task.model,
+                  null,
+                  taskEffort(task),
                 )}
               </span>
               {task.usage && (
@@ -166,7 +192,8 @@ function RealSession({
                 ) : null,
               )}
             </ol>
-            {task.status === 'en_marcha' && (
+            {task.permission && <PermissionBox task={task} onAnswer={onAnswerPermission} />}
+            {task.status === 'en_marcha' && task.permission?.state !== 'pendiente' && (
               <div className={styles.working} data-testid="trabajando">
                 <span
                   className={styles.pulse}

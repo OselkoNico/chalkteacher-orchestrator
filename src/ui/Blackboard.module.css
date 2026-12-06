@@ -42,7 +42,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
   gap: 12px;
   overflow-x: auto;
   padding: 10px 0 4px;
@@ -50,9 +50,13 @@
 
 .column {
   min-height: 70px;
+  /* Una columna con muchas fichas se desplaza por dentro: la sección no se estira. */
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding-right: 2px;
 }
 
 .column-title {
@@ -99,7 +103,45 @@
 }
 
 .card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.card-title {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.card[data-abierta] .card-title {
+  display: block;
+}
+
+.card .toggle {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  opacity: 0.7;
+}
+
+.line {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.72;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: grid;
+  gap: 4px;
 }
 
 .card-head strong {
@@ -115,7 +157,10 @@
 }
 
 .waiting {
+  margin: 0;
+  font-size: 13px;
   color: var(--tiza-rosa);
+  overflow-wrap: anywhere;
 }
 
 .branch {
@@ -208,4 +253,32 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.card .remove {
+  padding: 0 8px;
+  font-size: 12.5px;
+  opacity: 0.7;
+}
+
+.clear,
+.more-done {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px dashed rgb(241 239 227 / 40%);
+  border-radius: 6px;
+  font: 12px var(--letra-tiza);
+  color: inherit;
+  opacity: 0.75;
+}
+
+.more-done {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+.clear:hover,
+.more-done:hover {
+  opacity: 1;
+  border-style: solid;
 }

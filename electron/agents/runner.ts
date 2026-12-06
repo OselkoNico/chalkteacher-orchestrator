@@ -72,7 +72,14 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
         error.code === 'ENOENT'
           ? `No encuentro «${command}». ¿Está instalado y con la sesión iniciada?`
           : `No se pudo lanzar «${command}»: ${error.message}`;
-      finish({ ok: false, summary: null, error: message, usage: null });
+      finish({
+        ok: false,
+        summary: null,
+        error: message,
+        usage: null,
+        sessionId: null,
+        denied: null,
+      });
     });
 
     child.stderr.setEncoding('utf8');

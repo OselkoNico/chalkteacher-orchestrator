@@ -63,6 +63,7 @@ function setup(mode = 'ok') {
       branch: 'tarea/t7-saludo',
       prompt: 'Tarea T7: cambia el saludo',
       effort: 'media',
+      resume: null,
     });
   return { repo, manager, events, done, start };
 }
@@ -105,6 +106,18 @@ describe('alumno real en un repositorio desechable', () => {
     expect(git(repo, 'worktree', 'list')).not.toContain('T7');
   });
 
+  it('si se para a pedir permiso, lo entrega como petición con su sesión', async () => {
+    const { done, start } = setup('permiso');
+    start();
+    const result = await done;
+    expect(result).toMatchObject({
+      ok: true,
+      sessionId: 'hilo-1-de-prueba',
+      permission: { tool: 'Bash', command: 'npm ci', reason: 'para pasar las pruebas' },
+      summary: 'Cambié el saludo, pero faltan las dependencias.',
+    });
+  });
+
   it('si el CLI falla, explica por qué y no entrega nada', async () => {
     const { done, start } = setup('fail');
     start();
@@ -138,6 +151,7 @@ describe('alumno real en un repositorio desechable', () => {
         branch: 'tarea/t1-x',
         prompt: 'x',
         effort: 'baja',
+        resume: null,
       });
     });
     expect(await done).toMatchObject({

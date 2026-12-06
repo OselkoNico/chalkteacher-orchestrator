@@ -1,6 +1,7 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
-import { count, field, relative, text, tool, type CliParser } from './parser';
+import type { PermissionRequest } from '../../src/core/permissions';
+import { count, field, relative, sessionId, text, tool, type CliParser } from './parser';
 
 /**
  * Codex CLI en modo no interactivo: `codex exec --json`. Escribe solo dentro
@@ -11,17 +12,29 @@ import { count, field, relative, text, tool, type CliParser } from './parser';
 
 const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'high' };
 
-export function codexArgs(effort: Effort): string[] {
-  return [
-    'exec',
-    '--json',
-    '--sandbox',
-    'workspace-write',
-    '-c',
-    `model_reasoning_effort="${EFFORT[effort]}"`,
-    // El encargo llega por la entrada estándar: así nunca se confunde con una opción.
-    '-',
-  ];
+export function codexArgs(
+  effort: Effort,
+  resume: { sessionId: string; permission: PermissionRequest } | null = null,
+): string[] {
+  const common = ['--json', '-c', `model_reasoning_effort="${EFFORT[effort]}"`];
+  if (resume) {
+    // Al aprobarle un permiso sigue su misma sesión, con red solo en este turno
+    // (instalar dependencias es lo que más pide). Sigue sin salir de su carpeta.
+    return [
+      'exec',
+      'resume',
+      ...common,
+      '-c',
+      'sandbox_mode="workspace-write"',
+      '-c',
+      'sandbox_workspace_write.network_access=true',
+      resume.sessionId,
+      // El mensaje llega por la entrada estándar: así nunca se confunde con una opción.
+      '-',
+    ];
+  }
+  // El encargo llega por la entrada estándar: así nunca se confunde con una opción.
+  return ['exec', '--json', '--sandbox', 'workspace-write', ...common.slice(1), '-'];
 }
 
 const CHANGE_KIND: Record<string, string> = { add: 'nuevo', delete: 'borrado', update: 'cambiado' };
@@ -32,10 +45,15 @@ export function createCodexParser(cwd: string): CliParser {
   let failure: string | null = null;
   let lastError: string | null = null;
   let turns = 0;
+  let thread: string | null = null;
 
   return {
     feed(line) {
       const type = field(line, 'type');
+      if (type === 'thread.started') {
+        thread = sessionId(field(line, 'thread_id')) ?? thread;
+        return [];
+      }
       if (type === 'item.completed') return itemEvents(field(line, 'item'));
       if (type === 'turn.completed') {
         turns += 1;
@@ -68,6 +86,9 @@ export function createCodexParser(cwd: string): CliParser {
           ? null
           : (failure ?? lastError ?? `Codex terminó con el código ${exitCode ?? '?'}.`),
         usage: turns > 0 ? usage : null,
+        sessionId: thread,
+        // Codex no cuenta permisos negados: lo que no puede, falla. Pide con la línea PERMISO.
+        denied: null,
       };
     },
   };

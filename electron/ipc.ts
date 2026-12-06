@@ -34,7 +34,17 @@ export interface DesktopBridge {
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
   taskPatch(taskId: string): Promise<string>;
-  confirmTask(taskId: string, message: string): Promise<{ ok: boolean; error: string | null }>;
+  /** Confirma en su rama y quita su carpeta. Dice el commit, la rama y tu rama actual. */
+  confirmTask(
+    taskId: string,
+    message: string,
+  ): Promise<{
+    ok: boolean;
+    error: string | null;
+    commit?: string | null;
+    branch?: string;
+    base?: string | null;
+  }>;
   /** Los archivos del repositorio elegido, relativos a su raíz. */
   repoFiles(): Promise<{ files: string[]; total: number }>;
   /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */

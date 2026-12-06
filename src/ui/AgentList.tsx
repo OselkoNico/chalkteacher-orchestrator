@@ -1,6 +1,13 @@
 import type { CSSProperties } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
-import { agentLabel, agentModel, formatTokens, lastModel, type CliStatus } from '../core/live';
+import {
+  agentLabel,
+  agentModel,
+  formatTokens,
+  lastModel,
+  taskEffort,
+  type CliStatus,
+} from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
 import { Owl } from './Owl';
@@ -224,7 +231,14 @@ function StudentRow({
         style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
         aria-label={`Pupitre ${seat}: ${agent.name}`}
-        title={agentLabel(agent, provider?.name, clis, task?.model ?? null, seen)}
+        title={agentLabel(
+          agent,
+          provider?.name,
+          clis,
+          task?.model ?? null,
+          seen,
+          task ? taskEffort(task) : null,
+        )}
         onClick={onSelect}
       >
         <span className={styles.avatar} aria-hidden="true">
@@ -241,9 +255,7 @@ function StudentRow({
           </span>
           <span className={styles.studentSub}>
             <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
-            <span className={styles.detail}>
-              {task ? `${task.id} ${task.title}` : `${model} · esfuerzo ${agent.effort}`}
-            </span>
+            <span className={styles.detail}>{task ? `${task.id} ${task.title}` : model}</span>
           </span>
         </span>
         {task && <Ring value={task.progress} />}

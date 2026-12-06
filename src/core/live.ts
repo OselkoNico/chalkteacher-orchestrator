@@ -4,9 +4,11 @@ import {
   FileChangeSchema,
   UsageSchema,
   type Agent,
+  type Effort,
   type Task,
   type Usage,
 } from './types';
+import { PERMISSION_RULES, PermissionRequestSchema } from './permissions';
 
 /**
  * Lo que cruza entre la ventana y el proceso principal cuando trabaja un
@@ -42,12 +44,19 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;
 
+/** Id de sesión de un CLI (Claude Code y Codex usan UUID). */
+export const SessionIdSchema = z.string().regex(/^[\w-]{8,80}$/);
+
 export const RunResultSchema = z.object({
   ok: z.boolean(),
   summary: z.string().max(16_000).nullable(),
   error: z.string().max(2000).nullable(),
   usage: UsageSchema.nullable(),
   files: z.array(FileChangeSchema).max(500),
+  /** Sesión del CLI, para seguirla si se le da un permiso. */
+  sessionId: SessionIdSchema.nullable().default(null),
+  /** Lo que pidió al pararse, si se paró a pedir permiso. */
+  permission: PermissionRequestSchema.nullable().default(null),
 });
 export type RunResult = z.infer<typeof RunResultSchema>;
 
@@ -62,6 +71,11 @@ export const StartAgentRequestSchema = z.object({
   branch: BranchSchema,
   prompt: z.string().min(1).max(8000),
   effort: EffortSchema,
+  /** Seguir una sesión anterior con un permiso ya concedido, en vez de empezar de cero. */
+  resume: z
+    .object({ sessionId: SessionIdSchema, permission: PermissionRequestSchema })
+    .nullable()
+    .default(null),
 });
 export type StartAgentRequest = z.infer<typeof StartAgentRequestSchema>;
 
@@ -95,6 +109,7 @@ export function buildPrompt(task: Task): string {
     '- Trabaja solo dentro de esta carpeta. Ya estás en la rama de la tarea.',
     '- No hagas commit, push ni cambies de rama: la persona revisa y confirma.',
     '- Si hay pruebas, ejecútalas antes de terminar.',
+    ...PERMISSION_RULES,
     '- Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   );
   return lines.join('\n').slice(0, 8000);
@@ -110,6 +125,17 @@ export function addUsage(a: Usage, b: Usage): Usage {
     costUsd: a.costUsd === null && b.costUsd === null ? null : (a.costUsd ?? 0) + (b.costUsd ?? 0),
   };
 }
+
+/** El esfuerzo con el que trabaja una tarea: el que pediste al crearla («poco», «normal», «mucho»). */
+export function taskEffort(task: Task): Effort {
+  return BUDGET_EFFORT[task.budget];
+}
+
+const BUDGET_EFFORT: Record<Task['budget'], Effort> = {
+  bajo: 'baja',
+  medio: 'media',
+  alto: 'alta',
+};
 
 /** El último modelo exacto que contó el CLI de un alumno en alguna de sus tareas. */
 export function lastModel(tasks: readonly Task[], agentId: string): string | null {
@@ -136,18 +162,19 @@ export function agentModel(
   return taskModel ?? configured ?? lastSeen ?? 'modelo por defecto (se verá al trabajar)';
 }
 
-/** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y cuánto piensa. */
+/** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y, en una tarea, cuánto piensa. */
 export function agentLabel(
   agent: Agent,
   providerName: string | undefined,
   clis: CliStatus | null,
   taskModel: string | null = null,
   lastSeen: string | null = null,
+  effort: Effort | null = null,
 ): string {
   const model = agentModel(agent, clis, taskModel, lastSeen);
   const name = providerName ?? agent.providerId;
   const who = model.toLowerCase().startsWith(name.toLowerCase()) ? model : `${name} · ${model}`;
-  return `${who} · esfuerzo ${agent.effort}`;
+  return effort ? `${who} · esfuerzo ${effort}` : who;
 }
 
 /** «12,3 mil» o «1,2 M» tokens, para que quepa en la barra. */

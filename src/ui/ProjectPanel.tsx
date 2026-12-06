@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { touchedFiles } from '../core/engine';
-import { agentLabel, formatTokens } from '../core/live';
+import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
-import type { RealAgents } from '../useRealAgents';
+import { PermissionBox } from './PermissionBox';
+import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
 import styles from './ProjectPanel.module.css';
@@ -11,6 +12,7 @@ interface Props {
   state: ClassroomState;
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
+  onAnswerPermission: (taskId: string, allow: boolean) => void;
   real: RealAgents;
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;
@@ -35,7 +37,14 @@ const RECENT_LOG = 12;
  * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
  * toda la clase. Todo lo que pide tu visto bueno vive aquí, nunca en el chat.
  */
-export function ProjectPanel({ state, selectedAgentId, onApprove, real, focus = null }: Props) {
+export function ProjectPanel({
+  state,
+  selectedAgentId,
+  onApprove,
+  onAnswerPermission,
+  real,
+  focus = null,
+}: Props) {
   const [tab, setTab] = useState<Tab>('revisar');
   // Al pedir una revisión desde la pizarra se vuelve a Revisar, aunque estuvieras en otra pestaña.
   const [seenFocus, setSeenFocus] = useState(focus);
@@ -59,6 +68,7 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real, focus = 
 
   const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
+  const asking = state.tasks.filter((t) => t.permission?.state === 'pendiente' && mine(t));
   const taskFiles = projectFiles(state, state.tasks.filter(mine));
   // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
   const files = real.repoFiles
@@ -67,7 +77,7 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real, focus = 
   const hidden = real.repoFiles ? real.repoFiles.total - real.repoFiles.files.length : 0;
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'revisar', label: 'Revisar', badge: review.length },
+    { id: 'revisar', label: 'Revisar', badge: review.length + asking.length },
     { id: 'proyecto', label: 'Proyecto' },
     { id: 'historial', label: 'Historial' },
   ];
@@ -108,6 +118,30 @@ export function ProjectPanel({ state, selectedAgentId, onApprove, real, focus = 
 
         {tab === 'revisar' && (
           <>
+            {real.approvals.map((approval) => (
+              <ApprovalNotice
+                key={approval.taskId}
+                approval={approval}
+                task={state.tasks.find((t) => t.id === approval.taskId)}
+                onClose={() => real.dismissApproval(approval.taskId)}
+              />
+            ))}
+            {asking.length > 0 && (
+              <section aria-label="Permisos" data-testid="panel-permisos">
+                <h3 className={styles.heading}>Piden permiso</h3>
+                {asking.map((task) => (
+                  <div key={task.id} className={styles.asking}>
+                    <p className={styles.askingHead}>
+                      <span aria-hidden="true">
+                        {state.agents.find((a) => a.id === task.agentId)?.animal}
+                      </span>{' '}
+                      <strong>{task.id}</strong> {task.title}
+                    </p>
+                    <PermissionBox task={task} onAnswer={onAnswerPermission} />
+                  </div>
+                ))}
+              </section>
+            )}
             <section aria-label="Para revisar" data-testid="panel-revision">
               {review.length === 0 && <p className={styles.empty}>Nada pendiente de revisar.</p>}
               {review.map((task) => (
@@ -281,7 +315,7 @@ function ReviewItem({
           <div className={styles.task}>
             {agent && (
               <p className={styles.usage}>
-                {agentLabel(agent, provider?.name, real.clis, task.model)}
+                {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
               </p>
             )}
             {onlyReport && (
@@ -332,6 +366,51 @@ function ReviewItem({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Qué pasó al aprobar una entrega real y qué te queda por hacer a ti. */
+function ApprovalNotice({
+  approval,
+  task,
+  onClose,
+}: {
+  approval: Approval;
+  task: Task | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <div className={styles.approved} role="status" data-testid={`aprobada-${approval.taskId}`}>
+      <p className={styles.approvedHead}>
+        ✓ <strong>{approval.taskId}</strong> {task?.title ?? ''} aprobada
+      </p>
+      {approval.commit ? (
+        <>
+          <p className={styles.description}>
+            Confirmada en la rama <code>{approval.branch}</code> (commit{' '}
+            <code>{approval.commit}</code>). Tu copia de trabajo no ha cambiado: falta fusionarla
+            {approval.base ? (
+              <>
+                {' '}
+                con <code>{approval.base}</code>
+              </>
+            ) : null}
+            .
+          </p>
+          <pre className={styles.command}>git merge {approval.branch}</pre>
+          <p className={styles.description}>
+            O súbela y abre una PR: <code>git push -u origin {approval.branch}</code>
+          </p>
+        </>
+      ) : (
+        <p className={styles.description}>
+          Era un informe sin cambios en archivos: no había nada que confirmar ni fusionar.
+        </p>
+      )}
+      <button type="button" className={styles.more} onClick={onClose}>
+        Entendido
+      </button>
     </div>
   );
 }

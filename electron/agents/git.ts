@@ -104,10 +104,24 @@ export async function readPatch(dir: string, maxBytes = 300_000): Promise<string
  * Al aprobar: confirma los cambios en la rama de la tarea y quita su carpeta.
  * La rama se queda en tu repositorio para que la fusiones cuando quieras.
  */
-export async function commitAndRemove(repo: string, dir: string, message: string): Promise<void> {
+export async function commitAndRemove(
+  repo: string,
+  dir: string,
+  message: string,
+): Promise<{ commit: string | null; branch: string; base: string | null }> {
   if (!existsSync(dir)) throw new Error('No encuentro la carpeta de la tarea.');
   await git(dir, ['add', '-A']);
   const staged = await git(dir, ['diff', '--cached', '--name-only']);
-  if (staged.trim()) await git(dir, ['commit', '-m', message]);
+  const branch = (await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+  let commit: string | null = null;
+  if (staged.trim()) {
+    await git(dir, ['commit', '-m', message]);
+    commit = (await git(dir, ['rev-parse', '--short', 'HEAD'])).trim();
+  }
   await git(repo, ['worktree', 'remove', '--force', dir]);
+  // Sin commit la rama no tiene nada tuyo que fusionar: se borra para no dejar ramas vacías.
+  if (!commit) await git(repo, ['branch', '-d', branch]).catch(() => '');
+  // La rama en la que estás en tu repositorio: ahí es donde la fusionarías.
+  const base = (await git(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => '')).trim();
+  return { commit, branch, base: base && base !== 'HEAD' ? base : null };
 }

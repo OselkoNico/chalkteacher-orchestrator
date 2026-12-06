@@ -1,0 +1,61 @@
+.box {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgb(242 167 181 / 55%);
+  border-radius: var(--radio);
+  background: rgb(242 167 181 / 8%);
+  font-family: var(--letra);
+  color: var(--texto);
+}
+
+.compact {
+  padding: 7px 8px;
+  gap: 5px;
+}
+
+.title {
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.command {
+  font: 11.5px var(--letra-mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 30%);
+  color: var(--tiza);
+}
+
+.reason,
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.actions button {
+  padding: 3px 12px;
+  border-radius: 6px;
+  font: 500 12px var(--letra);
+  cursor: pointer;
+}
+
+.allow {
+  border: 1px solid var(--tiza-verde);
+  background: rgb(143 220 170 / 15%);
+  color: var(--tiza-verde);
+}
+
+.deny {
+  border: 1px solid var(--linea-2);
+  background: none;
+  color: var(--texto-suave);
+}
