@@ -22,6 +22,15 @@ export function App() {
   const { state } = classroom;
   const [view, setView] = useState<View>('profesor');
   const [showPanel, setShowPanel] = useState(true);
+  /** La revisión que hay que enseñar; cambia en cada clic aunque sea la misma tarea. */
+  const [focus, setFocus] = useState<{ taskId: string; at: number } | null>(null);
+
+  function openReview(taskId: string) {
+    const task = state.tasks.find((t) => t.id === taskId);
+    setView(task?.agentId ?? 'profesor');
+    setShowPanel(true);
+    setFocus({ taskId, at: Date.now() });
+  }
   const { widths, resize } = useColumnWidths();
 
   // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
@@ -107,7 +116,7 @@ export function App() {
                 onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
               />
             ) : onBoard ? (
-              <Blackboard classroom={classroom} />
+              <Blackboard classroom={classroom} onReview={openReview} />
             ) : (
               <TeacherChat
                 chat={classroom.chat}
@@ -131,6 +140,7 @@ export function App() {
             <ProjectPanel
               state={state}
               selectedAgentId={student?.id ?? null}
+              focus={focus}
               onApprove={classroom.approve}
               real={classroom.real}
             />

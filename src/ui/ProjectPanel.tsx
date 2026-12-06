@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { touchedFiles } from '../core/engine';
 import { agentLabel, formatTokens } from '../core/live';
 import { Markdown } from './Markdown';
@@ -12,6 +12,8 @@ interface Props {
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
   real: RealAgents;
+  /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
+  focus?: { taskId: string; at: number } | null;
 }
 
 interface FileRow {
@@ -33,8 +35,24 @@ const RECENT_LOG = 12;
  * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
  * toda la clase. Todo lo que pide tu visto bueno vive aquí, nunca en el chat.
  */
-export function ProjectPanel({ state, selectedAgentId, onApprove, real }: Props) {
+export function ProjectPanel({ state, selectedAgentId, onApprove, real, focus = null }: Props) {
   const [tab, setTab] = useState<Tab>('revisar');
+  // Al pedir una revisión desde la pizarra se vuelve a Revisar, aunque estuvieras en otra pestaña.
+  const [seenFocus, setSeenFocus] = useState(focus);
+  if (focus !== seenFocus) {
+    setSeenFocus(focus);
+    if (focus) setTab('revisar');
+  }
+  useEffect(() => {
+    if (!focus) return;
+    const item = document.querySelector<HTMLElement>(`[data-testid="revision-${focus.taskId}"]`);
+    if (!item) return;
+    item.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    item.querySelector('details')?.setAttribute('open', '');
+    item.dataset['resaltada'] = 'true';
+    const timer = window.setTimeout(() => delete item.dataset['resaltada'], 1600);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
   const [showAllLog, setShowAllLog] = useState(false);
   const selected = state.agents.find((a) => a.id === selectedAgentId);
   const mine = (task: Task) => selected === undefined || task.agentId === selected.id;
