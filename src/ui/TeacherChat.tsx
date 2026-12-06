@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import type { TaskDraft } from '../core/teacherBot';
-import { teacherTitle, type Ficha } from '../core/teacherBrain';
+import { scheduleLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
 import { ChalkAnimal } from './ChalkAnimal';
 import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
@@ -181,6 +181,7 @@ function FichaCard({
     ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
     ['Límites', ficha.limits || 'ninguno'],
     ['Esfuerzo', BUDGET_WORDS[ficha.budget]],
+    ['Destino', destinationLabel(ficha)],
   ];
   return (
     <div
@@ -204,7 +205,7 @@ function FichaCard({
       <div className={styles.fichaActions}>
         {ready && (
           <button type="button" className={styles.primary} onClick={onConfirm}>
-            Apuntar en la pizarra
+            {confirmLabel(ficha)}
           </button>
         )}
         <button type="button" onClick={onCancel}>
@@ -213,4 +214,17 @@ function FichaCard({
       </div>
     </div>
   );
+}
+
+function destinationLabel(ficha: Ficha): string {
+  if (ficha.destination === 'baul') return 'baúl de ideas (arranca cuando la actives)';
+  if (ficha.destination === 'programada') return `programada ${scheduleLabel(ficha.scheduledAt)}`;
+  return 'pizarra (empieza en cuanto haya alguien libre)';
+}
+
+/** El botón dice adónde va la ficha. */
+function confirmLabel(ficha: Ficha): string {
+  if (ficha.destination === 'baul') return 'Guardar en el baúl de ideas';
+  if (ficha.destination === 'programada') return `Programar ${scheduleLabel(ficha.scheduledAt)}`;
+  return 'Apuntar en la pizarra';
 }

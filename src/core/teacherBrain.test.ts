@@ -23,6 +23,8 @@ const ficha: Ficha = {
   budget: 'bajo',
   providerId: 'codex',
   assignedAgentId: null,
+  destination: 'pizarra',
+  scheduledAt: null,
 };
 
 describe('profesor real', () => {
@@ -112,5 +114,40 @@ describe('memoria del profesor', () => {
     const names = hireableAnimals(state).map((a) => a.name);
     for (const agent of state.agents) expect(names).not.toContain(agent.name);
     expect(names).toContain('Búho');
+  });
+});
+
+describe('destino de la ficha', () => {
+  const state = createDemoClassroom(0);
+  const now = new Date('2026-12-06T12:00').getTime();
+
+  it('pizarra arranca ya, el baúl la deja como idea', () => {
+    const board = fichaToInput(state, ficha, now);
+    expect(board.ok && board.input.start).toBe('ahora');
+    const chest = fichaToInput(state, { ...ficha, destination: 'baul' }, now);
+    expect(chest.ok && chest.input.start).toBe('idea');
+  });
+
+  it('una programada lleva su hora, y no vale sin hora ni en el pasado', () => {
+    const later = fichaToInput(
+      state,
+      { ...ficha, destination: 'programada', scheduledAt: '2026-12-07T09:30' },
+      now,
+    );
+    expect(later.ok && later.input.start).toBe('programada');
+    expect(later.ok && later.input.scheduledAt).toBe(new Date('2026-12-07T09:30').getTime());
+    const none = fichaToInput(state, { ...ficha, destination: 'programada' }, now);
+    expect(none.ok).toBe(false);
+    const past = fichaToInput(
+      state,
+      { ...ficha, destination: 'programada', scheduledAt: '2026-12-05T09:30' },
+      now,
+    );
+    expect(!past.ok && past.errors).toContain('La hora de la programada ya ha pasado');
+  });
+
+  it('el profesor sabe qué hora es para programar', () => {
+    const prompt = buildTeacherPrompt(state, 'mañana a las 9', null, new Date('2026-12-06T12:05'));
+    expect(prompt.startsWith('<ahora>2026-12-06T12:05</ahora>')).toBe(true);
   });
 });

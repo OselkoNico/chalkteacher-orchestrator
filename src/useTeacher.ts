@@ -11,6 +11,7 @@ import {
   TeacherMemorySchema,
   TeacherModelsSchema,
   TeacherResultSchema,
+  scheduleLabel,
   teacherTitle,
   type Ficha,
   type TeacherConfig,
@@ -195,12 +196,14 @@ export function useTeacher(
     const id = `T${state.nextTaskNumber}`;
     send({ type: 'createTask', now: Date.now(), input: result.input });
     forget();
-    say([
-      {
-        from: 'profesor',
-        text: `Apuntada en la pizarra como ${id}: «${result.input.title}». En cuanto haya alguien libre, empieza.`,
-      },
-    ]);
+    const title = `«${result.input.title}»`;
+    const text =
+      ficha.destination === 'baul'
+        ? `Guardada en el baúl de ideas como ${id}: ${title}. Arrancará cuando la actives.`
+        : ficha.destination === 'programada'
+          ? `Programada como ${id}: ${title}. Pasará a la pizarra ${scheduleLabel(ficha.scheduledAt)}.`
+          : `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`;
+    say([{ from: 'profesor', text }]);
   }, [ficha, state, send, forget, say]);
 
   const ask = useCallback(

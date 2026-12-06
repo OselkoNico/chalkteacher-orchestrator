@@ -20,7 +20,6 @@ import {
  * vuelve a leer el repositorio en cada mensaje.
  */
 
-/** La ficha que va montando el profesor. Todo lo que falta va vacío o null. */
 /** Texto recortado a su máximo: el modelo puede pasarse y no por eso se pierde la ficha. */
 const clip = (max: number) => z.string().transform((value) => value.slice(0, max));
 
@@ -38,7 +37,17 @@ export const FichaSchema = z.object({
   budget: BudgetSchema,
   providerId: clip(30).nullable(),
   assignedAgentId: clip(60).nullable(),
+  /** Adónde va: la pizarra (ahora), el baúl de ideas o programada para una hora. */
+  destination: z.enum(['pizarra', 'baul', 'programada']).default('pizarra'),
+  /** Para las programadas: fecha y hora locales, «2026-12-07T09:30». */
+  scheduledAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    .nullable()
+    .catch(null)
+    .default(null),
 });
+/** La ficha que va montando el profesor. Todo lo que falta va vacío o null. */
 export type Ficha = z.infer<typeof FichaSchema>;
 
 /** Lo que contesta el modelo en cada turno. */
@@ -105,6 +114,8 @@ export const TEACHER_JSON_SCHEMA = {
             'budget',
             'providerId',
             'assignedAgentId',
+            'destination',
+            'scheduledAt',
           ],
           properties: {
             title: { type: 'string' },
@@ -116,6 +127,12 @@ export const TEACHER_JSON_SCHEMA = {
             budget: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
             providerId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
             assignedAgentId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+            destination: { type: 'string', enum: ['pizarra', 'baul', 'programada'] },
+            scheduledAt: {
+              anyOf: [{ type: 'null' }, { type: 'string' }],
+              description:
+                'Solo si destination es programada: fecha y hora local, AAAA-MM-DDTHH:MM.',
+            },
           },
         },
       ],
@@ -255,6 +272,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
     'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
+    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>). Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
     'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
@@ -293,17 +311,50 @@ export function buildTeacherPrompt(
   state: ClassroomState,
   message: string,
   ficha: Ficha | null,
+  now: Date = new Date(),
 ): string {
-  const lines = ['<aula>', classroomContext(state), '</aula>'];
+  const lines = [
+    `<ahora>${localDateTime(now)}</ahora>`,
+    '<aula>',
+    classroomContext(state),
+    '</aula>',
+  ];
   if (ficha) lines.push('<ficha_actual>', JSON.stringify(ficha), '</ficha_actual>');
   lines.push('<osel>', message.trim().slice(0, 4000), '</osel>');
   return lines.join('\n').slice(0, 12_000);
+}
+
+const START: Record<Ficha['destination'], NewTaskInput['start']> = {
+  pizarra: 'ahora',
+  baul: 'idea',
+  programada: 'programada',
+};
+
+/** «2026-12-06T14:05», en hora local: así habla el profesor de fechas. */
+export function localDateTime(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** «el lun, 7 dic a las 09:30», para el botón y la ficha. */
+export function scheduleLabel(value: string | null): string {
+  if (!value) return 'sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'sin fecha';
+  const day = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return `el ${day.format(date)} a las ${time.format(date)}`;
 }
 
 /** Convierte la ficha en la orden para el motor, o dice qué falta. */
 export function fichaToInput(
   state: ClassroomState,
   ficha: Ficha,
+  now: number = Date.now(),
 ): { ok: true; input: NewTaskInput } | { ok: false; errors: string[] } {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId) ?? null;
   const providerId =
@@ -322,11 +373,17 @@ export function fichaToInput(
     assignedAgentId: agent?.id ?? null,
     dependsOn: [],
     zone: ficha.zone.trim().toLowerCase() || 'general',
-    start: 'ahora',
+    start: START[ficha.destination],
     scheduledAt: null,
   };
   const errors: string[] = [];
   if (input.description === '') errors.push('Falta qué hay que hacer');
+  if (ficha.destination === 'programada') {
+    const at = ficha.scheduledAt ? new Date(ficha.scheduledAt).getTime() : NaN;
+    if (Number.isNaN(at)) errors.push('Falta la fecha y la hora de la programada');
+    else if (at <= now) errors.push('La hora de la programada ya ha pasado');
+    else input.scheduledAt = at;
+  }
   const check = validateNewTask(state, input);
   if (!check.ok) errors.push(...check.errors);
   return errors.length === 0 ? { ok: true, input } : { ok: false, errors };
