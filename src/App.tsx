@@ -141,7 +141,7 @@ export function App() {
               <TeacherSettings
                 key={teacher.config?.animal ?? 'nuevo'}
                 teacher={teacher}
-                hireable={hireableAnimals(state)}
+                hireable={hireableAnimals(state, teacher.taken)}
                 project={projectName(classroom.real.repo)}
                 onClose={() => setView('profesor')}
               />

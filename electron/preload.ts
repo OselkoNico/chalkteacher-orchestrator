@@ -30,6 +30,7 @@ const bridge: DesktopBridge = {
   getTeacherConfig: () => ipcRenderer.invoke(IPC.teacherConfigGet),
   setTeacherConfig: (config) => ipcRenderer.invoke(IPC.teacherConfigSet, config),
   teacherModels: () => ipcRenderer.invoke(IPC.teacherModels),
+  teachersTaken: () => ipcRenderer.invoke(IPC.teacherTaken),
   getTeacherMemory: () => ipcRenderer.invoke(IPC.teacherMemoryGet),
   setTeacherMemory: (memory) => ipcRenderer.invoke(IPC.teacherMemorySet, memory),
   onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),

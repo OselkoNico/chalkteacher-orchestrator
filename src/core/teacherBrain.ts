@@ -164,10 +164,15 @@ export const TeacherAnimalSchema = z.enum([
 ]);
 export type TeacherAnimal = z.infer<typeof TeacherAnimalSchema>;
 
-/** Los que se pueden contratar en esta aula: ninguno que ya sea alumno. */
-export function hireableAnimals(state: ClassroomState) {
-  const taken = new Set(state.agents.map((a) => a.name.toLowerCase()));
-  return TEACHER_ANIMALS.filter((t) => !taken.has(t.name.toLowerCase()));
+/**
+ * Los que se pueden contratar en esta aula: ninguno que ya sea alumno ni
+ * profesor de otro proyecto.
+ */
+export function hireableAnimals(state: ClassroomState, otherTeachers: readonly string[] = []) {
+  const students = new Set(state.agents.map((a) => a.name.toLowerCase()));
+  return TEACHER_ANIMALS.filter(
+    (t) => !students.has(t.name.toLowerCase()) && !otherTeachers.includes(t.id),
+  );
 }
 
 export function animalName(animal: TeacherAnimal): string {

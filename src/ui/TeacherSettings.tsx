@@ -45,6 +45,7 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
     return { ...DEFAULT_TEACHER, animal: first };
   });
   const models = withCurrent(teacher.models[draft.provider], draft.model);
+  const otherAnimal = current !== null && draft.animal !== current.animal;
   const otherAi = current !== null && draft.provider !== current.provider;
   const changed =
     current === null || otherAi || draft.model !== current.model || draft.effort !== current.effort;
@@ -75,32 +76,20 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           leer el repositorio.
         </p>
 
-        {current ? (
-          <div className={styles.current}>
-            <span className={styles.portrait}>
-              <ChalkAnimal animal={current.animal} size={40} />
-            </span>
-            <span>
-              Es el profesor de {project}. Cada proyecto tiene el suyo, con su memoria; aquí solo
-              cambias con qué piensa.
-            </span>
-          </div>
-        ) : (
-          <fieldset className={styles.animals}>
-            <legend>Candidatos</legend>
-            {hireable.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                aria-pressed={draft.animal === h.id}
-                onClick={() => setDraft({ ...draft, animal: h.id })}
-              >
-                <ChalkAnimal animal={h.id} size={34} />
-                <span>{h.name}</span>
-              </button>
-            ))}
-          </fieldset>
-        )}
+        <fieldset className={styles.animals}>
+          <legend>{current ? 'Profesor (puedes cambiarlo por otro libre)' : 'Candidatos'}</legend>
+          {hireable.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              aria-pressed={draft.animal === h.id}
+              onClick={() => setDraft({ ...draft, animal: h.id })}
+            >
+              <ChalkAnimal animal={h.id} size={34} />
+              <span>{h.name}</span>
+            </button>
+          ))}
+        </fieldset>
 
         <div className={styles.row}>
           <label>
@@ -150,6 +139,12 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           Para planificar conviene un modelo potente: los alumnos ejecutan con modelos más baratos.
         </p>
 
+        {otherAnimal && (
+          <p className={styles.warning} role="status" data-testid="aviso-profesor">
+            El Profesor {animalName(draft.animal)} sustituirá al {teacherTitle(current)} en{' '}
+            {project}: el chat empieza de nuevo con su saludo. La memoria del proyecto se queda.
+          </p>
+        )}
         {otherAi && (
           <p className={styles.warning} role="status" data-testid="aviso-ia">
             Al cambiar de IA, la conversación en curso empieza de nuevo. Sus recuerdos no se

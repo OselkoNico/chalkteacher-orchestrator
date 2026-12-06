@@ -86,6 +86,8 @@ async function mockBridge(page: Page) {
         return Promise.resolve();
       },
       stopTeacher: () => Promise.resolve(),
+      // El Oso ya es profesor de otro proyecto.
+      teachersTaken: () => Promise.resolve(['oso']),
       teacherModels: () =>
         Promise.resolve({
           claude: [
@@ -278,15 +280,22 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
 
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
   const settings = page.getByTestId('ajustes-profesor');
-  // Un profesor por proyecto: en su rueda no se contrata a otro, solo se cambia con qué piensa.
+  // El Oso es profesor de otro proyecto: no se ofrece.
   await expect(settings.getByRole('button', { name: /Oso/ })).toHaveCount(0);
   await settings.getByLabel('IA del profesor').selectOption('claude');
   await expect(settings.getByTestId('aviso-ia')).toContainText(
     'la conversación en curso empieza de nuevo',
   );
+  // Si no le gusta el león, lo cambia por otro libre: chat nuevo, un solo saludo.
+  await settings.getByRole('button', { name: /Erizo/ }).click();
+  await expect(settings.getByTestId('aviso-profesor')).toContainText(
+    'La memoria del proyecto se queda',
+  );
   await settings.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(chat).toContainText('Soy el Profesor León');
-  await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
+  await expect(chat).toContainText('Soy el Profesor Erizo');
+  await expect(chat).not.toContainText('Profesor León');
+  await expect(chat.locator('li')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Profesor Erizo/ })).toBeVisible();
 
   // La memoria se ordena en los mismos ajustes.
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
@@ -303,7 +312,7 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
     model: 'gpt-6.2-astra',
     effort: 'alta',
   });
-  expect(sent[1]?.config).toMatchObject({ animal: 'leon', provider: 'claude', model: 'opus' });
+  expect(sent[1]?.config).toMatchObject({ animal: 'erizo', provider: 'claude', model: 'opus' });
   expect(sent[2]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
 });
 

@@ -26,6 +26,7 @@ export const IPC = {
   teacherConfigGet: 'profesor:config',
   teacherConfigSet: 'profesor:elegir',
   teacherModels: 'profesor:modelos',
+  teacherTaken: 'profesor:ocupados',
   teacherMemoryGet: 'profesor:memoria',
   teacherMemorySet: 'profesor:recordar',
   /** Del proceso principal a la ventana. */
@@ -77,6 +78,8 @@ export interface DesktopBridge {
   setTeacherConfig(config: TeacherConfig): Promise<void>;
   /** Los modelos de cada IA, como los conoce su CLI. */
   teacherModels(): Promise<TeacherModels>;
+  /** Los animales que ya son profesor de otro proyecto. */
+  teachersTaken(): Promise<string[]>;
   /** La memoria del profesor de este proyecto y la general. */
   getTeacherMemory(): Promise<TeacherMemory>;
   setTeacherMemory(memory: TeacherMemory): Promise<void>;
