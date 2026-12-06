@@ -1,0 +1,7 @@
+/* El hueco del editor; dentro (en su shadow root) CodeMirror pone sus estilos. */
+.editor {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}

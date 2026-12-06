@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LiveEvent, RealProvider, RunResult, StartAgentRequest } from '../../src/core/live';
@@ -136,6 +137,14 @@ export function createAgentManager(deps: ManagerDeps) {
 
     stopAll(): void {
       for (const controller of running.values()) controller.abort();
+    },
+
+    /** La carpeta de trabajo de la tarea, si todavía existe (antes de aprobarla). */
+    taskFolder(taskId: string): string | null {
+      const repo = deps.repo();
+      if (!repo) return null;
+      const dir = taskDir(repo, taskId);
+      return existsSync(dir) ? dir : null;
     },
 
     async patch(taskId: string): Promise<string> {

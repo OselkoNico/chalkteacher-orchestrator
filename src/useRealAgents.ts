@@ -13,6 +13,14 @@ import {
 } from './core/live';
 import type { ClassroomState } from './core/types';
 import { desktopBridge } from './desktop';
+import {
+  FileReadResultSchema,
+  FileWriteResultSchema,
+  type FileReadResult,
+  type FileSource,
+  type FileWriteRequest,
+  type FileWriteResult,
+} from './core/files';
 
 /** Lo que ha contado un alumno real en una tarea, en orden. */
 export interface LiveEntry {
@@ -33,6 +41,18 @@ const ApprovalSchema = z.object({
 });
 export type Approval = z.infer<typeof ApprovalSchema>;
 
+const RepoFilesSchema = z.object({
+  files: z.array(z.string().max(1000)).max(5000),
+  total: z.number().int().nonnegative(),
+  changed: z.array(z.string().max(1000)).max(2000).default([]),
+});
+
+/** Electron envuelve los errores: «Error invoking remote method 'x': Error: lo que importa». */
+function ipcError(error: unknown): string {
+  const text = String(error);
+  return (text.split(/Error: /).at(-1) ?? text).slice(0, 300);
+}
+
 /** Máximo de entradas por tarea que se guardan en memoria. */
 const MAX_LIVE_ENTRIES = 500;
 
@@ -49,7 +69,11 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     repo: string;
     files: string[];
     total: number;
+    /** Los que tienes cambiados en tu copia de trabajo, sin confirmar. */
+    changed: string[];
   } | null>(null);
+  /** Sube al guardar un archivo, para volver a pedir la lista con sus marcas. */
+  const [filesVersion, setFilesVersion] = useState(0);
   const repoFiles = repo && fileList?.repo === repo ? fileList : null;
   const [clis, setClis] = useState<CliStatus | null>(null);
   const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
@@ -142,13 +166,48 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     if (!bridge || !repo) return;
     let live = true;
     bridge.repoFiles().then(
-      (list) => live && setFileList({ repo, ...list }),
+      (list) => {
+        const parsed = RepoFilesSchema.safeParse(list);
+        if (live) setFileList(parsed.success ? { repo, ...parsed.data } : null);
+      },
       () => live && setFileList(null),
     );
     return () => {
       live = false;
     };
-  }, [bridge, repo, finished]);
+  }, [bridge, repo, finished, filesVersion]);
+
+  /** Lee un archivo para la columna central; lo que vuelve se valida otra vez. */
+  const readFile = useCallback(
+    async (source: FileSource): Promise<FileReadResult> => {
+      if (!bridge) return { kind: 'no_editable', reason: 'Solo en la app de escritorio.' };
+      try {
+        const parsed = FileReadResultSchema.safeParse(await bridge.readFile(source));
+        return parsed.success
+          ? parsed.data
+          : { kind: 'no_editable', reason: 'No he entendido la respuesta al leerlo.' };
+      } catch (error) {
+        return { kind: 'no_editable', reason: ipcError(error) };
+      }
+    },
+    [bridge],
+  );
+
+  const writeFile = useCallback(
+    async (request: FileWriteRequest): Promise<FileWriteResult> => {
+      if (!bridge) return { ok: false, error: 'Solo en la app de escritorio.' };
+      try {
+        const parsed = FileWriteResultSchema.safeParse(await bridge.writeFile(request));
+        if (!parsed.success)
+          return { ok: false, error: 'No he entendido la respuesta al guardar.' };
+        if (parsed.data.ok) setFilesVersion((v) => v + 1);
+        return parsed.data;
+      } catch (error) {
+        return { ok: false, error: ipcError(error) };
+      }
+    },
+    [bridge],
+  );
 
   const openFile = useCallback(
     (path: string) => void bridge?.openFile(path).catch(() => undefined),
@@ -203,6 +262,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     chooseRepo,
     repoFiles,
     openFile,
+    readFile,
+    writeFile,
     clis,
     live,
     taskErrors,

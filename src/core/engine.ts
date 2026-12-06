@@ -210,14 +210,35 @@ function addProvider(draft: ClassroomState, input: unknown, now: number): void {
 // El paso del tiempo
 // ---------------------------------------------------------------------------
 
-/** Las tareas programadas cuya hora ha llegado pasan a «lista». */
+/**
+ * Las programadas pasan a «lista» cuando se cumple lo que esperan: su hora,
+ * que terminen las tareas de las que dependen, o las dos cosas. Las que solo
+ * esperan a otra tarea no tienen hora («Se activará cuando termine T3»).
+ */
 function releaseScheduledTasks(draft: ClassroomState, now: number): void {
   for (const task of draft.tasks) {
-    if (task.status === 'programada' && task.scheduledAt !== null && task.scheduledAt <= now) {
-      task.status = 'lista';
-      addLog(draft, now, 'info', `Llega la hora de ${task.id}: pasa a la pizarra como lista.`);
-    }
+    if (task.status !== 'programada') continue;
+    const timeReached = task.scheduledAt === null || task.scheduledAt <= now;
+    const waitingFor = unfinishedDependencies(draft, task);
+    if (task.scheduledAt === null && task.dependsOn.length === 0) continue;
+    if (!timeReached || waitingFor.length > 0) continue;
+    task.status = 'lista';
+    addLog(
+      draft,
+      now,
+      'info',
+      task.scheduledAt === null
+        ? `Ya ha terminado ${task.dependsOn.join(', ')}: ${task.id} pasa a la pizarra como lista.`
+        : `Llega la hora de ${task.id}: pasa a la pizarra como lista.`,
+    );
   }
+}
+
+/** Las tareas de las que depende y que aún no están terminadas. */
+export function unfinishedDependencies(state: ClassroomState, task: Task): string[] {
+  return task.dependsOn.filter(
+    (depId) => state.tasks.find((t) => t.id === depId)?.status !== 'terminada',
+  );
 }
 
 /** Los alumnos falsos avanzan su tarea. Al llegar a 100 la entregan para revisión. */
@@ -275,10 +296,7 @@ export function dispatch(draft: ClassroomState, now: number): void {
 
 /** Devuelve por qué una tarea no puede empezar todavía, o null si puede. */
 function waitingReasonFor(state: ClassroomState, task: Task): string | null {
-  const unfinished = task.dependsOn.filter((depId) => {
-    const dep = state.tasks.find((t) => t.id === depId);
-    return dep?.status !== 'terminada';
-  });
+  const unfinished = unfinishedDependencies(state, task);
   if (unfinished.length > 0) return `depende de ${unfinished.join(', ')}`;
 
   const sameZone = state.tasks.find(

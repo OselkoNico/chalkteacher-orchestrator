@@ -16,6 +16,10 @@ interface Props {
   real: RealAgents;
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;
+  /** Abre el archivo en la columna central (de tu copia o de la carpeta de una tarea). */
+  onOpenFile?: (file: { path: string; taskId: string | null; owner: string | null }) => void;
+  /** El archivo abierto ahora en el centro, para marcarlo en la lista. */
+  openPath?: { path: string; taskId: string | null } | null;
 }
 
 interface FileRow {
@@ -24,6 +28,12 @@ interface FileRow {
   touchingAgent: Agent | undefined;
   /** Ya cambiado en una tarea entregada o terminada. */
   changed: boolean;
+  /** Tarea real cuya carpeta tiene la versión con sus cambios (aún sin aprobar). */
+  taskId: string | null;
+  /** «🐧 Pingüino · T3»: quién lo cambió en esa tarea. */
+  owner: string | null;
+  /** Con cambios sin confirmar en tu copia de trabajo. */
+  modified: boolean;
 }
 
 type Tab = 'revisar' | 'proyecto' | 'historial';
@@ -44,6 +54,8 @@ export function ProjectPanel({
   onAnswerPermission,
   real,
   focus = null,
+  onOpenFile,
+  openPath = null,
 }: Props) {
   const [tab, setTab] = useState<Tab>('revisar');
   // Al pedir una revisión desde la pizarra se vuelve a Revisar, aunque estuvieras en otra pestaña.
@@ -72,7 +84,7 @@ export function ProjectPanel({
   const taskFiles = projectFiles(state, state.tasks.filter(mine));
   // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
   const files = real.repoFiles
-    ? mergeRepoFiles(real.repoFiles.files, taskFiles, selected !== undefined)
+    ? mergeRepoFiles(real.repoFiles, taskFiles, selected !== undefined)
     : taskFiles;
   const hidden = real.repoFiles ? real.repoFiles.total - real.repoFiles.files.length : 0;
 
@@ -183,33 +195,60 @@ export function ProjectPanel({
               </p>
             ) : (
               <ul className={styles.files} data-testid="archivos-proyecto">
-                {files.map((file) => (
-                  <li key={file.path} className={styles.file}>
-                    {real.repoFiles ? (
-                      <button
-                        type="button"
-                        className={styles.pathButton}
-                        title={`Abrir ${file.path}`}
-                        onClick={() => real.openFile(file.path)}
-                      >
-                        {file.path}
-                      </button>
-                    ) : (
-                      <span className={styles.path}>{file.path}</span>
-                    )}
-                    {file.touchingAgent ? (
-                      <span title={`Lo está tocando ${file.touchingAgent.name}`}>
-                        ✎ {file.touchingAgent.animal}
-                      </span>
-                    ) : (
-                      file.changed && (
-                        <span className={styles.changed} title="Cambiado">
-                          ✓
+                {files.map((file) => {
+                  const open = openPath?.path === file.path && openPath.taskId === file.taskId;
+                  return (
+                    <li
+                      key={`${file.taskId ?? ''}:${file.path}`}
+                      className={open ? `${styles.file} ${styles.fileOpen}` : styles.file}
+                    >
+                      {real.repoFiles && onOpenFile ? (
+                        <button
+                          type="button"
+                          className={styles.pathButton}
+                          title={
+                            file.taskId
+                              ? `Ver ${file.path} con los cambios de ${file.taskId}`
+                              : `Abrir ${file.path}`
+                          }
+                          aria-current={open ? 'true' : undefined}
+                          onClick={() =>
+                            onOpenFile({ path: file.path, taskId: file.taskId, owner: file.owner })
+                          }
+                        >
+                          {file.path}
+                        </button>
+                      ) : (
+                        <span className={styles.path}>{file.path}</span>
+                      )}
+                      {file.touchingAgent ? (
+                        <span title={`Lo está tocando ${file.touchingAgent.name}`}>
+                          ✎ {file.touchingAgent.animal}
                         </span>
-                      )
-                    )}
-                  </li>
-                ))}
+                      ) : file.taskId ? (
+                        <span
+                          className={styles.changed}
+                          title={`Cambiado en ${file.owner ?? file.taskId}`}
+                        >
+                          ± {file.taskId}
+                        </span>
+                      ) : file.modified ? (
+                        <span
+                          className={styles.modified}
+                          title="Con cambios sin confirmar en tu copia"
+                        >
+                          M
+                        </span>
+                      ) : (
+                        file.changed && (
+                          <span className={styles.changed} title="Cambiado">
+                            ✓
+                          </span>
+                        )
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {hidden > 0 && <p className={styles.empty}>Y {hidden} más que no caben en la lista.</p>}
@@ -416,15 +455,39 @@ function ApprovalNotice({
 }
 
 /**
- * Los archivos reales del repositorio con las marcas de las tareas. Con un
- * alumno elegido, solo los que ha tocado él.
+ * Los archivos reales del repositorio con las marcas de las tareas y de tu
+ * copia de trabajo. Con un alumno elegido, solo los que ha tocado él. Los
+ * archivos nuevos de una tarea sin aprobar también salen, aunque aún no
+ * estén en tu copia.
  */
-function mergeRepoFiles(repoFiles: string[], taskFiles: FileRow[], onlyTasks: boolean): FileRow[] {
+function mergeRepoFiles(
+  repo: { files: string[]; changed: string[] },
+  taskFiles: FileRow[],
+  onlyTasks: boolean,
+): FileRow[] {
+  const modified = new Set(repo.changed);
+  const inRepo = new Set(repo.files);
+  const withMark = (row: FileRow) => ({ ...row, modified: modified.has(row.path) });
+  if (onlyTasks) {
+    return taskFiles
+      .filter((row) => inRepo.has(row.path) || row.changed || row.taskId)
+      .map(withMark);
+  }
   const marks = new Map(taskFiles.map((row) => [row.path, row]));
-  if (onlyTasks) return taskFiles.filter((row) => repoFiles.includes(row.path) || row.changed);
-  return repoFiles.map(
-    (path) => marks.get(path) ?? { path, touchingAgent: undefined, changed: false },
+  const rows = repo.files.map((path) =>
+    withMark(
+      marks.get(path) ?? {
+        path,
+        touchingAgent: undefined,
+        changed: false,
+        taskId: null,
+        owner: null,
+        modified: false,
+      },
+    ),
   );
+  const extra = taskFiles.filter((row) => row.taskId && !inRepo.has(row.path)).map(withMark);
+  return [...rows, ...extra].sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** Los archivos que aparecen en estas tareas, sin repetir y ordenados. */
@@ -432,12 +495,25 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
   const rows = new Map<string, FileRow>();
   for (const task of tasks) {
     const touched = touchedFiles(task);
-    for (const path of task.files) {
-      const row = rows.get(path) ?? { path, touchingAgent: undefined, changed: false };
-      if (task.status === 'en_marcha' && touched.includes(path)) {
-        row.touchingAgent = state.agents.find((a) => a.id === task.agentId);
-      }
+    const agent = state.agents.find((a) => a.id === task.agentId);
+    // Una tarea real sin aprobar tiene su carpeta: ahí están sus cambios de verdad.
+    const ownFolder = task.real && (task.status === 'en_marcha' || task.status === 'en_revision');
+    const paths = new Set([...task.files, ...task.changes.map((c) => c.path)]);
+    for (const path of paths) {
+      const row = rows.get(path) ?? {
+        path,
+        touchingAgent: undefined,
+        changed: false,
+        taskId: null,
+        owner: null,
+        modified: false,
+      };
+      if (task.status === 'en_marcha' && touched.includes(path)) row.touchingAgent = agent;
       if (task.status === 'en_revision' || task.status === 'terminada') row.changed = true;
+      if (ownFolder) {
+        row.taskId = task.id;
+        row.owner = agent ? `${agent.animal} ${agent.name} · ${task.id}` : task.id;
+      }
       rows.set(path, row);
     }
   }
