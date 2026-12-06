@@ -20,7 +20,12 @@ describe('profesor real en el proceso principal', () => {
   });
 
   it('Codex va en solo lectura, con su modelo y el esquema', () => {
-    const config = { provider: 'codex' as const, model: 'gpt-6.2-sol', effort: 'alta' as const };
+    const config = {
+      ...DEFAULT_TEACHER,
+      provider: 'codex' as const,
+      model: 'gpt-6.2-sol',
+      effort: 'alta' as const,
+    };
     const first = teacherCodexArgs(config, null, '/tmp/e.json');
     expect(first).toEqual(expect.arrayContaining(['--sandbox', 'read-only', '-m', 'gpt-6.2-sol']));
     expect(first).toContain('model_reasoning_effort="high"');
@@ -53,7 +58,12 @@ describe('profesor real en el proceso principal', () => {
         });
       },
     });
-    const config = { provider: 'codex' as const, model: 'gpt-6.2-sol', effort: 'media' as const };
+    const config = {
+      ...DEFAULT_TEACHER,
+      provider: 'codex' as const,
+      model: 'gpt-6.2-sol',
+      effort: 'media' as const,
+    };
     const first = await teacher.ask({ config, prompt: 'hola', sessionId: null }, '/repo');
     expect(first.ok).toBe(true);
     expect(first.answer?.reply).toBe('Hola');

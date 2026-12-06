@@ -106,6 +106,14 @@ export const TEACHER_JSON_SCHEMA = {
 
 /** Con qué agente piensa el profesor. Se cambia cuando quieras desde el chat. */
 export const TeacherConfigSchema = z.object({
+  /** El animal que has contratado como profesor (nunca uno de los alumnos). */
+  animal: z.string().min(1).max(8),
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(30)
+    .regex(/^[\p{L} .-]+$/u),
   provider: RealProviderSchema,
   model: z.string().regex(/^[\w.:/[\]-]{1,80}$/, 'Nombre de modelo no válido'),
   effort: EffortSchema,
@@ -114,10 +122,35 @@ export type TeacherConfig = z.infer<typeof TeacherConfigSchema>;
 
 /** El planificador es el modelo caro; los alumnos ejecutan con los baratos. */
 export const DEFAULT_TEACHER: TeacherConfig = {
+  animal: '🦉',
+  name: 'Búho',
   provider: 'claude',
   model: 'opus',
   effort: 'media',
 };
+
+/**
+ * Los animales que puedes contratar como profesor. Al contratar se quitan los
+ * que ya son alumnos: profesor y alumnos nunca se confunden.
+ */
+export const TEACHER_ANIMALS: readonly { animal: string; name: string }[] = [
+  { animal: '🦉', name: 'Búho' },
+  { animal: '🦁', name: 'León' },
+  { animal: '🐻', name: 'Oso' },
+  { animal: '🦅', name: 'Águila' },
+  { animal: '🐘', name: 'Elefante' },
+  { animal: '🦒', name: 'Jirafa' },
+  { animal: '🐙', name: 'Pulpo' },
+  { animal: '🦔', name: 'Erizo' },
+  { animal: '🐺', name: 'Lobo' },
+  { animal: '🦝', name: 'Mapache' },
+];
+
+/** Los que se pueden contratar en esta aula: ninguno que ya sea alumno. */
+export function hireableAnimals(state: ClassroomState) {
+  const taken = new Set(state.agents.map((a) => a.animal));
+  return TEACHER_ANIMALS.filter((t) => !taken.has(t.animal));
+}
 
 /** Sugerencias para el selector de modelo. Se puede escribir cualquier otro. */
 export const TEACHER_MODELS: Record<TeacherConfig['provider'], string[]> = {
@@ -149,16 +182,18 @@ export const TeacherActivitySchema = z.object({ text: z.string().max(300) });
 export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
 
 /** Las instrucciones fijas del profesor. Cortas: se pagan en cada sesión. */
-export const TEACHER_SYSTEM_PROMPT = [
-  'Eres el Profesor Búho de Chalkteacher, un aula donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel.',
-  'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
-  'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
-  'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
-  'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
-  'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
-  'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
-  'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
-].join('\n');
+export function teacherSystemPrompt(name: string): string {
+  return [
+    `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
+    'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
+    'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
+    'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
+    'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
+    'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
+    'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
+  ].join('\n');
+}
 
 /** El aula resumida para el modelo: quién hay, qué hacen y qué zonas están ocupadas. */
 export function classroomContext(state: ClassroomState): string {
@@ -250,4 +285,9 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   if (agent) return `${agent.animal} ${agent.name}`;
   const provider = state.providers.find((p) => p.id === ficha.providerId);
   return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
+}
+
+/** «Profesor León». Sin profesor contratado (la demo), el búho de siempre. */
+export function teacherTitle(config: Pick<TeacherConfig, 'name'> | null): string {
+  return `Profesor ${config?.name ?? 'Búho'}`;
 }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { LiveEvent } from '../../src/core/live';
 import {
   TEACHER_JSON_SCHEMA,
-  TEACHER_SYSTEM_PROMPT,
+  teacherSystemPrompt,
   TeacherReplySchema,
   type TeacherAsk,
   type TeacherConfig,
@@ -46,7 +46,7 @@ export function teacherClaudeArgs(config: TeacherConfig, sessionId: string | nul
     '--strict-mcp-config',
     '--disable-slash-commands',
     '--system-prompt',
-    TEACHER_SYSTEM_PROMPT,
+    teacherSystemPrompt(config.name),
     '--json-schema',
     JSON.stringify(TEACHER_JSON_SCHEMA),
   ];
@@ -105,7 +105,7 @@ export function createTeacher(deps: TeacherDeps) {
       await writeFile(schemaFile, JSON.stringify(TEACHER_JSON_SCHEMA));
       args = teacherCodexArgs(config, sessionId, schemaFile);
       // Codex no tiene opción de instrucciones de sistema: van al principio de la sesión.
-      if (!sessionId) prompt = `${TEACHER_SYSTEM_PROMPT}\n\n${prompt}`;
+      if (!sessionId) prompt = `${teacherSystemPrompt(config.name)}\n\n${prompt}`;
     }
 
     const outcome = await (deps.run ?? runCli)({

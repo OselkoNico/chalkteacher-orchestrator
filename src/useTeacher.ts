@@ -3,7 +3,6 @@ import type { Action } from './core/engine';
 import { formatTokens } from './core/live';
 import {
   buildTeacherPrompt,
-  DEFAULT_TEACHER,
   fichaToInput,
   TeacherActivitySchema,
   TeacherConfigSchema,
@@ -36,7 +35,12 @@ export function useTeacher(
   say: (lines: TeacherLine[]) => void,
 ) {
   const bridge = desktopBridge();
-  const [config, setConfigState] = useState<TeacherConfig>(DEFAULT_TEACHER);
+  /** El profesor contratado. null: aún no has contratado a ninguno (o estás en el navegador). */
+  const [config, setConfigState] = useState<TeacherConfig | null>(null);
+  /** Ya se sabe si hay profesor contratado (la primera lectura ha llegado). */
+  const [known, setKnown] = useState(false);
+  /** Estás eligiendo profesor otra vez (contratar a otro). */
+  const [hiring, setHiring] = useState(false);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [ready, setReady] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -48,33 +52,48 @@ export function useTeacher(
 
   useEffect(() => {
     if (!bridge) return;
-    bridge.getTeacherConfig().then(
-      (saved) => {
-        const parsed = TeacherConfigSchema.safeParse(saved);
-        if (parsed.success) setConfigState(parsed.data);
-      },
-      (error: unknown) => console.error('No se pudo leer el agente del profesor', error),
-    );
+    bridge
+      .getTeacherConfig()
+      .then(
+        (saved) => {
+          const parsed = TeacherConfigSchema.safeParse(saved);
+          if (parsed.success) setConfigState(parsed.data);
+        },
+        (error: unknown) => console.error('No se pudo leer el profesor contratado', error),
+      )
+      .finally(() => setKnown(true));
     return bridge.onTeacherActivity((message) => {
       const parsed = TeacherActivitySchema.safeParse(message);
       if (parsed.success) setActivity(parsed.data.text);
     });
   }, [bridge]);
 
-  const available = bridge !== undefined && repo !== null;
+  /** Hay que contratar profesor: en la app, sin ninguno contratado o eligiendo otro. */
+  const mustHire = bridge !== undefined && known && (config === null || hiring);
+  const available = bridge !== undefined && repo !== null && config !== null && !mustHire;
 
   const setConfig = useCallback(
     (next: TeacherConfig) => {
       const parsed = TeacherConfigSchema.safeParse(next);
       if (!parsed.success || !bridge) return;
+      const hired = config === null || hiring || parsed.data.animal !== config.animal;
       setConfigState(parsed.data);
+      setHiring(false);
+      if (hired) {
+        say([
+          {
+            from: 'profesor',
+            text: `¡Gracias por contratarme, director! Soy el Profesor ${parsed.data.name}. Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.`,
+          },
+        ]);
+      }
       // Otra IA u otro modelo no puede seguir la sesión anterior; la ficha se conserva.
       session.current = null;
       bridge.setTeacherConfig(parsed.data).catch((error: unknown) => {
         console.error('No se pudo guardar el agente del profesor', error);
       });
     },
-    [bridge],
+    [bridge, config, hiring, say],
   );
 
   const forget = useCallback(() => {
@@ -118,7 +137,7 @@ export function useTeacher(
 
   const ask = useCallback(
     async (text: string) => {
-      if (!bridge) return;
+      if (!bridge || !config) return;
       const mine = ++turn.current;
       setThinking(true);
       setActivity(null);
@@ -180,6 +199,10 @@ export function useTeacher(
 
   return {
     available,
+    mustHire,
+    hiring,
+    /** Vuelve a la pantalla de contratar (o la cierra si ya hay profesor). */
+    setHiring,
     config,
     setConfig,
     ficha,

@@ -62,8 +62,9 @@ export interface DesktopBridge {
     sessionId: string | null;
   }): Promise<TeacherResult>;
   stopTeacher(): Promise<void>;
-  /** Con qué agente piensa el profesor (se guarda entre sesiones). */
-  getTeacherConfig(): Promise<TeacherConfig>;
+  /** El profesor contratado: animal, IA, modelo y esfuerzo (se guarda entre sesiones). */
+  /** null: todavía no has contratado profesor. */
+  getTeacherConfig(): Promise<TeacherConfig | null>;
   setTeacherConfig(config: TeacherConfig): Promise<void>;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
