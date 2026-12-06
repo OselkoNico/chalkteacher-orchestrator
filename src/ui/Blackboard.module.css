@@ -194,3 +194,18 @@
   font-family: var(--letra-tiza);
   font-size: 15px;
 }
+
+.card[data-clicable] {
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.card[data-clicable]:hover {
+  background: rgb(255 255 255 / 7%);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

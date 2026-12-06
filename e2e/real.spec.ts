@@ -119,6 +119,13 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
 
   await expect(page.getByTestId('consumo')).toContainText('Codex');
 
+  // Desde la pizarra, la ficha en revisión lleva a su revisión, aunque el panel esté en otra pestaña.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByRole('button', { name: /^Pizarra/ }).click();
+  await page.getByTestId('tarea-T6').click();
+  await expect(page.getByRole('tab', { name: /Revisar/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(review).toBeVisible();
+
   await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
   await expect(review).toHaveCount(0);
   const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);

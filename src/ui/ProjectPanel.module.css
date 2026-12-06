@@ -278,3 +278,9 @@
 .pathButton:hover {
   color: var(--tiza-azul);
 }
+
+/* La revisión a la que te ha llevado la pizarra se ilumina un momento. */
+.review[data-resaltada] {
+  box-shadow: var(--brillo);
+  transition: box-shadow 300ms ease;
+}

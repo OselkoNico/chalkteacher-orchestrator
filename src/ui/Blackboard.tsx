@@ -7,7 +7,14 @@ import styles from './Blackboard.module.css';
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 /** La pizarra: una sección por IA, con una columna por estado. */
-export function Blackboard({ classroom }: { classroom: Classroom }) {
+export function Blackboard({
+  classroom,
+  onReview,
+}: {
+  classroom: Classroom;
+  /** Lleva a la revisión de una tarea entregada. */
+  onReview?: (taskId: string) => void;
+}) {
   const { state, addProvider } = classroom;
   const [newProvider, setNewProvider] = useState('');
 
@@ -50,7 +57,13 @@ export function Blackboard({ classroom }: { classroom: Classroom }) {
                       {STATUS_LABELS[status]} <span className={styles.count}>{tasks.length}</span>
                     </h3>
                     {tasks.map((task) => (
-                      <TaskCard key={task.id} task={task} state={state} classroom={classroom} />
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        state={state}
+                        classroom={classroom}
+                        onReview={onReview}
+                      />
                     ))}
                   </div>
                 );
@@ -85,16 +98,30 @@ function TaskCard({
   task,
   state,
   classroom,
+  onReview,
 }: {
   task: Task;
   state: ClassroomState;
   classroom: Classroom;
+  onReview: ((taskId: string) => void) | undefined;
 }) {
+  const reviewable = task.status === 'en_revision' && onReview !== undefined;
   const worker = state.agents.find((a) => a.id === (task.agentId ?? task.assignedAgentId));
   const provider = state.providers.find((p) => p.id === (worker?.providerId ?? task.providerId));
 
   return (
-    <article className={styles.card} data-testid={`tarea-${task.id}`} data-status={task.status}>
+    <article
+      className={styles.card}
+      data-testid={`tarea-${task.id}`}
+      data-status={task.status}
+      data-clicable={reviewable || undefined}
+      title={reviewable ? 'Ir a la revisión' : undefined}
+      onClick={(event) => {
+        // Los botones de la ficha hacen lo suyo; el resto de la ficha lleva a la revisión.
+        if (!reviewable || (event.target as HTMLElement).closest('button')) return;
+        onReview(task.id);
+      }}
+    >
       <header className={styles.cardHead}>
         <strong>{task.id}</strong> {task.title}
       </header>
@@ -139,9 +166,16 @@ function TaskCard({
         </button>
       )}
       {task.status === 'en_revision' && (
-        <button type="button" onClick={() => classroom.approve(task.id)}>
-          Aprobar
-        </button>
+        <div className={styles.cardActions}>
+          {reviewable && (
+            <button type="button" onClick={() => onReview(task.id)}>
+              Revisar →
+            </button>
+          )}
+          <button type="button" onClick={() => classroom.approve(task.id)}>
+            Aprobar
+          </button>
+        </div>
       )}
     </article>
   );
