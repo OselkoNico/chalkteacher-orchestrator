@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Avatar } from './Avatar';
 import { touchedFiles } from '../core/engine';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
@@ -30,7 +31,7 @@ interface FileRow {
   changed: boolean;
   /** Tarea real cuya carpeta tiene la versión con sus cambios (aún sin aprobar). */
   taskId: string | null;
-  /** «🐧 Pingüino · T3»: quién lo cambió en esa tarea. */
+  /** «Mapache · T3»: quién lo cambió en esa tarea. */
   owner: string | null;
   /** Con cambios sin confirmar en tu copia de trabajo. */
   modified: boolean;
@@ -124,7 +125,7 @@ export function ProjectPanel({
       >
         {selected && (
           <p className={styles.filter}>
-            <span aria-hidden="true">{selected.animal}</span> Solo el trabajo de {selected.name}
+            <Avatar animal={selected.animal} size={20} /> Solo el trabajo de {selected.name}
           </p>
         )}
 
@@ -144,9 +145,10 @@ export function ProjectPanel({
                 {asking.map((task) => (
                   <div key={task.id} className={styles.asking}>
                     <p className={styles.askingHead}>
-                      <span aria-hidden="true">
-                        {state.agents.find((a) => a.id === task.agentId)?.animal}
-                      </span>{' '}
+                      <Avatar
+                        animal={state.agents.find((a) => a.id === task.agentId)?.animal ?? ''}
+                        size={20}
+                      />{' '}
                       <strong>{task.id}</strong> {task.title}
                     </p>
                     <PermissionBox task={task} onAnswer={onAnswerPermission} />
@@ -223,7 +225,7 @@ export function ProjectPanel({
                       )}
                       {file.touchingAgent ? (
                         <span title={`Lo está tocando ${file.touchingAgent.name}`}>
-                          ✎ {file.touchingAgent.animal}
+                          ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
                         </span>
                       ) : file.taskId ? (
                         <span
@@ -299,7 +301,8 @@ function TaskBlock({
     <article className={styles.task} data-testid={`panel-${task.id}`}>
       {!bare && (
         <header className={styles.taskHead}>
-          <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
+          {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
+          {task.title}
         </header>
       )}
       {task.description && <p className={styles.description}>{task.description}</p>}
@@ -347,7 +350,8 @@ function ReviewItem({
     <div className={styles.review} data-testid={`revision-${task.id}`}>
       <details open>
         <summary className={styles.reviewHead}>
-          <span aria-hidden="true">{agent?.animal}</span> <strong>{task.id}</strong> {task.title}
+          {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
+          {task.title}
           <span className={styles.tag}>en revisión</span>
         </summary>
         {task.real ? (
@@ -512,7 +516,7 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
       if (task.status === 'en_revision' || task.status === 'terminada') row.changed = true;
       if (ownFolder) {
         row.taskId = task.id;
-        row.owner = agent ? `${agent.animal} ${agent.name} · ${task.id}` : task.id;
+        row.owner = agent ? `${agent.name} · ${task.id}` : task.id;
       }
       rows.set(path, row);
     }

@@ -309,7 +309,7 @@ export function classroomContext(state: ClassroomState): string {
   const agents = state.agents.map((agent) => {
     const task = state.tasks.find((t) => t.id === agent.currentTaskId);
     const busy = task ? `ocupado con ${task.id} en zona ${task.zone}` : 'libre';
-    return `- ${agent.id}: ${agent.animal} ${agent.name}, IA ${agent.providerId}, ${agent.real ? 'real' : 'simulado'}, ${busy}`;
+    return `- ${agent.id}: ${agent.name}, IA ${agent.providerId}, ${agent.real ? 'real' : 'simulado'}, ${busy}`;
   });
   const open = state.tasks
     .filter((t) => !t.archived && t.status !== 'terminada')
@@ -447,10 +447,10 @@ export function isLocalCommand(text: string): boolean {
   );
 }
 
-/** «🦊 Zorro» o «el primero libre de Claude», para enseñar en la ficha. */
+/** «Zorro» o «el primero libre de Claude», para enseñar en la ficha. */
 export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
-  if (agent) return `${agent.animal} ${agent.name}`;
+  if (agent) return `${agent.name}`;
   const provider = state.providers.find((p) => p.id === ficha.providerId);
   return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
 }
@@ -484,5 +484,6 @@ export function emptyClassroom(state: ClassroomState): ClassroomState {
     log: [],
     nextTaskNumber: 1,
     nextLogId: 1,
+    studentOrder: {},
   };
 }

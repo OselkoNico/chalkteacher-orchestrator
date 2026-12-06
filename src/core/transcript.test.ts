@@ -33,7 +33,7 @@ describe('transcripción del alumno', () => {
 
   it('edita los archivos según avanza y termina con las pruebas', () => {
     const state = createDemoClassroom(T0);
-    const half = studentTranscript(ticks(state, 5), 'codex-1'); // Tortuga va por el 50 %.
+    const half = studentTranscript(ticks(state, 5), 'codex-1'); // Capibara va por el 50 %.
     expect(tools(half, 'Editar')).toEqual(['src/portada/Hero.tsx', 'src/portada/textos.ts']);
     expect(tools(half, 'Terminal')).toEqual([]);
 

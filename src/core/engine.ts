@@ -1,4 +1,5 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './live';
+import { nextStudentAnimal, studentCatalog } from './avatars';
 import { neverAllowed } from './permissions';
 import {
   NewProviderInputSchema,
@@ -26,7 +27,8 @@ export type Action =
   | { type: 'realActivity'; now: number; taskId: string; event: unknown }
   | { type: 'realFinished'; now: number; taskId: string; result: unknown }
   | { type: 'answerPermission'; now: number; taskId: string; allow: boolean }
-  | { type: 'archive'; now: number; taskIds: string[] };
+  | { type: 'archive'; now: number; taskIds: string[] }
+  | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
 
 /** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
 export const MAX_LOG_ENTRIES = 200;
@@ -36,6 +38,9 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
   const draft = structuredClone(state);
 
   switch (action.type) {
+    case 'setStudentOrder':
+      setStudentOrder(draft, action.providerId, action.order);
+      break;
     case 'tick':
       releaseScheduledTasks(draft, action.now);
       advanceRunningTasks(draft, action.now);
@@ -176,7 +181,29 @@ function approveTask(draft: ClassroomState, taskId: string, now: number): void {
 }
 
 const PROVIDER_COLORS = ['#c9a0dc', '#f4a259', '#8ecae6', '#ffd166', '#ef8a8a', '#a7c957'];
-const ANIMALS = ['🦊', '🐢', '🐧', '🐨', '🐼', '🦔', '🐸', '🐙'];
+
+/**
+ * Elige qué animales salen como alumnos de una IA y en qué orden. Solo cambia
+ * el retrato y el nombre de cada pupitre: ni su modelo, ni sus tareas.
+ * Tiene que haber al menos tantos como alumnos tiene esa IA.
+ */
+function setStudentOrder(draft: ClassroomState, providerId: string, order: string[]): void {
+  const catalog = studentCatalog(providerId);
+  const seats = draft.agents.filter((a) => a.providerId === providerId);
+  const valid =
+    new Set(order).size === order.length &&
+    order.length <= 30 &&
+    order.length >= seats.length &&
+    order.every((id) => catalog.some((c) => c.id === id));
+  if (!valid) return;
+  draft.studentOrder[providerId] = [...order];
+  seats.forEach((agent, i) => {
+    const pick = catalog.find((c) => c.id === order[i]);
+    if (!pick) return;
+    agent.animal = pick.id;
+    agent.name = pick.name;
+  });
+}
 
 function addProvider(draft: ClassroomState, input: unknown, now: number): void {
   const parsed = NewProviderInputSchema.safeParse(input);
@@ -189,7 +216,8 @@ function addProvider(draft: ClassroomState, input: unknown, now: number): void {
   draft.providers.push({ id, name, color });
 
   // Cada IA nueva llega con un alumno falso para poder probarla.
-  const animal = ANIMALS[draft.agents.length % ANIMALS.length] ?? '🐾';
+  // Su retrato sale del catálogo de esa IA (o de cualquiera, si no tiene uno propio).
+  const animal = nextStudentAnimal(draft, id).id;
   draft.agents.push({
     id: `${id}-1`,
     name: `${name} 1`,

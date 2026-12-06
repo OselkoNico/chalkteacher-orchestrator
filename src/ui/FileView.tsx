@@ -11,7 +11,7 @@ export interface OpenedFile {
   path: string;
   /** null: tu copia de trabajo. Si no, la carpeta de esa tarea real. */
   taskId: string | null;
-  /** Quién lo cambió, para decirlo en la cabecera («🐧 Pingüino · T3»). */
+  /** Quién lo cambió, para decirlo en la cabecera («Mapache · T3»). */
   owner: string | null;
   /** Cambia en cada clic: volver a pulsar el mismo archivo lo recarga. */
   at: number;

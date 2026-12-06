@@ -104,7 +104,7 @@ describe('reparto de tareas', () => {
     expect(task(s, 'T1').status).toBe('en_marcha');
     expect(task(s, 'T2').status).toBe('bloqueada');
     expect(task(s, 'T2').waitingReason).toContain('login');
-    // Pingüino está libre, pero no se le despierta.
+    // Mapache está libre, pero no se le despierta.
     expect(agent(s, 'codex-2').wakeCount).toBe(0);
   });
 
@@ -260,10 +260,10 @@ describe('estado de cada alumno', () => {
     expect(agentStatus(state, agent(state, 'codex-1'))).toBe('trabajando');
     expect(agentStatus(state, agent(state, 'codex-2'))).toBe('libre');
 
-    state = ticks(state, 12); // Tortuga entrega T1.
+    state = ticks(state, 12); // Capibara entrega T1.
     expect(agentStatus(state, agent(state, 'codex-1'))).toBe('para_revisar');
 
-    // Una tarea asignada a Pingüino que depende de otra sin terminar.
+    // Una tarea asignada a Mapache que depende de otra sin terminar.
     state = run(state, {
       type: 'createTask',
       now: T0 + 20_000,

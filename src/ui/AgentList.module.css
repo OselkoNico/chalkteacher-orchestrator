@@ -38,8 +38,9 @@
 }
 
 .owl {
-  width: 38px;
-  height: 38px;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
   display: grid;
   place-items: center;
   border-radius: 10px;
@@ -152,6 +153,23 @@
   color: var(--texto-tenue);
 }
 
+.heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick {
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--tiza-amarilla);
+  border-color: rgb(244 224 122 / 35%);
+}
+
+.pick[aria-current='page'] {
+  background: rgb(244 224 122 / 10%);
+}
+
 .seats {
   list-style: none;
   margin: 0;
@@ -183,16 +201,14 @@
   box-shadow: inset 2px 0 0 var(--ia);
 }
 
+/* El retrato del alumno, sin marco: ya trae su fondo transparente. */
 .avatar {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
-  background: var(--superficie-2);
-  border: 1px solid var(--linea-2);
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .name-row {

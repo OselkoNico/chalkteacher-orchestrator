@@ -187,17 +187,17 @@ async function mockBridge(page: Page) {
   });
 }
 
-/** Pingüino pasa a real y el profesor le apunta una tarea de login. */
+/** Mapache pasa a real y el profesor le apunta una tarea de login. */
 async function realTaskForPenguin(page: Page) {
   await page.goto('/');
 
-  // Pingüino (Codex, libre) pasa a ser real.
-  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  // Mapache (Codex, libre) pasa a ser real.
+  await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   await expect(page.getByTestId('modo-alumno')).toContainText('Listo para trabajar de verdad');
   await page.getByTestId('modo-alumno').getByRole('button', { name: 'Real' }).click();
   await expect(page.getByTestId('modo-alumno')).toContainText('Codex CLI 0.174.0 · gpt-6.2-sol');
 
-  // El profesor apunta una tarea para Codex; Tortuga está ocupada, así que la coge Pingüino.
+  // El profesor apunta una tarea para Codex; Capibara está ocupada, así que la coge Mapache.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
   const input = page.getByLabel('Mensaje para el profesor');
   await expect(page.getByTestId('profesor-simulado')).toHaveCount(0);
@@ -211,7 +211,7 @@ async function realTaskForPenguin(page: Page) {
     () => (window as unknown as { __teacher: { prompt: string }[] }).__teacher,
   );
   expect(asked).toHaveLength(1);
-  expect(asked[0]?.prompt).toContain('codex-2: 🐧 Pingüino, IA codex, real, libre');
+  expect(asked[0]?.prompt).toContain('codex-2: Mapache, IA codex, real, libre');
 }
 
 test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su diff', async ({
@@ -220,7 +220,7 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await mockBridge(page);
   await realTaskForPenguin(page);
 
-  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   const transcript = page.getByTestId('transcripcion');
   await expect(transcript).toContainText('He arreglado el login con Enter.');
   await expect(transcript).toContainText('src/login.ts');
@@ -262,7 +262,7 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   // La petición sale en el panel, en su sesión y en su ficha; no en el chat del profesor.
   const panel = page.getByTestId('panel-permisos');
   await expect(panel).toContainText('npm ci');
-  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   await expect(page.getByTestId('transcripcion')).toContainText('Pide permiso para');
   await expect(page.getByTestId('pupitres')).toContainText('Esperando');
 
@@ -470,7 +470,7 @@ test('un archivo de Proyecto se abre en el centro, se edita, enseña sus cambios
   await expect(view.locator('.cm-deletedChunk')).toHaveCount(0);
 
   // Al elegir un alumno en la barra, el archivo se aparta y vuelve con su botón.
-  await page.getByRole('button', { name: 'Pupitre 3: Pingüino' }).click();
+  await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   await expect(view).toBeHidden();
   await page.getByRole('button', { name: 'login.ts' }).click();
   await expect(view).toBeVisible();

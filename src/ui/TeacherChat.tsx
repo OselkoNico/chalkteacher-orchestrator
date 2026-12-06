@@ -3,7 +3,7 @@ import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import type { TaskDraft } from '../core/teacherBot';
 import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
-import { ChalkAnimal } from './ChalkAnimal';
+import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
 import styles from './TeacherChat.module.css';
@@ -79,7 +79,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
           >
             {message.from === 'profesor' && (
               <span className={styles.avatar}>
-                <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
+                <Avatar animal={config?.animal ?? 'buho'} size={28} />
               </span>
             )}
             <div className={styles.bubble}>
@@ -100,7 +100,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
         {teacher?.thinking && (
           <li className={styles.teacher} data-testid="profesor-pensando">
             <span className={styles.avatar}>
-              <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
+              <Avatar animal={config?.animal ?? 'buho'} size={28} />
             </span>
             <div className={styles.bubble}>
               <p className={`${styles.text} ${styles.thinking}`}>

@@ -10,7 +10,7 @@ function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
   return actions.reduce(reducer, state);
 }
 
-/** Aula vacía con Tortuga (Codex) como alumna real y una tarea para ella. */
+/** Aula vacía con Capibara (Codex) como alumna real y una tarea para ella. */
 function realClassroom(): ClassroomState {
   return run(
     createEmptyClassroom(),

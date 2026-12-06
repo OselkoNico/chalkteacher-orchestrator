@@ -15,7 +15,7 @@ export function createEmptyClassroom(): ClassroomState {
       {
         id: 'claude-1',
         name: 'Zorro',
-        animal: '🦊',
+        animal: 'zorro',
         color: '#f0a07a',
         providerId: 'claude',
         model: 'Opus (simulado)',
@@ -27,8 +27,8 @@ export function createEmptyClassroom(): ClassroomState {
       },
       {
         id: 'codex-1',
-        name: 'Tortuga',
-        animal: '🐢',
+        name: 'Capibara',
+        animal: 'capibara',
         color: '#8fd3b6',
         providerId: 'codex',
         model: 'Codex (simulado)',
@@ -40,8 +40,8 @@ export function createEmptyClassroom(): ClassroomState {
       },
       {
         id: 'codex-2',
-        name: 'Pingüino',
-        animal: '🐧',
+        name: 'Mapache',
+        animal: 'mapache',
         color: '#9cc5f0',
         providerId: 'codex',
         model: 'Codex (simulado)',
@@ -56,6 +56,7 @@ export function createEmptyClassroom(): ClassroomState {
     log: [],
     nextTaskNumber: 1,
     nextLogId: 1,
+    studentOrder: {},
   };
 }
 
