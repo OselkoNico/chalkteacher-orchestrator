@@ -127,6 +127,8 @@ async function mockBridge(page: Page) {
                     budget: 'medio',
                     providerId: 'codex',
                     assignedAgentId: null,
+                    destination: localStorage.getItem('destino') ?? 'pizarra',
+                    scheduledAt: null,
                   },
                 },
               }),
@@ -276,16 +278,15 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
 
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
   const settings = page.getByTestId('ajustes-profesor');
+  // Un profesor por proyecto: en su rueda no se contrata a otro, solo se cambia con qué piensa.
+  await expect(settings.getByRole('button', { name: /Oso/ })).toHaveCount(0);
   await settings.getByLabel('IA del profesor').selectOption('claude');
-  await expect(settings.getByTestId('aviso-ia')).toContainText('recuerdos no se pierden');
-  await settings.getByRole('button', { name: /Oso/ }).click();
-  await expect(settings.getByTestId('aviso-profesor')).toContainText('el chat empieza de cero');
-  await settings.getByRole('button', { name: 'Contratar al Profesor Oso' }).click();
-
-  // Otro profesor, chat nuevo: un solo saludo, el suyo.
-  await expect(chat).toContainText('Soy el Profesor Oso');
-  await expect(chat).not.toContainText('Profesor León');
-  await expect(chat.locator('li')).toHaveCount(1);
+  await expect(settings.getByTestId('aviso-ia')).toContainText(
+    'la conversación en curso empieza de nuevo',
+  );
+  await settings.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(chat).toContainText('Soy el Profesor León');
+  await expect(page.getByRole('button', { name: /Profesor León/ })).toBeVisible();
 
   // La memoria se ordena en los mismos ajustes.
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
@@ -302,6 +303,20 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
     model: 'gpt-6.2-astra',
     effort: 'alta',
   });
-  expect(sent[1]?.config).toMatchObject({ animal: 'oso', provider: 'claude', model: 'opus' });
+  expect(sent[1]?.config).toMatchObject({ animal: 'leon', provider: 'claude', model: 'opus' });
   expect(sent[2]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
+});
+
+test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('destino', 'baul'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Una idea para más adelante: login con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('baúl de ideas');
+  await page.getByRole('button', { name: 'Guardar en el baúl de ideas' }).click();
+  await expect(page.getByTestId('chat')).toContainText('Guardada en el baúl de ideas como T6');
+  await page.getByRole('button', { name: /Baúl de ideas/ }).click();
+  await expect(page.getByText('Arreglar el login')).toBeVisible();
 });

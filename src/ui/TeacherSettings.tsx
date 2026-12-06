@@ -45,14 +45,9 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
     return { ...DEFAULT_TEACHER, animal: first };
   });
   const models = withCurrent(teacher.models[draft.provider], draft.model);
-  const otherAnimal = current !== null && draft.animal !== current.animal;
   const otherAi = current !== null && draft.provider !== current.provider;
   const changed =
-    current === null ||
-    otherAnimal ||
-    otherAi ||
-    draft.model !== current.model ||
-    draft.effort !== current.effort;
+    current === null || otherAi || draft.model !== current.model || draft.effort !== current.effort;
 
   function pickProvider(provider: TeacherConfig['provider']) {
     const list = teacher.models[provider];
@@ -80,20 +75,32 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           leer el repositorio.
         </p>
 
-        <fieldset className={styles.animals}>
-          <legend>{current ? 'Profesor' : 'Candidatos'}</legend>
-          {hireable.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              aria-pressed={draft.animal === h.id}
-              onClick={() => setDraft({ ...draft, animal: h.id })}
-            >
-              <ChalkAnimal animal={h.id} size={34} />
-              <span>{h.name}</span>
-            </button>
-          ))}
-        </fieldset>
+        {current ? (
+          <div className={styles.current}>
+            <span className={styles.portrait}>
+              <ChalkAnimal animal={current.animal} size={40} />
+            </span>
+            <span>
+              Es el profesor de {project}. Cada proyecto tiene el suyo, con su memoria; aquí solo
+              cambias con qué piensa.
+            </span>
+          </div>
+        ) : (
+          <fieldset className={styles.animals}>
+            <legend>Candidatos</legend>
+            {hireable.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                aria-pressed={draft.animal === h.id}
+                onClick={() => setDraft({ ...draft, animal: h.id })}
+              >
+                <ChalkAnimal animal={h.id} size={34} />
+                <span>{h.name}</span>
+              </button>
+            ))}
+          </fieldset>
+        )}
 
         <div className={styles.row}>
           <label>
@@ -143,15 +150,9 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           Para planificar conviene un modelo potente: los alumnos ejecutan con modelos más baratos.
         </p>
 
-        {otherAnimal && (
-          <p className={styles.warning} role="status" data-testid="aviso-profesor">
-            Contratarás al Profesor {animalName(draft.animal)} en lugar del {teacherTitle(current)}:
-            el chat empieza de cero. Los recuerdos se quedan, porque son tuyos y de este proyecto.
-          </p>
-        )}
-        {!otherAnimal && otherAi && (
+        {otherAi && (
           <p className={styles.warning} role="status" data-testid="aviso-ia">
-            Cambiar de IA empieza una conversación nueva con el profesor. Sus recuerdos no se
+            Al cambiar de IA, la conversación en curso empieza de nuevo. Sus recuerdos no se
             pierden: los guarda Chalkteacher y se los da a la nueva IA al empezar.
           </p>
         )}
@@ -165,15 +166,13 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           <button
             type="button"
             className={styles.primary}
-            disabled={!changed || hireable.length === 0}
+            disabled={!changed || (current === null && hireable.length === 0)}
             onClick={() => {
               teacher.setConfig(draft);
               onClose();
             }}
           >
-            {current && !otherAnimal
-              ? 'Guardar cambios'
-              : `Contratar al Profesor ${animalName(draft.animal)}`}
+            {current ? 'Guardar cambios' : `Contratar al Profesor ${animalName(draft.animal)}`}
           </button>
         </div>
 

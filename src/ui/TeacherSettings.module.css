@@ -167,3 +167,23 @@
   line-height: 1.5;
   color: var(--texto);
 }
+
+.current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--texto-suave);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.portrait {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--linea-2);
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--pizarra), var(--pizarra-oscura));
+}
