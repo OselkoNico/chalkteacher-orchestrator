@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { legacyAnimal } from './avatars';
 import { PermissionSchema } from './permissions';
 
 /**
@@ -67,7 +68,8 @@ export type Provider = z.infer<typeof ProviderSchema>;
 export const AgentSchema = z.object({
   id: z.string(),
   name: z.string(),
-  animal: z.string(),
+  /** El retrato del alumno (src/core/avatars.ts). Los emojis de antes se traducen. */
+  animal: z.string().transform(legacyAnimal),
   color: z.string(),
   providerId: z.string(),
   model: z.string(),
@@ -155,6 +157,11 @@ export const ClassroomStateSchema = z.object({
   log: z.array(LogEntrySchema).max(1000),
   nextTaskNumber: z.number().int().min(1),
   nextLogId: z.number().int().min(1),
+  /**
+   * Por cada IA, qué animales de su catálogo salen como alumnos y en qué orden:
+   * el primer pupitre de esa IA lleva el primero, y así. Solo es estético.
+   */
+  studentOrder: z.record(z.string(), z.array(z.string().max(40)).max(30)).default({}),
 });
 export type ClassroomState = z.infer<typeof ClassroomStateSchema>;
 

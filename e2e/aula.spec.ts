@@ -58,13 +58,13 @@ test.describe('aula', () => {
 
   test('al pulsar un alumno se ve lo que hace y se le puede escribir', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Pupitre 2: Tortuga' }).click();
+    await page.getByRole('button', { name: 'Pupitre 2: Capibara' }).click();
     const transcript = page.getByTestId('transcripcion');
     await expect(transcript).toContainText('Empiezo T1');
     await expect(transcript).toContainText('src/portada/Hero.tsx');
     await expect(page.getByTestId('trabajando')).toBeVisible();
 
-    const input = page.getByLabel('Mensaje para Tortuga');
+    const input = page.getByLabel('Mensaje para Capibara');
     await input.fill('Usa frases cortas');
     await input.press('Enter');
     await expect(transcript.locator('[data-from="tu"]')).toHaveText('Usa frases cortas');
@@ -104,6 +104,33 @@ test.describe('aula', () => {
     await page.getByPlaceholder('p. ej. OpenCode').fill('OpenCode');
     await page.getByRole('button', { name: 'Añadir', exact: true }).click();
     await expect(page.getByTestId('seccion-opencode')).toBeVisible();
+  });
+
+  test('cada IA tiene su catálogo de retratos y se elige quién sale y en qué orden', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    // Los retratos son imágenes del propio repositorio, ya cargadas.
+    const owl = page.locator('img[data-avatar="buho"]').first();
+    await expect(owl).toBeVisible();
+    expect(await owl.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
+    await expect(page.getByTestId('alumno-codex-1').locator('img')).toHaveAttribute(
+      'data-avatar',
+      'capibara',
+    );
+
+    await page.getByRole('button', { name: 'Elegir', exact: true }).click();
+    const codex = page.getByTestId('orden-codex');
+    await expect(codex.getByRole('listitem')).toHaveCount(10);
+    await codex.getByRole('button', { name: 'Bajar Capibara' }).click();
+    await expect(page.getByRole('button', { name: 'Pupitre 2: Mapache' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pupitre 3: Capibara' })).toBeVisible();
+    // Uno de fuera entra en la lista y, subiéndolo, se sienta en el primer pupitre de Codex.
+    await codex.getByRole('button', { name: 'Quitar Gato' }).click();
+    await codex.getByRole('button', { name: 'Añadir Gato' }).click();
+    for (let i = 0; i < 9; i++) await codex.getByRole('button', { name: 'Subir Gato' }).click();
+    await expect(page.getByRole('button', { name: 'Pupitre 2: Gato' })).toBeVisible();
+    await expect(codex.getByRole('button', { name: 'Subir Gato' })).toBeDisabled();
   });
 
   test('la página no tiene errores de consola ni de CSP', async ({ page }) => {

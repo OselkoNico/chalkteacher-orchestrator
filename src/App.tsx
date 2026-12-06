@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { Avatar } from './ui/Avatar';
 import styles from './App.module.css';
 import { useClassroom } from './useClassroom';
 import type { Teacher } from './useTeacher';
@@ -12,6 +13,7 @@ import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
 import { FileView, type OpenedFile } from './ui/FileView';
+import { StudentPicker } from './ui/StudentPicker';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
@@ -87,7 +89,8 @@ export function App() {
   const { teacher } = classroom;
   /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
   const settings = teacher.mustHire || (view === 'ajustes' && teacher.config !== null);
-  const current: View = settings ? 'ajustes' : student || boardView ? view : 'profesor';
+  const picking = !settings && view === 'alumnos';
+  const current: View = settings ? 'ajustes' : student || boardView || picking ? view : 'profesor';
   const onBoard = boardView !== undefined;
   const panelVisible = showPanel && !onBoard;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
@@ -133,9 +136,11 @@ export function App() {
                   ) : (
                     'Contratar profesor'
                   )
+                ) : picking ? (
+                  'Elegir alumnos'
                 ) : student ? (
                   <>
-                    <span aria-hidden="true">{student.animal}</span> {student.name}
+                    <Avatar animal={student.animal} size={28} /> {student.name}
                   </>
                 ) : onBoard ? (
                   BOARD_TITLES[boardView].title
@@ -146,21 +151,23 @@ export function App() {
               <span className={styles.paneMeta}>
                 {settings
                   ? 'Eres el director de la escuela'
-                  : student
-                    ? [
-                        agentLabel(
-                          student,
-                          provider?.name,
-                          classroom.real.clis,
-                          studentTask?.model,
-                          lastModel(state.tasks, student.id),
-                          studentTask ? taskEffort(studentTask) : null,
-                        ),
-                        studentTask?.branch ?? 'sin rama',
-                      ].join(' · ')
-                    : onBoard
-                      ? BOARD_TITLES[boardView].meta
-                      : teacherMeta(teacher)}
+                  : picking
+                    ? 'Qué animales salen y en qué orden, por IA'
+                    : student
+                      ? [
+                          agentLabel(
+                            student,
+                            provider?.name,
+                            classroom.real.clis,
+                            studentTask?.model,
+                            lastModel(state.tasks, student.id),
+                            studentTask ? taskEffort(studentTask) : null,
+                          ),
+                          studentTask?.branch ?? 'sin rama',
+                        ].join(' · ')
+                      : onBoard
+                        ? BOARD_TITLES[boardView].meta
+                        : teacherMeta(teacher)}
               </span>
               {file && !showFile && !onBoard && (
                 <button
@@ -212,6 +219,8 @@ export function App() {
                   project={projectName(classroom.real.repo)}
                   onClose={() => setView('profesor')}
                 />
+              ) : picking ? (
+                <StudentPicker state={state} onChange={classroom.setStudentOrder} />
               ) : student ? (
                 <StudentTranscript
                   state={state}

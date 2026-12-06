@@ -10,12 +10,12 @@ import {
 } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, TaskStatus } from '../core/types';
-import { ChalkAnimal } from './ChalkAnimal';
+import { Avatar } from './Avatar';
 import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
-export type View = 'profesor' | 'pizarra' | 'ajustes' | (string & {});
+export type View = 'profesor' | 'pizarra' | 'ajustes' | 'alumnos' | (string & {});
 
 interface Props {
   state: ClassroomState;
@@ -84,7 +84,7 @@ export function AgentList({
             onClick={() => onSelect('profesor')}
           >
             <span className={styles.owl}>
-              <ChalkAnimal animal={teacher?.animal ?? 'buho'} />
+              <Avatar animal={teacher?.animal ?? 'buho'} size={44} />
             </span>
             <span className={styles.body}>
               <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
@@ -141,7 +141,18 @@ export function AgentList({
 
       <h2 className={styles.heading}>
         <span>Alumnos</span>
-        <span>{state.agents.length} pupitres</span>
+        <span className={styles.headingTools}>
+          {state.agents.length} pupitres
+          <button
+            type="button"
+            className={styles.pick}
+            aria-current={view === 'alumnos' ? 'page' : undefined}
+            onClick={() => onSelect('alumnos')}
+            title="Elegir qué animales salen y en qué orden"
+          >
+            Elegir
+          </button>
+        </span>
       </h2>
       <ol className={styles.seats} data-testid="pupitres">
         {state.agents.map((agent, index) => (
@@ -440,7 +451,7 @@ function StudentRow({
         onClick={onSelect}
       >
         <span className={styles.avatar} aria-hidden="true">
-          {agent.animal}
+          <Avatar animal={agent.animal} size={36} />
           <i className={styles.dot} data-status={status} />
         </span>
         <span className={styles.body}>

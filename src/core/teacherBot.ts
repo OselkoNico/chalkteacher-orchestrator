@@ -230,9 +230,7 @@ function cardSummary(state: ClassroomState, draft: TaskDraft): string {
   const providerId = draft.providerId ?? defaultProvider(state);
   const agent = state.agents.find((a) => a.id === draft.assignedAgentId);
   const provider = state.providers.find((p) => p.id === providerId);
-  const who = agent
-    ? `${agent.animal} ${agent.name}`
-    : `el primero libre de ${provider?.name ?? providerId}`;
+  const who = agent ? `${agent.name}` : `el primero libre de ${provider?.name ?? providerId}`;
   return [
     'Esta es la ficha:',
     `• Título: ${draft.title}`,
@@ -267,9 +265,7 @@ function finishDraft(state: ClassroomState, draft: TaskDraft): TeacherAnswer {
 
   const agent = state.agents.find((a) => a.id === draft.assignedAgentId);
   const provider = state.providers.find((p) => p.id === providerId);
-  const who = agent
-    ? `${agent.animal} ${agent.name}`
-    : `la sección de ${provider?.name ?? providerId}`;
+  const who = agent ? `${agent.name}` : `la sección de ${provider?.name ?? providerId}`;
   return {
     reply: `Apuntado en la pizarra: «${draft.title}» para ${who}, zona «${zone}». En cuanto haya alguien libre, empieza.`,
     command: { type: 'createTask', input },
@@ -341,8 +337,8 @@ function classSummary(state: ClassroomState): string {
   const lines = state.agents.map((agent) => {
     const task = state.tasks.find((t) => t.id === agent.currentTaskId);
     return task
-      ? `${agent.animal} ${agent.name}: ${task.id} «${task.title}» (${task.progress} %)`
-      : `${agent.animal} ${agent.name}: libre`;
+      ? `${agent.name}: ${task.id} «${task.title}» (${task.progress} %)`
+      : `${agent.name}: libre`;
   });
   const waiting = state.tasks.filter((t) => t.status === 'bloqueada');
   const review = state.tasks.filter((t) => t.status === 'en_revision');
@@ -356,7 +352,7 @@ function filesSummary(state: ClassroomState): string {
     .filter((t) => t.status === 'en_marcha')
     .map((task) => {
       const agent = state.agents.find((a) => a.id === task.agentId);
-      return `${agent?.animal ?? ''} ${agent?.name ?? '?'}: ${touchedFiles(task).join(', ')}`;
+      return `${agent?.name ?? '?'}: ${touchedFiles(task).join(', ')}`;
     });
   return lines.length > 0 ? lines.join('\n') : 'Ahora mismo nadie está tocando archivos.';
 }

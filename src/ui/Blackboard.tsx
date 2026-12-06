@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
@@ -116,7 +117,7 @@ export function Blackboard({
               <small>
                 {state.agents
                   .filter((a) => a.providerId === provider.id)
-                  .map((a) => `${a.animal} ${a.name}`)
+                  .map((a) => a.name)
                   .join(' · ') || 'sin alumnos todavía'}
               </small>
             </h2>
@@ -242,7 +243,13 @@ function TaskCard({
 
       <p className={styles.line}>
         {showProvider && provider && `${provider.name} · `}
-        {worker ? `${worker.animal} ${worker.name}` : 'El primero libre'}
+        {worker ? (
+          <>
+            <Avatar animal={worker.animal} size={16} /> {worker.name}
+          </>
+        ) : (
+          'El primero libre'
+        )}
         {' · '}
         {taskEffort(task)}
         {tokens !== null && ` · ${formatTokens(tokens)}`}

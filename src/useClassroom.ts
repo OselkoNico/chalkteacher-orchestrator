@@ -193,6 +193,12 @@ export function useClassroom() {
     (name: string) => send({ type: 'addProvider', now: Date.now(), input: { name } }),
     [],
   );
+  /** Qué animales salen como alumnos de una IA y en qué orden (solo estético). */
+  const setStudentOrder = useCallback(
+    (providerId: string, order: string[]) =>
+      send({ type: 'setStudentOrder', now: Date.now(), providerId, order }),
+    [],
+  );
   const reset = useCallback(() => {
     const now = Date.now();
     send({ type: 'reset', now });
@@ -277,6 +283,7 @@ export function useClassroom() {
     answerPermission,
     archive,
     addProvider,
+    setStudentOrder,
     reset,
     real,
     setAgentReal,
