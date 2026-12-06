@@ -149,7 +149,7 @@ function nextScheduled(state: ClassroomState): string {
   const next = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived && t.scheduledAt !== null)
     .reduce<number | null>((min, t) => Math.min(min ?? Infinity, t.scheduledAt ?? Infinity), null);
-  return next === null ? 'ninguna en cola' : `la próxima, ${nextFormat.format(next)}`;
+  return next === null ? 'ninguna en cola' : nextFormat.format(next);
 }
 
 /** Un baúl abierto y lleno de cosas, dibujado a tiza. */
