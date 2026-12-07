@@ -1,0 +1,10 @@
+.img {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+.text {
+  flex: none;
+}

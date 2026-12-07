@@ -8,6 +8,7 @@ import {
   hireableAnimals,
   isLocalCommand,
   MEMORY_LIMITS,
+  programadaLabel,
   remember,
   teacherSystemPrompt,
   TeacherReplySchema,
@@ -23,6 +24,7 @@ const ficha: Ficha = {
   files: ['./saludo.ts'],
   limits: '',
   budget: 'bajo',
+  dependsOn: [],
   providerId: 'codex',
   assignedAgentId: null,
   destination: 'pizarra',
@@ -146,6 +148,29 @@ describe('destino de la ficha', () => {
       now,
     );
     expect(!past.ok && past.errors).toContain('La hora de la programada ya ha pasado');
+  });
+
+  it('una programada sin hora vale si espera a otra tarea', () => {
+    const waits = fichaToInput(
+      state,
+      { ...ficha, destination: 'programada', dependsOn: ['t1'] },
+      now,
+    );
+    expect(waits.ok && waits.input).toMatchObject({
+      start: 'programada',
+      scheduledAt: null,
+      dependsOn: ['T1'],
+    });
+    expect(programadaLabel({ scheduledAt: null, dependsOn: ['T1'] })).toBe('cuando termine T1');
+    expect(programadaLabel({ scheduledAt: null, dependsOn: ['T1', 'T2', 'T3'] })).toBe(
+      'cuando terminen T1, T2 y T3',
+    );
+    const missing = fichaToInput(
+      state,
+      { ...ficha, destination: 'programada', dependsOn: ['T99'] },
+      now,
+    );
+    expect(!missing.ok && missing.errors).toContain('La tarea T99 no existe');
   });
 
   it('el profesor sabe qué hora es para programar', () => {

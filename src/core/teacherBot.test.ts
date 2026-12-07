@@ -33,8 +33,8 @@ describe('profesor simulado', () => {
   it('resume qué hace cada alumno', () => {
     const answer = answerTeacher(createDemoClassroom(T0), '¿Cómo va?');
     expect(answer.reply).toContain('Zorro: T2');
-    expect(answer.reply).toContain('Tortuga: T1');
-    expect(answer.reply).toContain('Pingüino: libre');
+    expect(answer.reply).toContain('Capibara: T1');
+    expect(answer.reply).toContain('Mapache: libre');
     expect(answer.reply).toContain('Esperando: T3');
   });
 
@@ -79,14 +79,14 @@ describe('profesor simulado', () => {
 
   it('la ficha resume todo antes de confirmar', () => {
     const answer = talk(createDemoClassroom(T0), [
-      'nueva tarea: pulir textos para Pingüino en portada',
+      'nueva tarea: pulir textos para Mapache en portada',
       'Revisar faltas y acortar frases largas.',
       'da igual',
       'los que hagan falta',
       'nada',
       'normal',
     ]);
-    expect(answer.reply).toContain('• Para: 🐧 Pingüino, zona «portada»');
+    expect(answer.reply).toContain('• Para: Mapache, zona «portada»');
     expect(answer.reply).toContain('• Archivos: los que hagan falta en la zona');
     expect(answer.reply).toContain('• Límites: ninguno');
     expect(answer.reply).toContain('• Esfuerzo: normal');
@@ -180,7 +180,7 @@ describe('profesor simulado', () => {
     expect(answerTeacher(state, 'aprueba T1').command).toBeUndefined();
     expect(answerTeacher(state, 'aprueba T99').reply).toContain('No encuentro T99');
 
-    const later = ticks(state, 12); // Tortuga avanza 10 por tic: entrega T1.
+    const later = ticks(state, 12); // Capibara avanza 10 por tic: entrega T1.
     expect(answerTeacher(later, 'Aprueba T1').command).toEqual({ type: 'approve', taskId: 'T1' });
   });
 

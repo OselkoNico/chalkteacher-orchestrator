@@ -95,7 +95,21 @@
 }
 
 .changed {
+  flex: none;
   color: var(--tiza-verde);
+  font-family: var(--letra-mono);
+  font-size: 11px;
+}
+
+.modified {
+  flex: none;
+  color: var(--tiza-amarilla);
+  font: 600 11px var(--letra-mono);
+}
+
+/* El archivo que tienes abierto en el centro. */
+.file-open .pathButton {
+  color: var(--tiza-amarilla);
 }
 
 .task {

@@ -11,7 +11,7 @@ import {
 } from '../core/teacherBrain';
 import type { Effort } from '../core/types';
 import type { Teacher } from '../useTeacher';
-import { ChalkAnimal } from './ChalkAnimal';
+import { Avatar } from './Avatar';
 import styles from './TeacherSettings.module.css';
 
 const PROVIDERS: { id: TeacherConfig['provider']; name: string }[] = [
@@ -47,8 +47,13 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
   const models = withCurrent(teacher.models[draft.provider], draft.model);
   const otherAnimal = current !== null && draft.animal !== current.animal;
   const otherAi = current !== null && draft.provider !== current.provider;
+  // Cambiar solo de animal también es un cambio: antes se olvidaba y el botón no se activaba.
   const changed =
-    current === null || otherAi || draft.model !== current.model || draft.effort !== current.effort;
+    current === null ||
+    otherAnimal ||
+    otherAi ||
+    draft.model !== current.model ||
+    draft.effort !== current.effort;
 
   function pickProvider(provider: TeacherConfig['provider']) {
     const list = teacher.models[provider];
@@ -85,7 +90,7 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
               aria-pressed={draft.animal === h.id}
               onClick={() => setDraft({ ...draft, animal: h.id })}
             >
-              <ChalkAnimal animal={h.id} size={34} />
+              <Avatar animal={h.id} size={56} />
               <span>{h.name}</span>
             </button>
           ))}
@@ -153,11 +158,6 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
         )}
 
         <div className={styles.actions}>
-          {current && (
-            <button type="button" onClick={onClose}>
-              Volver al chat
-            </button>
-          )}
           <button
             type="button"
             className={styles.primary}

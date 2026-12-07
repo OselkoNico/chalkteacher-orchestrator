@@ -32,6 +32,9 @@ import {
 import { ClassroomStateSchema } from '../src/core/types';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
+import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
+import { isMedia, openInCodeEditor } from './editor';
+import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
@@ -267,14 +270,55 @@ function registerIpc(
 
   handle(IPC.repoFiles, async () => {
     const repo = classroom.getSetting('repo');
-    return repo ? listFiles(repo) : { files: [], total: 0 };
+    if (!repo) return { files: [], total: 0, changed: [] };
+    const [list, changed] = await Promise.all([listFiles(repo), changedFiles(repo)]);
+    return { ...list, changed };
+  });
+  /**
+   * Leer y guardar archivos en la columna central. La raíz es tu repositorio o
+   * la carpeta de la tarea; con el alumno trabajando todavía, solo se lee.
+   */
+  function fileRoot(taskId: string | null): { root: string; readOnly: string | null } {
+    const repo = classroom.getSetting('repo');
+    if (!repo) throw new Error('Elige primero el repositorio del proyecto.');
+    if (taskId === null) return { root: repo, readOnly: null };
+    const folder = manager.taskFolder(taskId);
+    if (!folder) throw new Error('La carpeta de esa tarea ya no existe (¿ya la aprobaste?).');
+    return {
+      root: folder,
+      readOnly: manager.isRunning(taskId)
+        ? 'El alumno sigue trabajando en este archivo: espera a que entregue para editarlo.'
+        : null,
+    };
+  }
+  handle(IPC.fileRead, async (input) => {
+    const { path, taskId, branch } = FileSourceSchema.parse(input);
+    const repo = classroom.getSetting('repo');
+    // Tarea ya aprobada: su carpeta no existe, pero sus cambios siguen en su rama.
+    if (repo && taskId && branch && !manager.taskFolder(taskId)) {
+      return readBranchFile(repo, branch, path);
+    }
+    const { root, readOnly } = fileRoot(taskId);
+    return readProjectFile(root, path, readOnly);
+  });
+  handle(IPC.fileWrite, async (input) => {
+    const { path, taskId, content, version } = FileWriteRequestSchema.parse(input);
+    const { root, readOnly } = fileRoot(taskId);
+    if (readOnly) return { ok: false, error: readOnly };
+    return writeProjectFile(root, path, content, version);
   });
   handle(IPC.fileOpen, async (input) => {
     const repo = classroom.getSetting('repo');
     const file = repo ? insideRepo(repo, z.string().min(1).max(1000).parse(input)) : null;
     if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
-    // Nada que se pueda ejecutar se abre: eso solo se enseña en el Finder.
-    if (statSync(file).isDirectory() || RUNNABLE.test(file)) shell.showItemInFolder(file);
+    if (statSync(file).isDirectory()) {
+      shell.showItemInFolder(file);
+      return;
+    }
+    // El código va a tu editor (VS Code, Cursor, Zed…): abrirlo ahí no lo ejecuta.
+    if (!isMedia(file) && (await openInCodeEditor(file))) return;
+    // Lo demás, con su programa, salvo lo que se pueda ejecutar: eso solo en el Finder.
+    if (RUNNABLE.test(file)) shell.showItemInFolder(file);
     else {
       const error = await shell.openPath(file);
       if (error) shell.showItemInFolder(file);
@@ -346,6 +390,10 @@ function createWindow(): void {
 
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.
 if (!app.requestSingleInstanceLock()) {
+  // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
+  console.log(
+    'Chalkteacher ya está abierta: uso esa ventana. Ciérrala con ⌘Q para arrancar de nuevo.',
+  );
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -353,6 +401,9 @@ if (!app.requestSingleInstanceLock()) {
     if (window) {
       if (window.isMinimized()) window.restore();
       window.focus();
+    } else if (app.isReady()) {
+      // En el Mac la app sigue viva sin ventanas al cerrarla: si no, no se vería nada.
+      createWindow();
     }
   });
 
