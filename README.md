@@ -145,11 +145,21 @@ Con un repositorio elegido, el profesor lo lee y prepara contigo la ficha de cad
 - El servidor de desarrollo solo escucha en `127.0.0.1`.
 - Dependencias con versión exacta, `npm audit` en la CI, Dependabot y acciones de GitHub fijadas por commit.
 
-## Próximas fases
+## Hoja de ruta
 
-1. ~~Maqueta del aula y la pizarra con agentes falsos.~~
-2. ~~Guardar tareas en SQLite, recuperar el estado al reabrir y probar permisos.~~
-3. ~~Conectar Claude Code y Codex en un repositorio de prueba, con worktrees, diffs y consumo.~~
-4. ~~Profesor real que lee el repositorio y prepara las fichas contigo.~~ Mensajes en vivo a un alumno real y fusionar ramas desde la app.
-5. Más alumnos por IA (N de Codex y N de Claude Code) con un catálogo de animales por IA.
-6. Empaquetar con Electron + Forge para macOS (con xterm.js + node-pty, WebContentsView y powerSaveBlocker).
+Ya hecho: maqueta del aula con agentes falsos, guardado en SQLite, alumnos reales de Codex y Claude Code con worktrees, diffs y consumo, profesor real que lee el repositorio y prepara las fichas contigo, y archivos en el centro con diff y vista dividida.
+
+Lo que falta, en orden de prioridad (se hace en este orden):
+
+1. **Permisos.** Una lista negra que nada pueda saltarse. Que los alumnos pidan permiso antes de instalar cualquier cosa, con aprobar o denegar en la app y fuera del chat del profesor. Niveles de permiso con modo smart. Y que la app proponga reglas a partir de lo que vas aprobando.
+2. **Consumo y límites por IA**, en Ajustes y en la barra inferior, y coste y tokens por alumno en vivo.
+3. **Historial y reanudar sesiones.** Memoria editable con tope de tamaño.
+4. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo. Memoria del profesor en dos capas, y aviso al cambiar su IA.
+5. **Chat o terminal por agente.** Puertas de decisión.
+6. **Checkpoints para deshacer.** Notas por línea en los diffs.
+7. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
+8. **Automatizaciones y cron.**
+9. **Navegador integrado con selección de zonas.**
+10. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+
+Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil, ejecución remota, plugins y varias claves por proveedor.
