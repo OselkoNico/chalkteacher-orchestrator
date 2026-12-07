@@ -100,7 +100,7 @@ describe('Claude Code', () => {
 });
 
 describe('Claude Code y los permisos', () => {
-  it('cuenta lo que se le negó y su sesión, y al aprobar sigue la sesión con esa orden', () => {
+  it('cuenta lo que se le negó y su sesión, y al aprobar sigue la sesión sin concederle la orden', () => {
     const parser = createClaudeParser(CWD);
     parser.feed({ type: 'system', subtype: 'init', session_id: 'sesion-abc-123', model: 'x' });
     parser.feed({
@@ -117,10 +117,37 @@ describe('Claude Code y los permisos', () => {
 
     const args = claudeArgs('media', {
       sessionId: 'sesion-abc-123',
-      permission: { tool: 'Bash', command: 'npm ci', reason: '' },
+      permission: { tool: 'Bash', command: 'npm ci', reason: '', what: '' },
     });
     expect(args.slice(0, 2)).toEqual(['--resume', 'sesion-abc-123']);
-    expect(args[args.indexOf('--allowedTools') + 1]).toContain('Bash(npm ci)');
+    // La orden aprobada la ejecuta la app: a Claude no se le concede.
+    expect(args[args.indexOf('--allowedTools') + 1]).not.toContain('Bash(npm ci)');
     expect(args.join(' ')).toContain('--effort medium');
+  });
+});
+
+describe('Claude Code y el guardia', () => {
+  it('lleva el hook del guardia en --settings y sigue sin poder hacer push', () => {
+    const args = claudeArgs('baja', null, '{"hooks":{}}');
+    expect(args[args.indexOf('--settings') + 1]).toBe('{"hooks":{}}');
+    expect(args[args.indexOf('--disallowedTools') + 1]).toContain('Bash(git push *)');
+  });
+
+  it('el vigilante ve las órdenes y los archivos antes de que se ejecuten', () => {
+    const parser = createClaudeParser('/tmp/t1');
+    expect(
+      parser.watch?.({
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'tool_use', name: 'Bash', input: { command: 'git push' } },
+            { type: 'tool_use', name: 'Write', input: { file_path: '/tmp/t1/.husky/pre-commit' } },
+          ],
+        },
+      }),
+    ).toEqual([
+      { kind: 'orden', command: 'git push' },
+      { kind: 'archivo', path: '/tmp/t1/.husky/pre-commit' },
+    ]);
   });
 });

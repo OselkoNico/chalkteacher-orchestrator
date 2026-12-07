@@ -21,6 +21,7 @@ const bridge: DesktopBridge = {
   cliStatus: () => ipcRenderer.invoke(IPC.clis),
   startAgent: (request) => ipcRenderer.invoke(IPC.agentStart, request),
   stopAgent: (taskId) => ipcRenderer.invoke(IPC.agentStop, taskId),
+  answerAgent: (taskId, allow) => ipcRenderer.invoke(IPC.agentAnswer, taskId, allow),
   taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
   confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
   repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
@@ -38,6 +39,7 @@ const bridge: DesktopBridge = {
   onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),
   onAgentEvent: (listener) => subscribe(IPC.agentEvent, listener),
   onAgentDone: (listener) => subscribe(IPC.agentDone, listener),
+  onAgentAsk: (listener) => subscribe(IPC.agentAsk, listener),
 };
 
 contextBridge.exposeInMainWorld('chalk', bridge);

@@ -4,6 +4,7 @@ import { touchedFiles } from '../core/engine';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
 import { PermissionBox } from './PermissionBox';
+import { touchesGuard } from '../core/blacklist';
 import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
@@ -354,6 +355,7 @@ function ReviewItem({
   const agent = state.agents.find((a) => a.id === task.agentId);
   const provider = state.providers.find((p) => p.id === task.providerId);
   const onlyReport = task.real && task.changes.length === 0;
+  const guardFiles = touchesGuard(task.changes.map((c) => c.path));
   const [patch, setPatch] = useState<string | null>(null);
   const error = real.taskErrors[task.id];
 
@@ -379,6 +381,12 @@ function ReviewItem({
             )}
             {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
             {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
+            {guardFiles.length > 0 && (
+              <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
+                Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa
+                antes de fusionar: es lo que frena a los alumnos.
+              </p>
+            )}
             <ul className={styles.diff}>
               {task.changes.map((change) => (
                 <li key={change.path} className={styles.change}>

@@ -4,7 +4,10 @@ import styles from './PermissionBox.module.css';
 /**
  * Lo que pide un alumno real que se ha parado: la orden exacta, por qué, y
  * Aprobar o Denegar. Sale en su sesión, en su ficha y en el panel; nunca en el
- * chat del profesor. Al aprobar sigue su misma sesión donde lo dejó.
+ * chat del profesor. En vivo (Claude Code) el alumno espera la respuesta sin
+ * parar; si se paró al final de su turno, al aprobar la app ejecuta la orden
+ * y el alumno sigue su misma sesión donde lo dejó. Lo de la lista negra ni se
+ * pregunta.
  */
 export function PermissionBox({
   task,
@@ -24,14 +27,30 @@ export function PermissionBox({
       data-testid={`permiso-${task.id}`}
       role={waiting ? 'alert' : undefined}
     >
-      <p className={styles.title}>
-        {waiting ? 'Pide permiso para' : 'Permiso aprobado, sigue con'}{' '}
-        <code className={styles.command}>{permission.command}</code>
-      </p>
-      {permission.reason && !compact && <p className={styles.reason}>{permission.reason}</p>}
-      {waiting && task.providerId === 'codex' && !compact && (
+      <p className={styles.kicker}>{waiting ? 'Pide permiso' : 'Permiso aprobado'}</p>
+      {/* Lo que quiere hacer, en claro; la orden exacta va debajo, como detalle. */}
+      <p className={styles.title}>{permission.what || `Usar ${permission.tool}`}</p>
+      {!compact && (
+        <p className={styles.reason}>
+          {permission.reason ? (
+            <>
+              <strong>Para qué:</strong> {permission.reason}
+            </>
+          ) : (
+            'No ha dicho para qué lo necesita.'
+          )}
+        </p>
+      )}
+      <code className={styles.command} title="La orden exacta">
+        {permission.command}
+      </code>
+      {waiting && !compact && (
         <p className={styles.note}>
-          Con Codex, aprobar le deja usar la red en el siguiente turno, sin salir de su carpeta.
+          {permission.live
+            ? 'Está esperando tu respuesta para seguir. Si no contestas en 15 minutos, se deniega.'
+            : permission.tool === 'Bash'
+              ? 'Si apruebas, la app ejecuta exactamente esta orden en su carpeta y el alumno sigue donde lo dejó, sin red.'
+              : 'Si apruebas, sigue su sesión con este permiso.'}
         </p>
       )}
       {waiting && (

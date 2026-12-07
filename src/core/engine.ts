@@ -1,6 +1,6 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './live';
 import { nextStudentAnimal, studentCatalog } from './avatars';
-import { neverAllowed } from './permissions';
+import { neverAllowed, PermissionRequestSchema } from './permissions';
 import {
   NewProviderInputSchema,
   NewTaskInputSchema,
@@ -27,6 +27,7 @@ export type Action =
   | { type: 'realActivity'; now: number; taskId: string; event: unknown }
   | { type: 'realFinished'; now: number; taskId: string; result: unknown }
   | { type: 'answerPermission'; now: number; taskId: string; allow: boolean }
+  | { type: 'realAsk'; now: number; taskId: string; request: unknown }
   | { type: 'archive'; now: number; taskIds: string[] }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
 
@@ -68,6 +69,9 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'answerPermission':
       answerPermission(draft, action.taskId, action.allow, action.now);
+      break;
+    case 'realAsk':
+      realAsk(draft, action.taskId, action.request, action.now);
       break;
     case 'archive':
       archiveTasks(draft, action.taskIds, action.now);
@@ -438,7 +442,7 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   if (data.ok && request) {
     const never = neverAllowed(request.command);
     if (never === null && task.sessionId) {
-      task.permission = { ...request, state: 'pendiente' };
+      task.permission = { ...request, state: 'pendiente', live: false };
       addLog(draft, now, 'espera', `${name} pide permiso en ${task.id} para «${request.command}».`);
       return;
     }
@@ -470,6 +474,19 @@ function answerPermission(draft: ClassroomState, taskId: string, allow: boolean,
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'en_marcha' || task.permission?.state !== 'pendiente') return;
   const command = task.permission.command;
+  if (task.permission.live) {
+    // En vivo el alumno sigue trabajando: la respuesta le llega por el guardia.
+    task.permission = null;
+    addLog(
+      draft,
+      now,
+      allow ? 'asignacion' : 'info',
+      allow
+        ? `Apruebas «${command}» en ${task.id}. Sigue.`
+        : `Deniegas «${command}» en ${task.id}.`,
+    );
+    return;
+  }
   if (allow) {
     task.permission.state = 'aprobado';
     task.usageBefore = task.usage;
@@ -533,6 +550,26 @@ function finishReal(
   );
 }
 
+/**
+ * Un alumno real pide permiso en vivo (instalar, descargar) mientras trabaja.
+ * Se apunta en su tarea, nunca en el chat del profesor, y espera tu respuesta.
+ * Lo que está en la lista negra ni se pregunta.
+ */
+function realAsk(draft: ClassroomState, taskId: string, input: unknown, now: number): void {
+  const request = PermissionRequestSchema.safeParse(input);
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!request.success || !task || !task.real || task.status !== 'en_marcha') return;
+  if (neverAllowed(request.data.command) !== null) return;
+  task.permission = { ...request.data, state: 'pendiente', live: true };
+  const name = draft.agents.find((a) => a.id === task.agentId)?.name ?? 'El alumno';
+  addLog(
+    draft,
+    now,
+    'espera',
+    `${name} pide permiso en ${task.id} para «${request.data.command}».`,
+  );
+}
+
 /** Lo que dejaban las versiones anteriores al terminar sin cambios aunque hubiera informe. */
 const OLD_NO_CHANGES = 'Terminó sin cambiar ningún archivo.';
 
@@ -544,7 +581,13 @@ export function interruptRealTasks(state: ClassroomState, now: number): Classroo
   const draft = structuredClone(state);
   for (const task of draft.tasks) {
     // Esperando tu permiso no hay ningún CLI trabajando: sigue esperando.
-    if (task.real && task.status === 'en_marcha' && task.permission?.state === 'pendiente')
+    // (En vivo sí: el CLI que esperaba la respuesta ya no existe.)
+    if (
+      task.real &&
+      task.status === 'en_marcha' &&
+      task.permission?.state === 'pendiente' &&
+      !task.permission.live
+    )
       continue;
     // Un informe que se dio por fallo antes de que existieran las entregas sin cambios.
     if (task.real && task.status === 'idea' && task.failure === OLD_NO_CHANGES && task.summary) {
@@ -555,6 +598,7 @@ export function interruptRealTasks(state: ClassroomState, now: number): Classroo
       continue;
     }
     if (!task.real || task.status !== 'en_marcha') continue;
+    task.permission = null;
     const agent = draft.agents.find((a) => a.id === task.agentId);
     if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
     task.status = 'idea';
