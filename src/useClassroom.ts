@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { interruptRealTasks, reducer } from './core/engine';
 import { answerTeacher, type TaskDraft } from './core/teacherBot';
 import { answerStudent, studentTranscript } from './core/transcript';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
+import type { PermissionLevel } from './core/policy';
 import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
@@ -201,6 +202,16 @@ export function useClassroom() {
     },
     [state.tasks, real],
   );
+  /** Tu nivel de permisos y las reglas que te propone la app (src/core/policy.ts). */
+  const policy = useMemo<PolicyHandlers>(
+    () => ({
+      setLevel: (level) => send({ type: 'setPermissionLevel', now: Date.now(), level }),
+      accept: (key) => send({ type: 'acceptRule', now: Date.now(), key }),
+      dismiss: (key) => send({ type: 'dismissRule', now: Date.now(), key }),
+      remove: (key) => send({ type: 'removeRule', now: Date.now(), key }),
+    }),
+    [],
+  );
   /** Quita de la pizarra tareas terminadas (siguen en el historial). */
   const archive = useCallback(
     (taskIds: string[]) => send({ type: 'archive', now: Date.now(), taskIds }),
@@ -305,6 +316,7 @@ export function useClassroom() {
     retryWith,
     approve,
     answerPermission,
+    policy,
     archive,
     addProvider,
     setStudentOrder,
@@ -315,3 +327,10 @@ export function useClassroom() {
 }
 
 export type Classroom = ReturnType<typeof useClassroom>;
+
+export interface PolicyHandlers {
+  setLevel: (level: PermissionLevel) => void;
+  accept: (key: string) => void;
+  dismiss: (key: string) => void;
+  remove: (key: string) => void;
+}

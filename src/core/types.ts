@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { legacyAnimal } from './avatars';
 import { PermissionSchema } from './permissions';
+import { DEFAULT_POLICY, PermissionPolicySchema } from './policy';
 
 /**
  * Tipos del aula. Cada tipo nace de un esquema de Zod, así el mismo código
@@ -129,6 +130,8 @@ export const TaskSchema = z.object({
   permission: PermissionSchema.nullable().default(null),
   /** Tokens de los turnos anteriores, cuando sigue tras un permiso. */
   usageBefore: UsageSchema.nullable().default(null),
+  /** Cuántas veces ha seguido su sesión tras un permiso: cada una relanza su CLI. */
+  resumes: z.number().int().min(0).default(0),
   /** Lo que le denegaste, dicho en claro. Si se paró por ello, no ha terminado. */
   denied: z.string().max(300).nullable().default(null),
   /** Descartada: se borró su carpeta y su rama, y ya no sale en la pizarra. */
@@ -166,6 +169,8 @@ export const ClassroomStateSchema = z.object({
    * el primer pupitre de esa IA lleva el primero, y así. Solo es estético.
    */
   studentOrder: z.record(z.string(), z.array(z.string().max(40)).max(30)).default({}),
+  /** Cuánto preguntan los alumnos y tus reglas (src/core/policy.ts). */
+  permissions: PermissionPolicySchema.default(DEFAULT_POLICY),
 });
 export type ClassroomState = z.infer<typeof ClassroomStateSchema>;
 

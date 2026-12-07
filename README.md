@@ -115,7 +115,21 @@ Cómo se aplica:
 - El commit al aprobar va con `--no-verify`, para que no se ejecuten ganchos que haya cambiado un alumno.
 - **Trabajando en el propio Chalkteacher**: los alumnos cambian una copia en su carpeta, no la app que los vigila. Si una entrega toca la lista negra o los permisos, la revisión lo avisa en rojo.
 - Presupuesto por turno, sin contar caché: 150 mil tokens («poco»), 500 mil («normal») y 1,5 M («mucho»). Con Claude se controla en vivo; Codex solo cuenta los tokens al final de cada turno.
-- Falta de este punto de la hoja de ruta: niveles de permiso con modo smart y que la app proponga reglas a partir de lo que apruebas.
+
+#### Niveles y reglas
+
+Encima de la lista negra (que manda siempre), cada proyecto tiene un **nivel de permisos**, en la pestaña Proyecto (`src/core/policy.ts`):
+
+| Nivel               | Qué aprueba solo                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Estricto            | Nada: te pregunta todo lo que tenga riesgo, aunque tengas reglas.                                                                  |
+| Smart (por defecto) | Lo de poco riesgo (instalar lo que el proyecto ya pide: `npm ci`, `pnpm install` a secas; `git fetch`) y lo que cubren tus reglas. |
+| Confiado            | Casi todo. Sigue preguntando borrar carpetas, órdenes encadenadas, cambiar un archivo de otra tarea y pasarse del presupuesto.     |
+
+- **Reglas propuestas**: si apruebas lo mismo dos veces (por ejemplo, instalar paquetes con npm, o leer en una misma carpeta de fuera), en Revisar sale «Te propongo una regla» con **Crear regla** o **Seguir preguntando** (y ya no se vuelve a proponer). Las reglas se ven y se quitan en Proyecto.
+- Qué cubre una regla: instalar con un gestor (`instalar:npm`), una máquina de internet (`red:github.com`), un subcomando de git, una carpeta para leer (y las de dentro; nunca `/` ni tu carpeta personal entera) o una orden exacta (borrar, servidores).
+- Una regla nunca cubre una orden compuesta (`&&`, `;`, tuberías, `$(…)`, redirecciones, variables, `bash -c`), para que no se cuele nada pegado detrás. Pisar a otra tarea y el presupuesto no admiten reglas.
+- Lo que se aprueba solo queda en el historial con el motivo («nivel Smart» o «tu regla …»).
 
 ### Probarlo en tu Mac
 
