@@ -81,7 +81,12 @@ export const StartAgentRequestSchema = z.object({
   tokenLimit: z.number().int().positive().nullable().default(null),
   /** Seguir una sesión anterior con un permiso ya concedido, en vez de empezar de cero. */
   resume: z
-    .object({ sessionId: SessionIdSchema, permission: PermissionRequestSchema })
+    .object({
+      sessionId: SessionIdSchema,
+      permission: PermissionRequestSchema,
+      /** Si en vez de aprobar le diste otra instrucción: no se ejecuta nada y se le dice esto. */
+      instruction: z.string().max(500).nullable().default(null),
+    })
     .nullable()
     .default(null),
 });

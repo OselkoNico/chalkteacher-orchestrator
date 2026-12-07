@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Task } from '../core/types';
 import styles from './PermissionBox.module.css';
 
@@ -15,9 +16,11 @@ export function PermissionBox({
   compact = false,
 }: {
   task: Task;
-  onAnswer: (taskId: string, allow: boolean) => void;
+  onAnswer: (taskId: string, allow: boolean, instruction?: string) => void;
   compact?: boolean;
 }) {
+  const [writing, setWriting] = useState(false);
+  const [instruction, setInstruction] = useState('');
   const permission = task.permission;
   if (!permission) return null;
   const waiting = permission.state === 'pendiente';
@@ -61,7 +64,40 @@ export function PermissionBox({
           <button type="button" className={styles.deny} onClick={() => onAnswer(task.id, false)}>
             Denegar
           </button>
+          <button
+            type="button"
+            className={styles.deny}
+            aria-expanded={writing}
+            onClick={() => setWriting((w) => !w)}
+          >
+            Otra instrucción
+          </button>
         </div>
+      )}
+      {/* Ni sí ni no: le dices qué hacer en su lugar y sigue con ello. */}
+      {waiting && writing && (
+        <form
+          className={styles.instead}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!instruction.trim()) return;
+            onAnswer(task.id, false, instruction.trim());
+            setInstruction('');
+            setWriting(false);
+          }}
+        >
+          <textarea
+            value={instruction}
+            maxLength={500}
+            rows={2}
+            placeholder="Qué hacer en su lugar, p. ej. «usa valibot en vez de zod»"
+            aria-label="Otra instrucción para el alumno"
+            onChange={(event) => setInstruction(event.target.value)}
+          />
+          <button type="submit" className={styles.allow} disabled={!instruction.trim()}>
+            Enviar
+          </button>
+        </form>
       )}
     </div>
   );
