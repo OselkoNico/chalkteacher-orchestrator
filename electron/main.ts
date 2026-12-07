@@ -390,6 +390,10 @@ function createWindow(): void {
 
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.
 if (!app.requestSingleInstanceLock()) {
+  // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
+  console.log(
+    'Chalkteacher ya está abierta: uso esa ventana. Ciérrala con ⌘Q para arrancar de nuevo.',
+  );
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -397,6 +401,9 @@ if (!app.requestSingleInstanceLock()) {
     if (window) {
       if (window.isMinimized()) window.restore();
       window.focus();
+    } else if (app.isReady()) {
+      // En el Mac la app sigue viva sin ventanas al cerrarla: si no, no se vería nada.
+      createWindow();
     }
   });
 
