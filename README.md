@@ -176,14 +176,15 @@ Ya hecho: maqueta del aula con agentes falsos, guardado en SQLite, alumnos reale
 Lo que falta, en orden de prioridad (se hace en este orden):
 
 1. **Permisos.** Una lista negra que nada pueda saltarse. Que los alumnos pidan permiso antes de instalar cualquier cosa, con aprobar o denegar en la app y fuera del chat del profesor. Niveles de permiso con modo smart. Y que la app proponga reglas a partir de lo que vas aprobando.
-2. **Consumo y límites por IA**, en Ajustes y en la barra inferior (como en Orca), y coste y tokens por alumno en vivo.
-3. **Historial y reanudar sesiones.** Memoria editable con tope de tamaño.
-4. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo. Memoria del profesor en dos capas, y aviso al cambiar su IA.
-5. **Chat o terminal por agente.** Puertas de decisión.
-6. **Checkpoints para deshacer.** Notas por línea en los diffs.
-7. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
-8. **Automatizaciones y cron.**
-9. **Navegador integrado con selección de zonas.**
-10. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+2. **Avisos de los alumnos en el chat del profesor, como tarjetas.** Los permisos y los «terminado» salen como tarjetas pequeñas que pinta la app, sin pasar por el modelo. Al responder, la tarjeta se pliega en una línea, y las que llegan juntas se agrupan en una. El profesor solo lee un resumen corto de cada tarea cuando hace falta, nunca el registro entero del alumno. En «Revisar», «Pedir cambios» devuelve la tarea al mismo alumno, con su carpeta y su contexto, y «Descartar» borra su carpeta sin tocar tu código.
+3. **Consumo y límites por IA**, en Ajustes y en la barra inferior (como en Orca), y coste y tokens por alumno en vivo.
+4. **Historial y reanudar sesiones.** Memoria editable con tope de tamaño.
+5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo. Memoria del profesor en dos capas, y aviso al cambiar su IA.
+6. **Chat o terminal por agente.** Puertas de decisión.
+7. **Checkpoints para deshacer.** Notas por línea en los diffs.
+8. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
+9. **Automatizaciones y cron.**
+10. **Navegador integrado con selección de zonas.**
+11. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
 
 Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil, ejecución remota, plugins y varias claves por proveedor.
