@@ -209,6 +209,18 @@
   color: var(--tiza-rosa);
 }
 
+.cliNote {
+  margin-left: 40px;
+  font-size: 12px;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.cliNote summary {
+  cursor: pointer;
+  opacity: 0.75;
+}
+
 .failure {
   margin: 6px 0 0 40px;
   padding: 8px 10px;

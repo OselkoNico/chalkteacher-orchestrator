@@ -71,3 +71,33 @@
   background: none;
   color: var(--texto-suave);
 }
+
+.instead {
+  display: grid;
+  gap: 6px;
+}
+
+.instead textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 25%);
+  color: var(--texto);
+  font: 12.5px var(--letra);
+  resize: vertical;
+}
+
+.instead button {
+  justify-self: start;
+  padding: 3px 12px;
+  border-radius: 6px;
+  font: 500 12px var(--letra);
+  cursor: pointer;
+}
+
+.instead button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

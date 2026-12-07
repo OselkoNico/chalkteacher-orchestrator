@@ -98,8 +98,10 @@ export function createCodexParser(cwd: string): CliParser {
         return [{ kind: 'aviso', text: failure }];
       }
       if (type === 'error') {
+        // Codex usa «error» también para avisos sin importancia (arranque, reconexiones).
+        // Si el turno falla de verdad, llega turn.failed, que sí sale en rojo.
         lastError = text(field(line, 'message'), 2000) || 'Error de Codex.';
-        return [{ kind: 'aviso', text: lastError }];
+        return [{ kind: 'nota', text: lastError }];
       }
       return [];
     },
@@ -149,7 +151,8 @@ export function createCodexParser(cwd: string): CliParser {
       case 'web_search':
         return [tool('Buscar', text(field(item, 'query')))];
       case 'error':
-        return [{ kind: 'aviso', text: text(field(item, 'message'), 2000) }];
+        // Un elemento «error» no corta el turno: es un aviso de paso (p. ej. de sus hooks).
+        return [{ kind: 'nota', text: text(field(item, 'message'), 2000) }];
       default:
         // El razonamiento y la lista de pasos no se enseñan: ruido y más texto que mover.
         return [];

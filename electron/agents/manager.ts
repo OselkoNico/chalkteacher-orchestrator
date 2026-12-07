@@ -13,11 +13,17 @@ import {
 } from '../../src/core/live';
 import { claudeArgs, createClaudeParser } from './claude';
 import { codexArgs, createCodexParser } from './codex';
-import { collectChanges, commitAndRemove, prepareWorktree, readPatch } from './git';
+import {
+  collectChanges,
+  commitAndRemove,
+  discardWorktree,
+  prepareWorktree,
+  readPatch,
+} from './git';
 import type { CliParser, Watched } from './parser';
 import { runCli } from './runner';
 import type { Effort } from '../../src/core/types';
-import { extractPermission, resumePrompt } from '../../src/core/permissions';
+import { extractPermission, insteadPrompt, resumePrompt } from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
 import { contextFor, type Guard } from './guard';
 import { runApproved } from './approved';
@@ -111,7 +117,10 @@ export function createAgentManager(deps: ManagerDeps) {
     if (request.resume) {
       const { permission } = request.resume;
       let ran: { ok: boolean; output: string } | null = null;
-      if (permission.tool === 'Bash') {
+      if (request.resume.instruction) {
+        // Le diste otra instrucción: no se ejecuta lo que pidió.
+        prompt = insteadPrompt(permission, request.resume.instruction);
+      } else if (permission.tool === 'Bash') {
         deps.onEvent(taskId, {
           kind: 'aviso',
           text: `Ejecuto lo que aprobaste: ${permission.command}`,
@@ -124,7 +133,7 @@ export function createAgentManager(deps: ManagerDeps) {
           detail: ran.ok ? 'bien (lo ejecutó la app)' : 'falló (lo ejecutó la app)',
         });
       }
-      prompt = resumePrompt(permission, ran);
+      if (!request.resume.instruction) prompt = resumePrompt(permission, ran);
     }
 
     // Claude Code pregunta al guardia antes de cada herramienta.
@@ -263,8 +272,8 @@ export function createAgentManager(deps: ManagerDeps) {
     busy,
 
     /** Tu respuesta a un permiso en vivo. */
-    answer(taskId: string, allow: boolean): boolean {
-      return deps.guard?.answer(taskId, allow) ?? false;
+    answer(taskId: string, allow: boolean, instruction?: string): boolean {
+      return deps.guard?.answer(taskId, allow, instruction) ?? false;
     },
 
     stopAll(): void {
@@ -282,6 +291,14 @@ export function createAgentManager(deps: ManagerDeps) {
     async patch(taskId: string): Promise<string> {
       const repo = deps.repo();
       return repo ? readPatch(taskDir(repo, taskId)) : '';
+    },
+
+    /** Borra la carpeta y la rama de una tarea que descartas. */
+    async discard(taskId: string, branch: string): Promise<void> {
+      const repo = deps.repo();
+      if (!repo) throw new Error('No hay repositorio elegido.');
+      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      await discardWorktree(repo, taskDir(repo, taskId), branch);
     },
 
     async confirm(taskId: string, message: string) {

@@ -17,6 +17,7 @@ import {
   ConfirmMessageSchema,
   StartAgentRequestSchema,
   TaskIdSchema,
+  BranchSchema,
   type LiveEvent,
   type RunResult,
 } from '../src/core/live';
@@ -333,10 +334,25 @@ function registerIpc(
     manager.start(request);
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
-  handle(IPC.agentAnswer, (taskId, allow) => {
-    manager.answer(TaskIdSchema.parse(taskId), z.boolean().parse(allow));
+  handle(IPC.agentAnswer, (taskId, allow, instruction) => {
+    manager.answer(
+      TaskIdSchema.parse(taskId),
+      z.boolean().parse(allow),
+      z.string().max(500).optional().parse(instruction),
+    );
   });
   handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
+  handle(IPC.taskDiscard, async (taskId, branch) => {
+    try {
+      await manager.discard(TaskIdSchema.parse(taskId), BranchSchema.parse(branch));
+      return { ok: true, error: null };
+    } catch (error) {
+      return {
+        ok: false,
+        error: String(error instanceof Error ? error.message : error).slice(0, 500),
+      };
+    }
+  });
   handle(IPC.taskConfirm, async (taskId, message) => {
     try {
       const done = await manager.confirm(

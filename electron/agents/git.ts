@@ -101,6 +101,16 @@ export async function readPatch(dir: string, maxBytes = 300_000): Promise<string
 }
 
 /**
+ * Al descartar: quita la carpeta de la tarea y borra su rama, sin tocar tu
+ * copia de trabajo. Lo que hubiera hecho el alumno se pierde.
+ */
+export async function discardWorktree(repo: string, dir: string, branch: string): Promise<void> {
+  if (existsSync(dir)) await git(repo, ['worktree', 'remove', '--force', dir]);
+  await git(repo, ['worktree', 'prune']).catch(() => '');
+  if (await branchExists(repo, branch)) await git(repo, ['branch', '-D', branch]);
+}
+
+/**
  * Al aprobar: confirma los cambios en la rama de la tarea y quita su carpeta.
  * La rama se queda en tu repositorio para que la fusiones cuando quieras.
  */

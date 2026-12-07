@@ -46,13 +46,20 @@ export function claudeAllowRule(permission: PermissionRequest): string | null {
 
 export function claudeArgs(
   effort: Effort,
-  resume: { sessionId: string; permission: PermissionRequest } | null = null,
+  resume: {
+    sessionId: string;
+    permission: PermissionRequest;
+    instruction?: string | null;
+  } | null = null,
   settings: string | null = null,
 ): string[] {
   const allowed = [...ALLOWED];
   // Una orden aprobada ya la ha ejecutado la app: solo se le conceden otras herramientas.
+  // Si le diste otra instrucción en vez de aprobar, no se le concede nada.
   const rule =
-    resume && resume.permission.tool !== 'Bash' ? claudeAllowRule(resume.permission) : null;
+    resume && !resume.instruction && resume.permission.tool !== 'Bash'
+      ? claudeAllowRule(resume.permission)
+      : null;
   if (rule) allowed.push(rule);
   return [
     ...(resume ? ['--resume', resume.sessionId] : []),
@@ -129,7 +136,7 @@ export function createClaudeParser(cwd: string): CliParser {
       }
       if (type === 'system' && field(line, 'subtype') === 'api_retry') {
         return [
-          { kind: 'aviso', text: `Reintentando (${text(field(line, 'error'), 100) || 'error'})…` },
+          { kind: 'nota', text: `Reintentando (${text(field(line, 'error'), 100) || 'error'})…` },
         ];
       }
       if (type === 'result') {

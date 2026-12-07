@@ -26,7 +26,7 @@ interface Props {
   onSend: (text: string) => void;
   real: RealAgents;
   onSetReal: (real: boolean) => void;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
 }
 
 /**
@@ -129,7 +129,7 @@ function RealSession({
   state: ClassroomState;
   agent: Agent;
   real: RealAgents;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
 }) {
   const tasks = state.tasks.filter((t) => t.agentId === agent.id && t.real);
   const listRef = useRef<HTMLOListElement>(null);
@@ -190,6 +190,13 @@ function RealSession({
                   <li key={id} className={styles.notice}>
                     {event.text}
                   </li>
+                ) : event.kind === 'nota' ? (
+                  <li key={id} className={styles.cliNote}>
+                    <details>
+                      <summary>Aviso del CLI, no es un error</summary>
+                      {event.text}
+                    </details>
+                  </li>
                 ) : null,
               )}
             </ol>
@@ -208,7 +215,10 @@ function RealSession({
               </div>
             )}
             {task.failure && task.status === 'idea' && (
-              <p className={styles.failure}>No pudo terminar: {task.failure}</p>
+              <p className={styles.failure}>
+                {task.denied ? 'Permiso denegado. ' : 'No pudo terminar: '}
+                {task.failure}
+              </p>
             )}
           </li>
         ))}

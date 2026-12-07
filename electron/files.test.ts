@@ -93,6 +93,11 @@ describe('leer', () => {
     symlinkSync(join(outside, 'secreto.txt'), join(repo, 'enlace.txt'));
     expect(await readProjectFile(repo, 'enlace.txt')).toMatchObject({ kind: 'no_editable' });
     expect(await readProjectFile(repo, '../secreto.txt')).toMatchObject({ kind: 'no_editable' });
+    // Uno que no existe (p. ej. de una tarea simulada): no se ofrece abrirlo en el editor.
+    expect(await readProjectFile(repo, 'src/pacientes/FichaPaciente.tsx')).toMatchObject({
+      kind: 'no_editable',
+      missing: true,
+    });
 
     symlinkSync(join(repo, '.git'), join(repo, 'gitdir'));
     expect(await readProjectFile(repo, 'gitdir/config')).toMatchObject({ kind: 'no_editable' });

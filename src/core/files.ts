@@ -64,7 +64,12 @@ export const FileReadResultSchema = z.discriminatedUnion('kind', [
     readOnly: z.string().max(300).nullable(),
   }),
   /** Binario, demasiado grande o que ya no existe: se dice por qué. */
-  z.object({ kind: z.literal('no_editable'), reason: z.string().max(300) }),
+  z.object({
+    kind: z.literal('no_editable'),
+    reason: z.string().max(300),
+    /** No existe en disco: no se ofrece abrirlo en el editor. */
+    missing: z.boolean().optional(),
+  }),
 ]);
 export type FileReadResult = z.infer<typeof FileReadResultSchema>;
 

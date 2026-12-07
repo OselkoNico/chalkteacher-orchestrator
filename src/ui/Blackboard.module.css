@@ -321,3 +321,41 @@
   font-size: 14px;
   color: var(--tiza-amarilla);
 }
+
+.denied {
+  justify-self: start;
+  margin: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--tiza-rosa);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--tiza-rosa);
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.retry {
+  display: grid;
+  gap: 6px;
+}
+
+.retry textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px dashed rgb(255 255 255 / 35%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 18%);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.retry button {
+  justify-self: start;
+}
