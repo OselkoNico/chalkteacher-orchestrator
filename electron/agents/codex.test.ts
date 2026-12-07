@@ -108,3 +108,20 @@ describe('Codex y el vigilante', () => {
     ).toEqual([{ kind: 'archivo', path: '/tmp/t1/a.ts' }]);
   });
 });
+
+describe('Codex y sus avisos de paso', () => {
+  it('los avisos de arranque no salen como error; el fallo del turno, sí', () => {
+    const parser = createCodexParser('/tmp/t1');
+    const warning =
+      'clamping SessionEnd hook timeout to 3s in /Users/o/.codex/plugins/cache/x/hooks/hooks.json';
+    expect(parser.feed({ type: 'error', message: warning })).toEqual([
+      { kind: 'nota', text: warning },
+    ]);
+    expect(
+      parser.feed({ type: 'item.completed', item: { type: 'error', message: warning } }),
+    ).toEqual([{ kind: 'nota', text: warning }]);
+    expect(parser.feed({ type: 'turn.failed', error: { message: 'Sin cuota' } })).toEqual([
+      { kind: 'aviso', text: 'Sin cuota' },
+    ]);
+  });
+});
