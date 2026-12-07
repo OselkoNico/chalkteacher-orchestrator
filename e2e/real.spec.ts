@@ -85,11 +85,16 @@ async function mockBridge(page: Page) {
               taskId,
               result: {
                 ok: true,
-                // En modo permiso, el primer turno se para a pedir «npm ci».
+                // En modo permiso, el primer turno se para a pedir «npm install zod»
+                // (o la orden que diga la prueba).
                 ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
                   ? {
                       sessionId: 'sesion-abc-123',
-                      permission: { tool: 'Bash', command: 'npm ci', reason: 'para las pruebas' },
+                      permission: {
+                        tool: 'Bash',
+                        command: localStorage.getItem('orden') ?? 'npm install zod',
+                        reason: 'para las pruebas',
+                      },
                     }
                   : {}),
                 summary: 'He arreglado el login con Enter.',
@@ -264,7 +269,7 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
 
   // La petición sale en el panel, en su sesión y en su ficha; no en el chat del profesor.
   const panel = page.getByTestId('panel-permisos');
-  await expect(panel).toContainText('npm ci');
+  await expect(panel).toContainText('npm install zod');
   await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   await expect(page.getByTestId('transcripcion')).toContainText('Pide permisoUsar Bash');
   await expect(page.getByTestId('pupitres')).toContainText('Esperando');
@@ -278,12 +283,42 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
   expect(calls[1]).toMatchObject({
     taskId: 'T6',
-    resume: { sessionId: 'sesion-abc-123', permission: { command: 'npm ci' } },
+    resume: { sessionId: 'sesion-abc-123', permission: { command: 'npm install zod' } },
   });
   await expect(page.getByTestId('revision-T6')).toContainText('src/login.ts');
 
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
-  await expect(page.getByTestId('chat')).not.toContainText('npm ci');
+  await expect(page.getByTestId('chat')).not.toContainText('npm install zod');
+});
+
+test('en Smart, instalar lo que ya pide el proyecto se aprueba solo; en Proyecto se cambia el nivel', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('modo', 'permiso');
+    localStorage.setItem('orden', 'npm ci');
+  });
+  await mockBridge(page);
+  await realTaskForPenguin(page);
+
+  // Sin preguntarte: sigue su sesión con «npm ci» aprobado.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+    )
+    .toBe(2);
+  await expect(page.getByTestId('panel-permisos')).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  const settings = page.getByTestId('ajustes-permisos');
+  await expect(settings.getByRole('radio', { name: 'Smart' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await settings.getByRole('radio', { name: 'Estricto' }).click();
+  await expect(settings).toContainText('Te pregunta todo lo que tenga riesgo');
+  await page.getByRole('tab', { name: 'Historial' }).click();
+  await expect(page.getByLabel('Registro de acciones')).toContainText('Se aprueba solo');
 });
 
 test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro', async ({
