@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { z } from 'zod';
 import type { Action } from './core/engine';
 import {
+  AgentAskMessageSchema,
   AgentDoneMessageSchema,
   AgentEventMessageSchema,
+  BUDGET_TOKENS,
   buildPrompt,
   CliStatusSchema,
   isRealProvider,
@@ -105,9 +107,16 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
       if (!message.success) return;
       send({ type: 'realFinished', now: Date.now(), ...message.data });
     });
+    // Un permiso en vivo: se apunta en su tarea (nunca en el chat del profesor).
+    const offAsk = bridge.onAgentAsk((raw) => {
+      const message = AgentAskMessageSchema.safeParse(raw);
+      if (!message.success) return;
+      send({ type: 'realAsk', now: Date.now(), ...message.data });
+    });
     return () => {
       offEvent();
       offDone();
+      offAsk();
     };
   }, [bridge, send]);
 
@@ -120,7 +129,9 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     // ha parado a pedir permiso: al aprobarlo, vuelve a lanzarse siguiendo su sesión.
     for (const id of started.current) {
       const task = state.tasks.find((t) => t.id === id);
-      if (task?.status !== 'en_marcha' || task.permission?.state === 'pendiente') {
+      // En vivo su CLI sigue trabajando: no sale de «lanzadas».
+      const stopped = task?.permission?.state === 'pendiente' && !task.permission.live;
+      if (task?.status !== 'en_marcha' || stopped) {
         started.current.delete(id);
       }
     }
@@ -137,6 +148,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           branch: task.branch,
           prompt: buildPrompt(task),
           effort: taskEffort(task),
+          tokenLimit: BUDGET_TOKENS[task.budget],
           resume:
             task.permission?.state === 'aprobado' && task.sessionId
               ? {
@@ -145,6 +157,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
                     tool: task.permission.tool,
                     command: task.permission.command,
                     reason: task.permission.reason,
+                    what: task.permission.what,
                   },
                 }
               : null,
@@ -228,6 +241,13 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
 
   const stop = useCallback((taskId: string) => void bridge?.stopAgent(taskId), [bridge]);
 
+  /** Tu respuesta a un permiso en vivo: le llega al alumno, que sigue trabajando. */
+  const answerLive = useCallback(
+    (taskId: string, allow: boolean) =>
+      void bridge?.answerAgent(taskId, allow).catch(() => undefined),
+    [bridge],
+  );
+
   const patch = useCallback(
     async (taskId: string) => (bridge ? bridge.taskPatch(taskId) : ''),
     [bridge],
@@ -268,6 +288,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     live,
     taskErrors,
     stop,
+    answerLive,
     patch,
     confirm,
     approvals,

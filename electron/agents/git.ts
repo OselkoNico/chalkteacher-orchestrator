@@ -115,7 +115,8 @@ export async function commitAndRemove(
   const branch = (await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
   let commit: string | null = null;
   if (staged.trim()) {
-    await git(dir, ['commit', '-m', message]);
+    // Sin ganchos: un alumno podría haber cambiado los de su rama (.husky…) y se ejecutarían aquí.
+    await git(dir, ['commit', '--no-verify', '-m', message]);
     commit = (await git(dir, ['rev-parse', '--short', 'HEAD'])).trim();
   }
   await git(repo, ['worktree', 'remove', '--force', dir]);

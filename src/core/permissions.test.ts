@@ -40,7 +40,7 @@ const asks: RunResult = {
   usage: { inputTokens: 10, cachedTokens: 0, outputTokens: 5, costUsd: null },
   files: [{ path: 'README.md', added: 2, removed: 0 }],
   sessionId: 'sesion-abc-123',
-  permission: { tool: 'Bash', command: 'npm ci', reason: 'para pasar las pruebas' },
+  permission: { tool: 'Bash', command: 'npm ci', reason: 'para pasar las pruebas', what: '' },
 };
 
 describe('permisos de los alumnos reales', () => {
@@ -49,7 +49,12 @@ describe('permisos de los alumnos reales', () => {
       extractPermission('Hecho a medias.\nPERMISO: `npm ci` | para pasar las pruebas'),
     ).toEqual({
       summary: 'Hecho a medias.',
-      request: { tool: 'Bash', command: 'npm ci', reason: 'para pasar las pruebas' },
+      request: {
+        tool: 'Bash',
+        command: 'npm ci',
+        reason: 'para pasar las pruebas',
+        what: 'Instalar las dependencias del proyecto con npm',
+      },
     });
     expect(extractPermission('Todo listo.')).toEqual({ summary: 'Todo listo.', request: null });
   });
@@ -66,7 +71,34 @@ describe('permisos de los alumnos reales', () => {
   it('el encargo explica cómo pedir permiso', () => {
     const task = realTask().tasks[0];
     if (!task) throw new Error('Falta la tarea');
-    expect(buildPrompt(task)).toContain('PERMISO: <orden exacta>');
+    // Claude Code pregunta en vivo; Codex se para con la línea PERMISO.
+    expect(buildPrompt(task)).toContain('la persona la aprueba o la deniega en ese momento');
+    expect(buildPrompt({ ...task, providerId: 'codex' })).toContain('PERMISO: <orden exacta>');
+  });
+
+  it('un permiso en vivo se apunta en la tarea y se contesta sin relanzar nada', () => {
+    const request = { tool: 'Bash', command: 'npm i zod', reason: 'falta zod' };
+    let state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });
+    expect(state.tasks[0]?.permission).toMatchObject({ state: 'pendiente', live: true });
+    expect(state.agents.find((a) => a.id === 'claude-1')?.currentTaskId).toBe('T1');
+    state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: true });
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', permission: null });
+    expect(state.log.at(-1)?.text).toContain('Apruebas «npm i zod»');
+  });
+
+  it('lo de la lista negra ni se pregunta en vivo', () => {
+    const request = { tool: 'Bash', command: 'git push', reason: '' };
+    const state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });
+    expect(state.tasks[0]?.permission).toBeNull();
+  });
+
+  it('al reabrir la app, un permiso en vivo no se queda esperando a un CLI que ya no existe', () => {
+    const request = { tool: 'Bash', command: 'npm i zod', reason: '' };
+    const state = interruptRealTasks(
+      run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request }),
+      T0,
+    );
+    expect(state.tasks[0]).toMatchObject({ status: 'idea', permission: null });
   });
 
   it('se para a preguntar; al aprobar sigue su sesión y suma los tokens', () => {
@@ -109,7 +141,10 @@ describe('permisos de los alumnos reales', () => {
       type: 'realFinished',
       now: T0,
       taskId: 'T1',
-      result: { ...asks, permission: { tool: 'Bash', command: 'sudo npm ci', reason: '' } },
+      result: {
+        ...asks,
+        permission: { tool: 'Bash', command: 'sudo npm ci', reason: '', what: '' },
+      },
     });
     expect(state.tasks[0]).toMatchObject({ status: 'en_revision', permission: null });
     expect(state.log.at(-2)?.text).toContain('nunca se permite');

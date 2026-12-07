@@ -8,7 +8,7 @@ import {
   type Task,
   type Usage,
 } from './types';
-import { PERMISSION_RULES, PermissionRequestSchema } from './permissions';
+import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
 
 /**
  * Lo que cruza entre la ventana y el proceso principal cuando trabaja un
@@ -71,6 +71,11 @@ export const StartAgentRequestSchema = z.object({
   branch: BranchSchema,
   prompt: z.string().min(1).max(8000),
   effort: EffortSchema,
+  /**
+   * Tokens (sin contar los de caché) que puede gastar en este turno antes de
+   * pararse a pedir permiso para seguir. null: sin tope.
+   */
+  tokenLimit: z.number().int().positive().nullable().default(null),
   /** Seguir una sesión anterior con un permiso ya concedido, en vez de empezar de cero. */
   resume: z
     .object({ sessionId: SessionIdSchema, permission: PermissionRequestSchema })
@@ -80,6 +85,12 @@ export const StartAgentRequestSchema = z.object({
 export type StartAgentRequest = z.infer<typeof StartAgentRequestSchema>;
 
 export const AgentEventMessageSchema = z.object({ taskId: TaskIdSchema, event: LiveEventSchema });
+/** Un alumno pide permiso en vivo (instalar, descargar): espera tu respuesta. */
+export const AgentAskMessageSchema = z.object({
+  taskId: TaskIdSchema,
+  request: PermissionRequestSchema,
+});
+export type AgentAsk = z.infer<typeof AgentAskMessageSchema>;
 export const AgentDoneMessageSchema = z.object({ taskId: TaskIdSchema, result: RunResultSchema });
 export type AgentEventMessage = z.infer<typeof AgentEventMessageSchema>;
 export type AgentDone = z.infer<typeof AgentDoneMessageSchema>;
@@ -109,7 +120,7 @@ export function buildPrompt(task: Task): string {
     '- Trabaja solo dentro de esta carpeta. Ya estás en la rama de la tarea.',
     '- No hagas commit, push ni cambies de rama: la persona revisa y confirma.',
     '- Si hay pruebas, ejecútalas antes de terminar.',
-    ...PERMISSION_RULES,
+    ...(task.providerId === 'claude' ? LIVE_PERMISSION_RULES : PERMISSION_RULES),
     '- Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   );
   return lines.join('\n').slice(0, 8000);
@@ -125,6 +136,25 @@ export function addUsage(a: Usage, b: Usage): Usage {
     costUsd: a.costUsd === null && b.costUsd === null ? null : (a.costUsd ?? 0) + (b.costUsd ?? 0),
   };
 }
+
+/**
+ * Tokens que puede gastar una tarea en cada turno según el presupuesto que le
+ * diste («poco», «normal», «mucho»), sin contar los que vienen de caché (son
+ * muy baratos). Al pasarlo se para y te pide permiso para seguir.
+ */
+export const BUDGET_TOKENS: Record<Task['budget'], number> = {
+  bajo: 150_000,
+  medio: 500_000,
+  alto: 1_500_000,
+};
+
+/** Lo que cuenta para el presupuesto: entrada sin caché más salida. */
+export function budgetTokens(usage: Usage): number {
+  return usage.inputTokens + usage.outputTokens;
+}
+
+/** Herramienta con la que se pide seguir pasándose del presupuesto. */
+export const BUDGET_TOOL = 'Presupuesto';
 
 /** El esfuerzo con el que trabaja una tarea: el que pediste al crearla («poco», «normal», «mucho»). */
 export function taskEffort(task: Task): Effort {

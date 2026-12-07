@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LiveEvent, RunResult } from '../../src/core/live';
+import type { LiveEvent, RunResult, StartAgentRequest } from '../../src/core/live';
 import { createCodexParser } from './codex';
 import { createAgentManager, type CliSpec } from './manager';
 
@@ -56,14 +56,15 @@ function setup(mode = 'ok') {
     onDone: (_id, result) => resolveDone(result),
     clis: { codex: fake, claude: fake },
   });
-  const start = () =>
+  const start = (resume: StartAgentRequest['resume'] = null, tokenLimit: number | null = null) =>
     manager.start({
       taskId: 'T7',
       providerId: 'codex',
       branch: 'tarea/t7-saludo',
       prompt: 'Tarea T7: cambia el saludo',
       effort: 'media',
-      resume: null,
+      tokenLimit,
+      resume,
     });
   return { repo, manager, events, done, start };
 }
@@ -113,7 +114,12 @@ describe('alumno real en un repositorio desechable', () => {
     expect(result).toMatchObject({
       ok: true,
       sessionId: 'hilo-1-de-prueba',
-      permission: { tool: 'Bash', command: 'npm ci', reason: 'para pasar las pruebas' },
+      permission: {
+        tool: 'Bash',
+        command: 'npm ci',
+        reason: 'para pasar las pruebas',
+        what: 'Instalar las dependencias del proyecto con npm',
+      },
       summary: 'Cambié el saludo, pero faltan las dependencias.',
     });
   });
@@ -138,6 +144,55 @@ describe('alumno real en un repositorio desechable', () => {
     expect(manager.isRunning('T7')).toBe(false);
   });
 
+  it('si intenta algo de la lista negra, el vigilante lo para en el acto', async () => {
+    const { done, start } = setup('push');
+    start();
+    const result = await done;
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('Frenado por la lista negra');
+    expect(result.error).toContain('git push');
+  });
+
+  it('lo que apruebas lo ejecuta la app (solo esa orden) y el alumno sigue sabiéndolo', async () => {
+    const { done, start, events } = setup('resume');
+    start({
+      sessionId: 'hilo-1-de-prueba',
+      permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
+    });
+    const result = await done;
+    expect(result.summary).toContain('La app ha ejecutado por ti: git status --short');
+    expect(result.summary).toContain('Salió bien');
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'herramienta', target: 'git status --short' }),
+    );
+  });
+
+  it('una orden aprobada que no es simple no se ejecuta', async () => {
+    const { done, start } = setup('resume');
+    start({
+      sessionId: 'hilo-1-de-prueba',
+      permission: { tool: 'Bash', command: 'npm ci && git push', reason: '', what: '' },
+    });
+    const result = await done;
+    expect(result.summary).toContain('Falló');
+    expect(result.summary).not.toContain('Salió bien');
+  });
+
+  it('al pasarse del presupuesto de tokens, se para y pide permiso para seguir', async () => {
+    const { done, start } = setup();
+    start(null, 100);
+    const result = await done;
+    expect(result).toMatchObject({
+      ok: true,
+      sessionId: 'hilo-1-de-prueba',
+      permission: {
+        tool: 'Presupuesto',
+        what: 'Seguir trabajando aunque se pase del presupuesto de tokens de su tarea',
+      },
+    });
+    expect(result.permission?.reason).toContain('490');
+  });
+
   it('sin repositorio elegido no lanza nada', async () => {
     const done = new Promise<RunResult>((resolve) => {
       createAgentManager({
@@ -151,6 +206,7 @@ describe('alumno real en un repositorio desechable', () => {
         branch: 'tarea/t1-x',
         prompt: 'x',
         effort: 'baja',
+        tokenLimit: null,
         resume: null,
       });
     });

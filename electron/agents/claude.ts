@@ -1,14 +1,27 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
 import type { PermissionRequest } from '../../src/core/permissions';
-import { count, field, relative, sessionId, text, tool, type CliParser } from './parser';
+import { describeCommand } from '../../src/core/blacklist';
+import { BUDGET_TOOL } from '../../src/core/live';
+import {
+  count,
+  field,
+  relative,
+  sessionId,
+  text,
+  tool,
+  type CliParser,
+  type Watched,
+} from './parser';
 
 /**
  * Claude Code en modo no interactivo: `claude -p --output-format stream-json`.
  * Edita archivos sin preguntar (acceptEdits) y nadie contesta permisos
  * (`--permission-prompts none`): lo que necesitaría permiso se deniega y el
- * alumno sigue sin ello. Solo puede ejecutar las pruebas y mirar git. Usa la
- * sesión que ya tengas iniciada en Claude Code; la app no lee credenciales.
+ * alumno sigue sin ello. Solo puede ejecutar las pruebas y mirar git. Antes de
+ * cada herramienta pregunta al guardia de la app (guard.ts): la lista negra se
+ * niega siempre y lo de instalar te lo pregunta en vivo. Usa la sesión que ya
+ * tengas iniciada en Claude Code; la app no lee credenciales.
  */
 
 const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'high' };
@@ -26,6 +39,7 @@ const DISALLOWED = ['Bash(git commit *)', 'Bash(git push *)', 'Bash(git checkout
 
 /** Cómo se le concede a Claude Code lo que pidió: la orden exacta, nunca un comodín. */
 export function claudeAllowRule(permission: PermissionRequest): string | null {
+  if (!/^[A-Z]\w*$/.test(permission.tool) || permission.tool === BUDGET_TOOL) return null;
   if (permission.command.includes(',') || /[()]/.test(permission.command)) return null;
   return permission.tool === 'Bash' ? `Bash(${permission.command})` : permission.tool;
 }
@@ -33,9 +47,12 @@ export function claudeAllowRule(permission: PermissionRequest): string | null {
 export function claudeArgs(
   effort: Effort,
   resume: { sessionId: string; permission: PermissionRequest } | null = null,
+  settings: string | null = null,
 ): string[] {
   const allowed = [...ALLOWED];
-  const rule = resume ? claudeAllowRule(resume.permission) : null;
+  // Una orden aprobada ya la ha ejecutado la app: solo se le conceden otras herramientas.
+  const rule =
+    resume && resume.permission.tool !== 'Bash' ? claudeAllowRule(resume.permission) : null;
   if (rule) allowed.push(rule);
   return [
     ...(resume ? ['--resume', resume.sessionId] : []),
@@ -53,6 +70,8 @@ export function claudeArgs(
     allowed.join(','),
     '--disallowedTools',
     DISALLOWED.join(','),
+    // El hook del guardia: la lista negra y los permisos en vivo.
+    ...(settings ? ['--settings', settings] : []),
   ];
 }
 
@@ -74,11 +93,35 @@ export function createClaudeParser(cwd: string): CliParser {
   let lastMessage: string | null = null;
   let session: string | null = null;
   let denied: PermissionRequest | null = null;
+  /** Tokens de cada mensaje (el mismo mensaje puede llegar en varias líneas). */
+  const perMessage = new Map<string, Usage>();
 
   return {
+    watch(line) {
+      if (field(line, 'type') !== 'assistant') return [];
+      const content = field(field(line, 'message'), 'content');
+      if (!Array.isArray(content)) return [];
+      const watched: Watched[] = [];
+      for (const block of content) {
+        if (field(block, 'type') !== 'tool_use') continue;
+        const name = text(field(block, 'name'), 80);
+        const input = field(block, 'input');
+        if (name === 'Bash')
+          watched.push({ kind: 'orden', command: text(field(input, 'command'), 5000) });
+        if (TOOLS[name]?.kind === 'Editar') {
+          const key = TOOLS[name]?.key ?? 'file_path';
+          watched.push({ kind: 'archivo', path: text(field(input, key), 1000) });
+        }
+      }
+      return watched;
+    },
+
     feed(line) {
       const type = field(line, 'type');
-      if (type === 'assistant') return assistantEvents(field(field(line, 'message'), 'content'));
+      if (type === 'assistant') {
+        const message = field(line, 'message');
+        return [...liveUsage(message), ...assistantEvents(field(message, 'content'))];
+      }
       if (type === 'system' && field(line, 'subtype') === 'init') {
         session = sessionId(field(line, 'session_id')) ?? session;
         const model = text(field(line, 'model'), 80);
@@ -150,9 +193,39 @@ export function createClaudeParser(cwd: string): CliParser {
               text(field(input, 'file_path') ?? field(input, 'url') ?? field(input, 'path'), 300),
               cwd,
             ) || name;
-      if (command) return { tool: name, command, reason: text(field(input, 'description'), 300) };
+      if (command) {
+        return {
+          tool: name,
+          command,
+          reason: text(field(input, 'description'), 300),
+          what: (name === 'Bash'
+            ? describeCommand(command)
+            : `Usar la herramienta ${name} (${command.slice(0, 120)})`
+          ).slice(0, 300),
+        };
+      }
     }
     return null;
+  }
+
+  /** Los tokens en vivo, mensaje a mensaje (al final llega el total exacto). */
+  function liveUsage(message: unknown): LiveEvent[] {
+    const id = text(field(message, 'id'), 120);
+    const u = field(message, 'usage');
+    if (!id || typeof u !== 'object' || u === null) return [];
+    perMessage.set(id, {
+      inputTokens: count(field(u, 'input_tokens')) + count(field(u, 'cache_creation_input_tokens')),
+      cachedTokens: count(field(u, 'cache_read_input_tokens')),
+      outputTokens: count(field(u, 'output_tokens')),
+      costUsd: null,
+    });
+    const total: Usage = { inputTokens: 0, cachedTokens: 0, outputTokens: 0, costUsd: null };
+    for (const one of perMessage.values()) {
+      total.inputTokens += one.inputTokens;
+      total.cachedTokens += one.cachedTokens;
+      total.outputTokens += one.outputTokens;
+    }
+    return [{ kind: 'uso', usage: total }];
   }
 
   function assistantEvents(content: unknown): LiveEvent[] {

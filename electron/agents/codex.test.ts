@@ -77,16 +77,34 @@ describe('Codex', () => {
 });
 
 describe('Codex y los permisos', () => {
-  it('al aprobar sigue su sesión con red en ese turno y sin salir de su carpeta', () => {
+  it('al aprobar sigue su sesión sin red: la orden ya la ejecutó la app', () => {
     const args = codexArgs('alta', {
       sessionId: '0199aaaa-bbbb-cccc',
-      permission: { tool: 'Bash', command: 'npm ci', reason: '' },
+      permission: { tool: 'Bash', command: 'npm ci', reason: '', what: '' },
     });
     expect(args.slice(0, 3)).toEqual(['exec', 'resume', '--json']);
     expect(args).toContain('sandbox_mode="workspace-write"');
-    expect(args).toContain('sandbox_workspace_write.network_access=true');
+    expect(args.join(' ')).not.toContain('network_access');
     expect(args).toContain('model_reasoning_effort="high"');
     expect(args.slice(-2)).toEqual(['0199aaaa-bbbb-cccc', '-']);
     expect(args.join(' ')).not.toContain('dangerously');
+  });
+});
+
+describe('Codex y el vigilante', () => {
+  it('ve la orden al empezar y los archivos al cambiarlos', () => {
+    const parser = createCodexParser('/tmp/t1');
+    expect(
+      parser.watch?.({
+        type: 'item.started',
+        item: { type: 'command_execution', command: "bash -lc 'git push'" },
+      }),
+    ).toEqual([{ kind: 'orden', command: "bash -lc 'git push'" }]);
+    expect(
+      parser.watch?.({
+        type: 'item.completed',
+        item: { type: 'file_change', changes: [{ path: '/tmp/t1/a.ts', kind: 'update' }] },
+      }),
+    ).toEqual([{ kind: 'archivo', path: '/tmp/t1/a.ts' }]);
   });
 });
