@@ -11,7 +11,7 @@ import {
   TeacherMemorySchema,
   TeacherModelsSchema,
   TeacherResultSchema,
-  scheduleLabel,
+  programadaLabel,
   teacherTitle,
   type Ficha,
   type TeacherConfig,
@@ -207,7 +207,7 @@ export function useTeacher(
       ficha.destination === 'baul'
         ? `Guardada en el baúl de ideas como ${id}: ${title}. Arrancará cuando la actives.`
         : ficha.destination === 'programada'
-          ? `Programada como ${id}: ${title}. Pasará a la pizarra ${scheduleLabel(ficha.scheduledAt)}.`
+          ? `Programada como ${id}: ${title}. Pasará a la pizarra ${programadaLabel(ficha)}.`
           : `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`;
     say([{ from: 'profesor', text }]);
   }, [ficha, state, send, forget, say]);

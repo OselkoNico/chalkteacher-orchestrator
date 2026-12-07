@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Avatar } from './Avatar';
 import {
   agentLabel,
   agentModel,
@@ -174,7 +175,7 @@ function RealSession({
                 event.kind === 'mensaje' ? (
                   <li key={id} className={styles.message}>
                     <span className={styles.avatar} aria-hidden="true">
-                      {agent.animal}
+                      <Avatar animal={agent.animal} size={28} />
                     </span>
                     <Markdown text={event.text} onOpenFile={real.openFile} />
                   </li>
@@ -258,7 +259,7 @@ function SimulatedSession({
           entry.kind === 'mensaje' ? (
             <li key={entry.key} className={styles.message}>
               <span className={styles.avatar} aria-hidden="true">
-                {agent.animal}
+                <Avatar animal={agent.animal} size={28} />
               </span>
               <p>{entry.text}</p>
             </li>
@@ -301,7 +302,7 @@ function NoteItems({ note, agent }: { note: StudentNote; agent: Agent }) {
       </li>
       <li className={styles.message}>
         <span className={styles.avatar} aria-hidden="true">
-          {agent.animal}
+          <Avatar animal={agent.animal} size={28} />
         </span>
         <p>{note.reply}</p>
       </li>

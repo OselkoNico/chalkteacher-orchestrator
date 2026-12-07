@@ -104,7 +104,7 @@ describe('reparto de tareas', () => {
     expect(task(s, 'T1').status).toBe('en_marcha');
     expect(task(s, 'T2').status).toBe('bloqueada');
     expect(task(s, 'T2').waitingReason).toContain('login');
-    // Pingüino está libre, pero no se le despierta.
+    // Mapache está libre, pero no se le despierta.
     expect(agent(s, 'codex-2').wakeCount).toBe(0);
   });
 
@@ -145,6 +145,46 @@ describe('ideas y tareas programadas', () => {
     expect(task(s, 'T5').status).toBe('programada');
     s = ticks(s, 1, T0 + 19_000);
     expect(task(s, 'T5').status).toBe('en_marcha');
+  });
+
+  it('una programada sin hora espera a que termine la tarea de la que depende', () => {
+    let s = run(createDemoClassroom(T0), {
+      type: 'createTask',
+      now: T0,
+      input: newTask({ start: 'programada', dependsOn: ['T1'], zone: 'otra' }),
+    });
+    const id = `T${s.nextTaskNumber - 1}`;
+    expect(task(s, id)).toMatchObject({ status: 'programada', scheduledAt: null });
+    s = ticks(s, 15);
+    expect(task(s, 'T1').status).toBe('en_revision');
+    // Entregada no basta: tiene que estar terminada (aprobada).
+    expect(task(s, id).status).toBe('programada');
+    s = run(s, { type: 'approve', now: T0 + 16_000, taskId: 'T1' });
+    s = ticks(s, 1, T0 + 16_000);
+    expect(['lista', 'en_marcha']).toContain(task(s, id).status);
+    expect(s.log.map((l) => l.text).join('\n')).toContain(
+      `Ya ha terminado T1: ${id} pasa a la pizarra`,
+    );
+  });
+
+  it('con hora y dependencia, espera a las dos cosas', () => {
+    let s = run(createDemoClassroom(T0), {
+      type: 'createTask',
+      now: T0,
+      input: newTask({
+        start: 'programada',
+        dependsOn: ['T1'],
+        scheduledAt: T0 + 60_000,
+        zone: 'otra',
+      }),
+    });
+    const id = `T${s.nextTaskNumber - 1}`;
+    s = ticks(s, 15);
+    s = run(s, { type: 'approve', now: T0 + 16_000, taskId: 'T1' });
+    s = ticks(s, 10, T0 + 16_000);
+    expect(task(s, id).status).toBe('programada');
+    s = ticks(s, 40, T0 + 26_000);
+    expect(task(s, id).status).not.toBe('programada');
   });
 });
 
@@ -220,10 +260,10 @@ describe('estado de cada alumno', () => {
     expect(agentStatus(state, agent(state, 'codex-1'))).toBe('trabajando');
     expect(agentStatus(state, agent(state, 'codex-2'))).toBe('libre');
 
-    state = ticks(state, 12); // Tortuga entrega T1.
+    state = ticks(state, 12); // Capibara entrega T1.
     expect(agentStatus(state, agent(state, 'codex-1'))).toBe('para_revisar');
 
-    // Una tarea asignada a Pingüino que depende de otra sin terminar.
+    // Una tarea asignada a Mapache que depende de otra sin terminar.
     state = run(state, {
       type: 'createTask',
       now: T0 + 20_000,

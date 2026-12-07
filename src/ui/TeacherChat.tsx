@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import type { TaskDraft } from '../core/teacherBot';
-import { scheduleLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
-import { ChalkAnimal } from './ChalkAnimal';
+import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
+import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
 import styles from './TeacherChat.module.css';
@@ -79,7 +79,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
           >
             {message.from === 'profesor' && (
               <span className={styles.avatar}>
-                <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
+                <Avatar animal={config?.animal ?? 'buho'} size={28} />
               </span>
             )}
             <div className={styles.bubble}>
@@ -100,7 +100,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
         {teacher?.thinking && (
           <li className={styles.teacher} data-testid="profesor-pensando">
             <span className={styles.avatar}>
-              <ChalkAnimal animal={config?.animal ?? 'buho'} size={20} />
+              <Avatar animal={config?.animal ?? 'buho'} size={28} />
             </span>
             <div className={styles.bubble}>
               <p className={`${styles.text} ${styles.thinking}`}>
@@ -181,6 +181,9 @@ function FichaCard({
     ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
     ['Límites', ficha.limits || 'ninguno'],
     ['Esfuerzo', BUDGET_WORDS[ficha.budget]],
+    ...(ficha.dependsOn.length > 0
+      ? [['Espera a', ficha.dependsOn.join(', ')] as [string, string]]
+      : []),
     ['Destino', destinationLabel(ficha)],
   ];
   return (
@@ -218,13 +221,14 @@ function FichaCard({
 
 function destinationLabel(ficha: Ficha): string {
   if (ficha.destination === 'baul') return 'baúl de ideas (arranca cuando la actives)';
-  if (ficha.destination === 'programada') return `programada ${scheduleLabel(ficha.scheduledAt)}`;
+  if (ficha.destination === 'programada')
+    return `programada: pasa a la pizarra ${programadaLabel(ficha)}`;
   return 'pizarra (empieza en cuanto haya alguien libre)';
 }
 
 /** El botón dice adónde va la ficha. */
 function confirmLabel(ficha: Ficha): string {
   if (ficha.destination === 'baul') return 'Guardar en el baúl de ideas';
-  if (ficha.destination === 'programada') return `Programar ${scheduleLabel(ficha.scheduledAt)}`;
+  if (ficha.destination === 'programada') return `Programar ${programadaLabel(ficha)}`;
   return 'Apuntar en la pizarra';
 }

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { PermissionBox } from './PermissionBox';
+import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
 
 /** Terminadas que se ven sin desplegar en cada sección. */
@@ -45,7 +47,8 @@ export function Blackboard({
   const ideas = state.tasks.filter((t) => t.status === 'idea' && !t.archived);
   const scheduled = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived)
-    .sort((a, b) => (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0));
+    // Primero las de hora, por orden; luego las que solo esperan a otra tarea.
+    .sort((a, b) => (a.scheduledAt ?? Infinity) - (b.scheduledAt ?? Infinity));
 
   if (mode !== 'pizarra') {
     return (
@@ -75,7 +78,9 @@ export function Blackboard({
             <section className={styles.tray} aria-label="Programadas" data-testid="programadas">
               <h2 className={styles.trayTitle}>
                 Programadas <span className={styles.count}>{scheduled.length}</span>
-                <small>A su hora pasan solas a la pizarra.</small>
+                <small>
+                  Pasan solas a la pizarra a su hora o cuando termina la tarea a la que esperan.
+                </small>
               </h2>
               <div className={styles.trayCards}>
                 {scheduled.length === 0 && <p className={styles.empty}>Ninguna.</p>}
@@ -112,7 +117,7 @@ export function Blackboard({
               <small>
                 {state.agents
                   .filter((a) => a.providerId === provider.id)
-                  .map((a) => `${a.animal} ${a.name}`)
+                  .map((a) => a.name)
                   .join(' · ') || 'sin alumnos todavía'}
               </small>
             </h2>
@@ -238,13 +243,23 @@ function TaskCard({
 
       <p className={styles.line}>
         {showProvider && provider && `${provider.name} · `}
-        {worker ? `${worker.animal} ${worker.name}` : 'El primero libre'}
+        {worker ? (
+          <>
+            <Avatar animal={worker.animal} size={16} /> {worker.name}
+          </>
+        ) : (
+          'El primero libre'
+        )}
         {' · '}
         {taskEffort(task)}
         {tokens !== null && ` · ${formatTokens(tokens)}`}
       </p>
-      {task.status === 'programada' && task.scheduledAt !== null && (
-        <p className={styles.when}>{timeFormat.format(task.scheduledAt)}</p>
+      {task.status === 'programada' && (task.scheduledAt !== null || task.dependsOn.length > 0) && (
+        <p className={styles.when} data-testid={`cuando-${task.id}`}>
+          {task.scheduledAt !== null && timeFormat.format(task.scheduledAt)}
+          {task.scheduledAt !== null && task.dependsOn.length > 0 && ' · '}
+          {task.dependsOn.length > 0 && `Se activará ${waitLabel(task.dependsOn)}`}
+        </p>
       )}
       {task.permission?.state === 'pendiente' ? (
         <PermissionBox task={task} onAnswer={classroom.answerPermission} compact />
