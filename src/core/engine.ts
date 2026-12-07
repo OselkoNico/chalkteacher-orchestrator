@@ -637,6 +637,17 @@ export function touchedFiles(task: Task): string[] {
   return task.files.slice(0, Math.max(1, count));
 }
 
+/**
+ * Dónde se ve una tarea en la pizarra y en los contadores. Un alumno real que
+ * se para a esperar tu permiso sigue «en marcha» para el motor (no se le quita
+ * la tarea), pero se ve como bloqueada: está esperando algo de ti.
+ */
+export function boardStatus(task: Task): Task['status'] {
+  return task.status === 'en_marcha' && task.permission?.state === 'pendiente'
+    ? 'bloqueada'
+    : task.status;
+}
+
 export type AgentStatus = 'trabajando' | 'para_revisar' | 'esperando' | 'libre';
 
 export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {

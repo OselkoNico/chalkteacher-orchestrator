@@ -1,3 +1,4 @@
+import { boardStatus } from '../core/engine';
 import type { CliStatus } from '../core/live';
 import type { ClassroomState, TaskStatus } from '../core/types';
 import styles from './StatusBar.module.css';
@@ -16,7 +17,7 @@ export function StatusBar({
   clis: CliStatus | null;
 }) {
   const realCount = state.agents.filter((a) => a.real).length;
-  const count = (status: TaskStatus) => state.tasks.filter((t) => t.status === status).length;
+  const count = (status: TaskStatus) => state.tasks.filter((t) => boardStatus(t) === status).length;
   return (
     <footer className={styles.status} data-testid="barra-estado">
       <span className={paused ? styles.idle : styles.ok}>

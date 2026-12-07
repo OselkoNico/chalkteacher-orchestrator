@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyClassroom } from './demo';
-import { interruptRealTasks, reducer, type Action } from './engine';
+import { boardStatus, interruptRealTasks, reducer, type Action } from './engine';
 import type { RunResult } from './live';
 import { buildPrompt } from './live';
 import { extractPermission, neverAllowed } from './permissions';
@@ -84,6 +84,25 @@ describe('permisos de los alumnos reales', () => {
     state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: true });
     expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', permission: null });
     expect(state.log.at(-1)?.text).toContain('Apruebas «npm i zod»');
+  });
+
+  it('mientras espera tu permiso se ve como bloqueada, y al contestar vuelve a en marcha', () => {
+    const request = { tool: 'Bash', command: 'npm i zod', reason: '' };
+    let state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });
+    const task = () => state.tasks[0];
+    const board = () => {
+      const t = task();
+      return t ? boardStatus(t) : null;
+    };
+    expect(task()?.status).toBe('en_marcha');
+    expect(board()).toBe('bloqueada');
+    state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: false });
+    expect(board()).toBe('en_marcha');
+    // También al pararse al final de su turno (Codex).
+    state = run(realTask(), { type: 'realFinished', now: T0, taskId: 'T1', result: asks });
+    expect(board()).toBe('bloqueada');
+    state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: true });
+    expect(board()).toBe('en_marcha');
   });
 
   it('lo de la lista negra ni se pregunta en vivo', () => {
