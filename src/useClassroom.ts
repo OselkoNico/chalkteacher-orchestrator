@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createDemoClassroom } from './core/demo';
 import { interruptRealTasks, reducer } from './core/engine';
 import { answerTeacher, type TaskDraft } from './core/teacherBot';
@@ -9,6 +9,7 @@ import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
+import { activeNotices, isPending, type Notice } from './core/notices';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -18,13 +19,16 @@ export const MAX_CHAT_MESSAGES = 200;
 
 export interface ChatMessage {
   id: number;
-  from: 'tu' | 'profesor';
+  /** «avisos»: tarjetas de los alumnos que pinta la app, sin pasar por el modelo. */
+  from: 'tu' | 'profesor' | 'avisos';
   text: string;
   at: number;
   /** El profesor real contesta en markdown. */
   markdown?: boolean;
   /** Con qué modelo pensó y cuánto gastó. */
   meta?: string;
+  /** Los avisos de esta tarjeta: varios a la vez van juntos en una. */
+  notices?: Notice[];
 }
 
 /** Lo que le escribes a un alumno en su sesión, y lo que contesta. */
@@ -122,10 +126,34 @@ export function useClassroom() {
       return [...current, ...added].slice(-MAX_CHAT_MESSAGES);
     });
   }, []);
+  /** Avisos que ya tienen su tarjeta en el chat: ninguno sale dos veces. */
+  const noticed = useRef(new Set<string>());
   const restartChat = useCallback((lines: TeacherLine[]) => {
     const now = Date.now();
+    noticed.current.clear();
     setChat(lines.map((line, i) => ({ ...line, id: i + 1, at: now })));
   }, []);
+
+  // Los avisos nuevos de los alumnos entran en el chat del profesor como una tarjeta.
+  // Si la última tarjeta aún tiene algo sin responder y no habéis hablado después,
+  // se suman a ella: así el chat no se llena de avisos y la conversación no se pierde.
+  useEffect(() => {
+    if (!loaded) return;
+    const fresh = activeNotices(state).filter((n) => !noticed.current.has(n.key));
+    if (fresh.length === 0) return;
+    for (const notice of fresh) noticed.current.add(notice.key);
+    const now = Date.now();
+    setChat((current) => {
+      const last = current.at(-1);
+      if (last?.from === 'avisos' && last.notices?.some((n) => isPending(state, n))) {
+        const merged = { ...last, notices: [...(last.notices ?? []), ...fresh], at: now };
+        return [...current.slice(0, -1), merged];
+      }
+      const id = (last?.id ?? 0) + 1;
+      const card: ChatMessage = { id, from: 'avisos', text: '', at: now, notices: fresh };
+      return [...current, card].slice(-MAX_CHAT_MESSAGES);
+    });
+  }, [state, loaded]);
   const teacher = useTeacher(state, send, real.repo, say, restartChat);
   /** Por qué no se ha podido trasladar al profesor, para enseñarlo en su recuadro. */
   const [transferError, setTransferError] = useState<string | null>(null);
@@ -180,16 +208,26 @@ export function useClassroom() {
       send({ type: 'retryWith', now: Date.now(), taskId, condition }),
     [],
   );
-  /** Descarta una tarea real que no salió: se borran su carpeta y su rama. */
+  /** Descarta una tarea que no salió o una entrega: si era real, se borran su carpeta y su rama. */
   const discard = useCallback(
     (taskId: string) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task?.real) return;
+      if (!task) return;
+      if (!task.real) {
+        send({ type: 'discard', now: Date.now(), taskId });
+        return;
+      }
       void real.discard(taskId, task.branch).then((ok) => {
         if (ok) send({ type: 'discard', now: Date.now(), taskId });
       });
     },
     [state.tasks, real],
+  );
+  /** «Pedir cambios» al revisar: vuelve al mismo alumno, en su carpeta y su sesión. */
+  const requestChanges = useCallback(
+    (taskId: string, feedback: string) =>
+      send({ type: 'requestChanges', now: Date.now(), taskId, feedback }),
+    [],
   );
   /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
   const answerPermission = useCallback(
@@ -236,6 +274,7 @@ export function useClassroom() {
     const now = Date.now();
     send({ type: 'reset', now });
     setChat(welcome(now));
+    noticed.current.clear();
     setDraft(null);
     teacher.forget();
     setStudentNotes({});
@@ -243,8 +282,8 @@ export function useClassroom() {
 
   /**
    * Manda un mensaje al profesor. Si la conversación termina en una orden, el
-   * motor la vuelve a validar antes de ejecutarla. En el chat solo hay
-   * conversación: los avisos van a la pizarra y al panel del proyecto.
+   * motor la vuelve a validar antes de ejecutarla. Los avisos de los alumnos
+   * los pinta la app como tarjetas; al modelo no le llegan.
    */
   const sendToTeacher = useCallback(
     (text: string) => {
@@ -314,6 +353,7 @@ export function useClassroom() {
     activateIdea,
     discard,
     retryWith,
+    requestChanges,
     approve,
     answerPermission,
     policy,

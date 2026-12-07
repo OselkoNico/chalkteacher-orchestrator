@@ -23,7 +23,7 @@ const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'hi
 
 export function codexArgs(
   effort: Effort,
-  resume: { sessionId: string; permission: PermissionRequest } | null = null,
+  resume: { sessionId: string; permission: PermissionRequest | null } | null = null,
 ): string[] {
   const common = ['--json', '-c', `model_reasoning_effort="${EFFORT[effort]}"`];
   if (resume) {

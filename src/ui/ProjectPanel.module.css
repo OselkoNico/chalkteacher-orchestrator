@@ -263,8 +263,13 @@
 
 .actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   align-items: center;
+}
+
+.actions button {
+  white-space: nowrap;
 }
 
 .actions .more {
@@ -352,4 +357,26 @@
   background: rgb(242 167 181 / 8%);
   font-size: 12px;
   color: var(--texto);
+}
+
+/* «Pedir cambios»: lo que tiene que rehacer el mismo alumno. */
+.changes {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.changes textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+  background: var(--superficie);
+  font: 13px var(--letra);
+  color: var(--texto);
+}
+
+.changes button {
+  justify-self: start;
 }

@@ -138,6 +138,10 @@ export const TaskSchema = z.object({
   discarded: z.boolean().default(false),
   /** Por qué falló el último intento, si falló. */
   failure: z.string().max(2000).nullable().default(null),
+  /** Cuántas veces la ha cogido un alumno: cada intento es un aviso nuevo en el chat. */
+  attempts: z.number().int().min(0).default(0),
+  /** Lo que pediste cambiar al revisarla: el mismo alumno sigue con ello en su carpeta. */
+  changesRequested: z.string().max(2000).nullable().default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

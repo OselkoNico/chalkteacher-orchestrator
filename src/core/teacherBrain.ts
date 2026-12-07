@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { briefsFor } from './notices';
 import { validateNewTask } from './engine';
 import { RealProviderSchema, SessionIdSchema } from './live';
 import {
@@ -292,6 +293,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
     'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
+    'Los avisos de los alumnos (permisos, entregas, fallos) los enseña la app en el chat sin pasar por ti. Si Osel te pregunta por una tarea o tiene que decidir, recibes en <tareas> un resumen corto de cada una: contesta con eso, sin pedir más ni leer su carpeta salvo que él lo pida.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
     'Si Osel te pide recordar algo o deja clara una preferencia duradera, añádelo a remember en una línea corta (general: cómo trabaja él; proyecto: este repositorio). No repitas lo que ya recuerdas.',
   ];
@@ -337,6 +339,9 @@ export function buildTeacherPrompt(
     '</aula>',
   ];
   if (ficha) lines.push('<ficha_actual>', JSON.stringify(ficha), '</ficha_actual>');
+  // Solo si Osel pregunta por ellas o tiene que decidir: un resumen corto, nunca el registro.
+  const briefs = briefsFor(state, message);
+  if (briefs.length > 0) lines.push('<tareas>', ...briefs.map((b) => `- ${b}`), '</tareas>');
   lines.push('<osel>', message.trim().slice(0, 4000), '</osel>');
   return lines.join('\n').slice(0, 12_000);
 }

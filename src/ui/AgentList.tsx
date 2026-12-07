@@ -1,3 +1,4 @@
+import { activeNotices } from '../core/notices';
 import type { CSSProperties, ReactNode } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus, boardStatus } from '../core/engine';
 import {
@@ -52,6 +53,7 @@ export function AgentList({
   transferError = null,
 }: Props) {
   const clis = real?.clis ?? null;
+  const waiting = activeNotices(state).length;
   const project = real?.available ? (
     <ProjectSection
       real={real}
@@ -85,6 +87,16 @@ export function AgentList({
           >
             <span className={styles.owl}>
               <Avatar animal={teacher?.animal ?? 'buho'} size={44} />
+              {/* Avisos sin responder en su chat: se ven desde cualquier otra vista. */}
+              {waiting > 0 && view !== 'profesor' && (
+                <span
+                  className={styles.noticeBadge}
+                  data-testid="avisos-profesor"
+                  title={`${waiting} ${waiting === 1 ? 'aviso' : 'avisos'} de los alumnos en el chat del profesor`}
+                >
+                  {waiting}
+                </span>
+              )}
             </span>
             <span className={styles.body}>
               <span className={styles.teacherName}>{teacherTitle(teacher)}</span>

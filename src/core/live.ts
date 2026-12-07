@@ -79,13 +79,18 @@ export const StartAgentRequestSchema = z.object({
    * pararse a pedir permiso para seguir. null: sin tope.
    */
   tokenLimit: z.number().int().positive().nullable().default(null),
-  /** Seguir una sesión anterior con un permiso ya concedido, en vez de empezar de cero. */
+  /**
+   * Seguir una sesión anterior en vez de empezar de cero: con un permiso ya
+   * concedido, o con los cambios que pediste al revisar (entonces no hay permiso).
+   */
   resume: z
     .object({
       sessionId: SessionIdSchema,
-      permission: PermissionRequestSchema,
+      permission: PermissionRequestSchema.nullable(),
       /** Si en vez de aprobar le diste otra instrucción: no se ejecuta nada y se le dice esto. */
       instruction: z.string().max(500).nullable().default(null),
+      /** Lo que pediste cambiar al revisar su entrega. */
+      feedback: z.string().max(2000).nullable().default(null),
     })
     .nullable()
     .default(null),
@@ -122,6 +127,14 @@ export function buildPrompt(task: Task): string {
   if (task.description) lines.push('', task.description);
   if (task.doneWhen) lines.push('', `Está terminada cuando: ${task.doneWhen}`);
   if (task.limits) lines.push('', `Límites: ${task.limits}`);
+  // Sin sesión que seguir, lo que pediste al revisar va en el propio encargo.
+  if (task.changesRequested) {
+    lines.push(
+      '',
+      'Ya entregaste esta tarea y la persona pide cambios. Lo que hiciste sigue en esta carpeta.',
+      `Cambios pedidos: ${task.changesRequested}`,
+    );
+  }
   lines.push(
     '',
     'Reglas:',
