@@ -100,6 +100,17 @@ describe('el guardia de Claude Code', () => {
     expect((await denied).hookSpecificOutput?.permissionDecision).toBe('deny');
   });
 
+  it('con otra instrucción, se le niega y se le dice qué hacer en su lugar', async () => {
+    const { cwd, guard } = setup();
+    const run = await guard.register('T1', cwd);
+    const pending = call(urlOf(run.settings), 'Bash', { command: 'npm i zod' });
+    await new Promise((r) => setTimeout(r, 100));
+    guard.answer('T1', false, 'usa valibot en vez de zod');
+    const answer = (await pending).hookSpecificOutput;
+    expect(answer?.permissionDecision).toBe('deny');
+    expect(answer?.permissionDecisionReason).toContain('usa valibot en vez de zod');
+  });
+
   it('sin respuesta a tiempo, se niega', async () => {
     const { cwd, guard } = setup();
     const run = await guard.register('T1', cwd);

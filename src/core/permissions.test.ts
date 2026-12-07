@@ -105,6 +105,38 @@ describe('permisos de los alumnos reales', () => {
     expect(board()).toBe('en_marcha');
   });
 
+  it('con otra instrucción, sigue su sesión con ella en vez de ejecutar lo que pidió', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      {
+        type: 'answerPermission',
+        now: T0,
+        taskId: 'T1',
+        allow: false,
+        instruction: 'usa valibot en vez de zod',
+      },
+    );
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_marcha',
+      permission: { state: 'aprobado', instruction: 'usa valibot en vez de zod' },
+    });
+  });
+
+  it('reintentar con otra condición la añade a sus límites y vuelve a la pizarra', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
+      { type: 'retryWith', now: T0, taskId: 'T1', condition: 'Sin instalar nada.' },
+    );
+    expect(state.tasks[0]?.limits).toContain('Sin instalar nada.');
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', failure: null, denied: null });
+    const retried = state.tasks[0];
+    if (!retried) throw new Error('Falta la tarea');
+    expect(buildPrompt(retried)).toContain('Sin instalar nada.');
+  });
+
   it('lo de la lista negra ni se pregunta en vivo', () => {
     const request = { tool: 'Bash', command: 'git push', reason: '' };
     const state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });

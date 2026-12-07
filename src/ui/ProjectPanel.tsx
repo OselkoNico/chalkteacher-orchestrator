@@ -14,7 +14,7 @@ interface Props {
   state: ClassroomState;
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   real: RealAgents;
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;

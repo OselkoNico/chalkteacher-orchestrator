@@ -76,7 +76,7 @@ export interface DesktopBridge {
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
   /** Tu respuesta a un permiso en vivo (aprobar o denegar). */
-  answerAgent(taskId: string, allow: boolean): Promise<void>;
+  answerAgent(taskId: string, allow: boolean, instruction?: string): Promise<void>;
   taskPatch(taskId: string): Promise<string>;
   /** Confirma en su rama y quita su carpeta. Dice el commit, la rama y tu rama actual. */
   confirmTask(

@@ -49,7 +49,8 @@ const MAX_BODY = 1_000_000;
 
 export function createGuard(deps: GuardDeps) {
   const runs = new Map<string, Run>();
-  const waiting = new Map<string, (allow: boolean) => void>();
+  /** Tu respuesta: sí, no, o no con otra instrucción. */
+  const waiting = new Map<string, (allow: boolean, instruction?: string) => void>();
   let server: Server | null = null;
   let port: Promise<number> | null = null;
 
@@ -117,7 +118,7 @@ export function createGuard(deps: GuardDeps) {
         `Prohibido por la lista negra de Chalkteacher: ${verdict.reason}. No lo intentes de otra forma; si sin ello no puedes seguir, termina y explica qué falta.`,
       );
     }
-    const allow = await ask(run.taskId, {
+    const { allow, instruction } = await ask(run.taskId, {
       tool: call.tool,
       command: call.target.slice(0, 300),
       reason: call.description.slice(0, 300),
@@ -133,20 +134,27 @@ export function createGuard(deps: GuardDeps) {
       };
     }
     run.denied.add(call.target);
+    if (instruction) {
+      return deny(`No se te da permiso para esto. En su lugar, la persona te dice: ${instruction}`);
+    }
     return deny(
       'La persona lo ha denegado. Sigue sin ello si puedes; si no, termina y explica qué falta.',
     );
   }
 
-  function ask(taskId: string, request: PermissionRequest): Promise<boolean> {
+  function ask(
+    taskId: string,
+    request: PermissionRequest,
+  ): Promise<{ allow: boolean; instruction: string | null }> {
     // Solo una pregunta a la vez por tarea: si había otra, se niega.
     waiting.get(taskId)?.(false);
     return new Promise((resolveAnswer) => {
       const timer = setTimeout(() => answer(false), deps.askTimeoutMs ?? ASK_TIMEOUT);
-      const answer = (allow: boolean) => {
+      const answer = (allow: boolean, instruction?: string) => {
         clearTimeout(timer);
         if (waiting.get(taskId) === answer) waiting.delete(taskId);
-        resolveAnswer(allow);
+        const other = instruction?.trim().slice(0, 500) || null;
+        resolveAnswer({ allow: allow && other === null, instruction: other });
       };
       waiting.set(taskId, answer);
       deps.onAsk(taskId, request);
@@ -176,9 +184,9 @@ export function createGuard(deps: GuardDeps) {
     },
 
     /** Tu respuesta desde la app. Devuelve si había algo esperando. */
-    answer(taskId: string, allow: boolean): boolean {
+    answer(taskId: string, allow: boolean, instruction?: string): boolean {
       const pending = waiting.get(taskId);
-      pending?.(allow);
+      pending?.(allow, instruction);
       return pending !== undefined;
     },
 

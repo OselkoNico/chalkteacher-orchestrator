@@ -30,6 +30,8 @@ export const PermissionSchema = PermissionRequestSchema.extend({
    * (Claude Code, a través del guardia). Si no, se paró al final de su turno.
    */
   live: z.boolean().default(false),
+  /** En vez de aprobar o denegar, otra instrucción tuya («usa valibot en vez de zod»). */
+  instruction: z.string().max(500).nullable().default(null),
 });
 export type Permission = z.infer<typeof PermissionSchema>;
 
@@ -87,6 +89,15 @@ export function resumePrompt(
     'Si necesitas otra cosa con riesgo, vuelve a parar y pídela igual.',
   );
   return lines.join('\n');
+}
+
+/** Lo que se le dice al alumno cuando, en vez de aprobar, le das otra instrucción. */
+export function insteadPrompt(permission: PermissionRequest, instruction: string): string {
+  return [
+    `No se te da permiso para: ${permission.command}`,
+    `En su lugar, la persona te dice: ${instruction}`,
+    'Hazle caso y sigue con la tarea donde la dejaste. Las mismas reglas que antes.',
+  ].join('\n');
 }
 
 /** Las instrucciones de permisos que lleva todo encargo, en pocas palabras. */

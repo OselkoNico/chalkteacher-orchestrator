@@ -159,6 +159,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
                     reason: task.permission.reason,
                     what: task.permission.what,
                   },
+                  instruction: task.permission.instruction,
                 }
               : null,
         })
@@ -247,8 +248,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
 
   /** Tu respuesta a un permiso en vivo: le llega al alumno, que sigue trabajando. */
   const answerLive = useCallback(
-    (taskId: string, allow: boolean) =>
-      void bridge?.answerAgent(taskId, allow).catch(() => undefined),
+    (taskId: string, allow: boolean, instruction?: string) =>
+      void bridge?.answerAgent(taskId, allow, instruction).catch(() => undefined),
     [bridge],
   );
 

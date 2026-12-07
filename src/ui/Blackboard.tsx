@@ -206,6 +206,8 @@ function TaskCard({
   showProvider?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [condition, setCondition] = useState('');
   const reviewable = task.status === 'en_revision' && onReview !== undefined;
   const worker = state.agents.find((a) => a.id === (task.agentId ?? task.assignedAgentId));
   const provider = state.providers.find((p) => p.id === (worker?.providerId ?? task.providerId));
@@ -320,7 +322,36 @@ function TaskCard({
               Descartar
             </button>
           )}
+          {task.failure && (
+            <button type="button" aria-expanded={retrying} onClick={() => setRetrying((r) => !r)}>
+              Reintentar con otra condición
+            </button>
+          )}
         </div>
+      )}
+      {task.status === 'idea' && task.failure && retrying && (
+        <form
+          className={styles.retry}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!condition.trim()) return;
+            classroom.retryWith(task.id, condition.trim());
+            setCondition('');
+            setRetrying(false);
+          }}
+        >
+          <textarea
+            value={condition}
+            maxLength={500}
+            rows={2}
+            placeholder="La condición nueva, p. ej. «sin instalar nada: usa lo que ya hay»"
+            aria-label="Condición nueva para reintentar"
+            onChange={(event) => setCondition(event.target.value)}
+          />
+          <button type="submit" disabled={!condition.trim()}>
+            Reintentar así
+          </button>
+        </form>
       )}
       {task.status === 'en_revision' && (
         <div className={styles.cardActions}>

@@ -337,3 +337,25 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.retry {
+  display: grid;
+  gap: 6px;
+}
+
+.retry textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px dashed rgb(255 255 255 / 35%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 18%);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.retry button {
+  justify-self: start;
+}

@@ -26,7 +26,7 @@ interface Props {
   onSend: (text: string) => void;
   real: RealAgents;
   onSetReal: (real: boolean) => void;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
 }
 
 /**
@@ -129,7 +129,7 @@ function RealSession({
   state: ClassroomState;
   agent: Agent;
   real: RealAgents;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
 }) {
   const tasks = state.tasks.filter((t) => t.agentId === agent.id && t.real);
   const listRef = useRef<HTMLOListElement>(null);
