@@ -466,6 +466,18 @@ test('un archivo de Proyecto se abre en el centro, se edita, enseña sus cambios
   await expect(view).toContainText('con cambios');
   await expect(view.locator('.cm-deletedChunk')).toContainText('return false;');
   await expect(view.locator('.cm-changedLine')).toContainText('return true;');
+  // Rojo lo quitado y verde lo añadido, que se vean de verdad (no casi transparentes).
+  const alpha = (selector: string) =>
+    view
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        const match = /rgba?\(([^)]+)\)/.exec(getComputedStyle(el).backgroundColor);
+        const parts = match?.[1]?.split(/[ ,/]+/).filter(Boolean) ?? [];
+        return parts.length > 3 ? Number(parts[3]) : 1;
+      });
+  expect(await alpha('.cm-changedLine')).toBeGreaterThanOrEqual(0.12);
+  expect(await alpha('.cm-deletedChunk')).toBeGreaterThanOrEqual(0.12);
   await view.getByRole('button', { name: 'Editar' }).click();
   await expect(view.locator('.cm-deletedChunk')).toHaveCount(0);
 

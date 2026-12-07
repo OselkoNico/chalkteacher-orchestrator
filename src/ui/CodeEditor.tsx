@@ -144,14 +144,22 @@ const chalkTheme = EditorView.theme(
       border: '1px solid var(--linea-2)',
       color: 'var(--texto)',
     },
-    // Lo añadido, en verde tiza; lo quitado, en rosa tiza.
-    '.cm-changedLine': { backgroundColor: 'rgb(143 220 170 / 8%)' },
-    '.cm-changedText': { background: 'rgb(143 220 170 / 22%)' },
-    '.cm-deletedChunk': { backgroundColor: 'rgb(242 167 181 / 9%)' },
-    '.cm-deletedChunk .cm-deletedText': { background: 'rgb(242 167 181 / 25%)' },
-    '.cm-changeGutter': { width: '3px', paddingLeft: '1px' },
-    '.cm-changedLineGutter': { background: 'var(--tiza-verde)' },
-    '.cm-deletedLineGutter': { background: 'var(--tiza-rosa)' },
+    // Lo añadido, en verde; lo quitado, en rojo. Con «&.cm-merge-b» para ganar a los
+    // colores por defecto de @codemirror/merge, que en oscuro casi no se ven.
+    '&.cm-merge-b .cm-changedLine, .cm-inlineChangedLine': {
+      backgroundColor: 'rgb(110 220 150 / 15%)',
+    },
+    '&.cm-merge-b .cm-changedText': { background: 'rgb(110 220 150 / 38%)' },
+    '& .cm-deletedChunk': {
+      backgroundColor: 'rgb(255 110 130 / 16%)',
+      color: 'rgb(233 238 232 / 75%)',
+    },
+    '& .cm-deletedChunk .cm-deletedText, &.cm-merge-b .cm-deletedText': {
+      background: 'rgb(255 110 130 / 40%)',
+    },
+    '& .cm-changeGutter': { width: '4px', paddingLeft: '0' },
+    '&.cm-merge-b .cm-changedLineGutter': { background: '#6edc96' },
+    '& .cm-deletedLineGutter': { background: '#ff6e82' },
     '.cm-collapsedLines': {
       color: 'var(--texto-suave)',
       background: 'var(--superficie)',

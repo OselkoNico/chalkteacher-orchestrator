@@ -11,6 +11,8 @@ export interface OpenedFile {
   path: string;
   /** null: tu copia de trabajo. Si no, la carpeta de esa tarea real. */
   taskId: string | null;
+  /** La rama de esa tarea: si ya se aprobó, sus cambios se leen de ahí. */
+  branch?: string | null;
   /** Quién lo cambió, para decirlo en la cabecera («Mapache · T3»). */
   owner: string | null;
   /** Cambia en cada clic: volver a pulsar el mismo archivo lo recarga. */
@@ -61,16 +63,18 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
 
   useEffect(() => {
     let live = true;
-    void readFile({ path: file.path, taskId: file.taskId }).then(
+    void readFile({ path: file.path, taskId: file.taskId, branch: file.branch ?? null }).then(
       (result) => live && show(key, result),
     );
     return () => {
       live = false;
     };
-  }, [readFile, show, key, file.path, file.taskId]);
+  }, [readFile, show, key, file.path, file.taskId, file.branch]);
 
   const reload = () =>
-    void readFile({ path: file.path, taskId: file.taskId }).then((result) => show(key, result));
+    void readFile({ path: file.path, taskId: file.taskId, branch: file.branch ?? null }).then(
+      (result) => show(key, result),
+    );
 
   const text = loaded?.kind === 'texto' ? loaded : null;
   const dirty = text !== null && draft !== text.content;
@@ -163,8 +167,8 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
               type="button"
               className={styles.icon}
               onClick={() => openFile(file.path)}
-              aria-label="Abrir con su programa"
-              title="Abrir con su programa"
+              aria-label="Abrir en tu editor de código"
+              title="Abrir en tu editor de código (VS Code, Cursor, Zed…)"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
@@ -242,7 +246,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
             <p>{loaded.reason}</p>
             {file.taskId === null && (
               <button type="button" onClick={() => openFile(file.path)}>
-                Abrir con su programa
+                Abrir en tu editor
               </button>
             )}
           </div>

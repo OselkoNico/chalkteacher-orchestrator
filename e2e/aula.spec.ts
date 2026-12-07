@@ -131,6 +131,16 @@ test.describe('aula', () => {
     for (let i = 0; i < 9; i++) await codex.getByRole('button', { name: 'Subir Gato' }).click();
     await expect(page.getByRole('button', { name: 'Pupitre 2: Gato' })).toBeVisible();
     await expect(codex.getByRole('button', { name: 'Subir Gato' })).toBeDisabled();
+
+    // También arrastrando: Mapache al primer sitio, y uno de fuera de la lista a su hueco.
+    await codex.getByTestId('animal-mapache').dragTo(codex.getByTestId('animal-gato'));
+    await expect(page.getByRole('button', { name: 'Pupitre 2: Mapache' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pupitre 3: Gato' })).toBeVisible();
+    await codex.getByRole('button', { name: 'Quitar Foca' }).click();
+    await codex
+      .getByRole('button', { name: 'Añadir Foca' })
+      .dragTo(codex.getByTestId('animal-gato'));
+    await expect(page.getByRole('button', { name: 'Pupitre 3: Foca' })).toBeVisible();
   });
 
   test('la página no tiene errores de consola ni de CSP', async ({ page }) => {

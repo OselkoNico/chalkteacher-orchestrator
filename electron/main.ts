@@ -33,7 +33,8 @@ import { ClassroomStateSchema } from '../src/core/types';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
-import { changedFiles, readProjectFile, writeProjectFile } from './files';
+import { isMedia, openInCodeEditor } from './editor';
+import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
@@ -291,7 +292,12 @@ function registerIpc(
     };
   }
   handle(IPC.fileRead, async (input) => {
-    const { path, taskId } = FileSourceSchema.parse(input);
+    const { path, taskId, branch } = FileSourceSchema.parse(input);
+    const repo = classroom.getSetting('repo');
+    // Tarea ya aprobada: su carpeta no existe, pero sus cambios siguen en su rama.
+    if (repo && taskId && branch && !manager.taskFolder(taskId)) {
+      return readBranchFile(repo, branch, path);
+    }
     const { root, readOnly } = fileRoot(taskId);
     return readProjectFile(root, path, readOnly);
   });
@@ -305,8 +311,14 @@ function registerIpc(
     const repo = classroom.getSetting('repo');
     const file = repo ? insideRepo(repo, z.string().min(1).max(1000).parse(input)) : null;
     if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
-    // Nada que se pueda ejecutar se abre: eso solo se enseña en el Finder.
-    if (statSync(file).isDirectory() || RUNNABLE.test(file)) shell.showItemInFolder(file);
+    if (statSync(file).isDirectory()) {
+      shell.showItemInFolder(file);
+      return;
+    }
+    // El código va a tu editor (VS Code, Cursor, Zed…): abrirlo ahí no lo ejecuta.
+    if (!isMedia(file) && (await openInCodeEditor(file))) return;
+    // Lo demás, con su programa, salvo lo que se pueda ejecutar: eso solo en el Finder.
+    if (RUNNABLE.test(file)) shell.showItemInFolder(file);
     else {
       const error = await shell.openPath(file);
       if (error) shell.showItemInFolder(file);
