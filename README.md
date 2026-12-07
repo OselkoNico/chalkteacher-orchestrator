@@ -177,7 +177,7 @@ Lo que falta, en orden de prioridad (se hace en este orden):
 
 1. **Permisos.** Una lista negra que nada pueda saltarse. Que los alumnos pidan permiso antes de instalar cualquier cosa, con aprobar o denegar en la app y fuera del chat del profesor. Niveles de permiso con modo smart. Y que la app proponga reglas a partir de lo que vas aprobando.
 2. **Avisos de los alumnos en el chat del profesor, como tarjetas.** Los permisos y los «terminado» salen como tarjetas pequeñas que pinta la app, sin pasar por el modelo. Al responder, la tarjeta se pliega en una línea, y las que llegan juntas se agrupan en una. El profesor solo lee un resumen corto de cada tarea cuando hace falta, nunca el registro entero del alumno. En «Revisar», «Pedir cambios» devuelve la tarea al mismo alumno, con su carpeta y su contexto, y «Descartar» borra su carpeta sin tocar tu código.
-3. **Consumo y límites por IA**, en Ajustes y en la barra inferior, y coste y tokens por alumno en vivo.
+3. **Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA, y al pulsarlo se despliega el semanal. El consumo total de los alumnos, que ahora está abajo en la barra lateral, pasa a los Ajustes globales: cada tarea ya dice lo que ha gastado. Y coste y tokens por alumno en vivo.
 4. **Historial y reanudar sesiones.** Memoria editable con tope de tamaño.
 5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo. Memoria del profesor en dos capas, y aviso al cambiar su IA.
 6. **Chat o terminal por agente.** Puertas de decisión.
