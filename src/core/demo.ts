@@ -1,5 +1,6 @@
 import { reducer } from './engine';
 import type { ClassroomState, NewTaskInput } from './types';
+import { DEFAULT_POLICY } from './policy';
 
 /**
  * El aula de ejemplo: dos IAs, tres alumnos falsos y unas cuantas tareas que
@@ -57,6 +58,7 @@ export function createEmptyClassroom(): ClassroomState {
     nextTaskNumber: 1,
     nextLogId: 1,
     studentOrder: {},
+    permissions: structuredClone(DEFAULT_POLICY),
   };
 }
 

@@ -290,6 +290,7 @@ export function App() {
               focus={focus}
               onApprove={classroom.approve}
               onAnswerPermission={classroom.answerPermission}
+              policy={classroom.policy}
               real={classroom.real}
               onOpenFile={openFile}
               openPath={showFile ? file : null}
