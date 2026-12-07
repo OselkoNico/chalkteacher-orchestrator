@@ -37,8 +37,18 @@ export function isSafeRelativePath(path: string): boolean {
 export const FileSourceSchema = z.object({
   path: RepoPathSchema,
   taskId: TaskIdSchema.nullable(),
+  /**
+   * La rama de la tarea, por si ya se aprobó y su carpeta no existe: entonces
+   * se enseñan sus cambios desde la rama, sin poder editarlos.
+   */
+  branch: z
+    .string()
+    .regex(/^[\w./-]{1,200}$/)
+    .refine((b) => !b.includes('..') && !b.startsWith('-') && !b.startsWith('/'))
+    .nullable()
+    .default(null),
 });
-export type FileSource = z.infer<typeof FileSourceSchema>;
+export type FileSource = z.input<typeof FileSourceSchema>;
 
 /** Huella del contenido leído: al guardar se comprueba que nadie lo ha cambiado. */
 export const FileVersionSchema = z.string().regex(/^[0-9a-f]{64}$/);
@@ -62,7 +72,7 @@ export const FileWriteRequestSchema = FileSourceSchema.extend({
   content: z.string().max(MAX_EDITABLE_BYTES),
   version: FileVersionSchema,
 });
-export type FileWriteRequest = z.infer<typeof FileWriteRequestSchema>;
+export type FileWriteRequest = z.input<typeof FileWriteRequestSchema>;
 
 export const FileWriteResultSchema = z.union([
   z.object({ ok: z.literal(true), version: FileVersionSchema }),

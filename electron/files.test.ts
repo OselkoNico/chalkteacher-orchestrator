@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FileSourceSchema, isSafeRelativePath } from '../src/core/files';
-import { changedFiles, fingerprint, readProjectFile, writeProjectFile } from './files';
+import {
+  changedFiles,
+  fingerprint,
+  readBranchFile,
+  readProjectFile,
+  writeProjectFile,
+} from './files';
 
 /** Prueba la lectura y el guardado en un repositorio desechable. */
 
@@ -122,5 +128,32 @@ describe('guardar', () => {
     const config = readFileSync(join(repo, '.git', 'config'), 'utf8');
     expect((await writeProjectFile(repo, '.git/config', 'x', fingerprint(config))).ok).toBe(false);
     expect(readFileSync(join(repo, '.git', 'config'), 'utf8')).toBe(config);
+  });
+});
+
+describe('tarea aprobada', () => {
+  it('enseña los cambios de su rama, sin editar, hasta que se fusiona', async () => {
+    const repo = throwawayRepo();
+    git(repo, 'switch', '-q', '-c', 'tarea/t1-saludo');
+    writeFileSync(join(repo, 'src', 'saludo.ts'), "export const saludo = 'hola, Osel';\n");
+    git(repo, 'commit', '-qam', 'T1');
+    git(repo, 'switch', '-q', 'main');
+
+    const file = await readBranchFile(repo, 'tarea/t1-saludo', 'src/saludo.ts');
+    expect(file).toMatchObject({
+      kind: 'texto',
+      content: "export const saludo = 'hola, Osel';\n",
+      original: "export const saludo = 'hola';\n",
+    });
+    expect(file.kind === 'texto' && file.readOnly).toContain('tarea/t1-saludo');
+
+    git(repo, 'merge', '-q', '--ff-only', 'tarea/t1-saludo');
+    expect(await readBranchFile(repo, 'tarea/t1-saludo', 'src/saludo.ts')).toMatchObject({
+      readOnly: null,
+      original: "export const saludo = 'hola, Osel';\n",
+    });
+    expect(await readBranchFile(repo, 'no-existe', 'src/saludo.ts')).toMatchObject({
+      kind: 'no_editable',
+    });
   });
 });

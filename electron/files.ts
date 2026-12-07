@@ -97,6 +97,61 @@ export async function readProjectFile(
   };
 }
 
+async function git(root: string, args: string[]): Promise<string> {
+  const { stdout } = await run('git', args, {
+    cwd: root,
+    maxBuffer: MAX_EDITABLE_BYTES * 2,
+    timeout: 20_000,
+  });
+  return stdout;
+}
+
+/**
+ * Los cambios de una tarea ya aprobada: su rama tiene el commit y la carpeta ya
+ * no existe. Se compara con donde se separó de tu rama actual. Si la rama ya
+ * está fusionada (no queda nada que comparar), se lee tu copia de trabajo.
+ */
+export async function readBranchFile(
+  repo: string,
+  branch: string,
+  path: string,
+): Promise<FileReadResult> {
+  if (!isSafeRelativePath(path)) {
+    return { kind: 'no_editable', reason: 'Ese archivo no está en el proyecto.' };
+  }
+  let tip: string;
+  let base: string;
+  try {
+    tip = (await git(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).trim();
+    base = (await git(repo, ['merge-base', 'HEAD', tip])).trim();
+  } catch {
+    return {
+      kind: 'no_editable',
+      reason: `La carpeta de la tarea ya no existe y no encuentro la rama ${branch}.`,
+    };
+  }
+  if (tip === base) return readProjectFile(repo, path);
+  const show = async (rev: string) => {
+    try {
+      const text = await git(repo, ['show', `${rev}:${path}`]);
+      return text.includes('\0') ? null : text;
+    } catch {
+      return null;
+    }
+  };
+  const content = await show(tip);
+  if (content === null) {
+    return { kind: 'no_editable', reason: `En la rama ${branch} este archivo no existe.` };
+  }
+  return {
+    kind: 'texto',
+    content,
+    original: await show(base),
+    version: fingerprint(content),
+    readOnly: `Ya aprobada: está confirmada en la rama ${branch}. Fusiónala para editarla en tu copia.`,
+  };
+}
+
 /** Guarda el archivo solo si sigue como cuando se leyó. */
 export async function writeProjectFile(
   root: string,

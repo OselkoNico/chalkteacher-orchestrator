@@ -50,6 +50,19 @@
   background: rgb(244 224 122 / 4%);
 }
 
+.list li {
+  cursor: grab;
+}
+
+.list li.over {
+  box-shadow: inset 0 2px 0 var(--tiza-amarilla);
+}
+
+.grip {
+  color: var(--texto-tenue);
+  font-size: 13px;
+}
+
 .place {
   width: 18px;
   text-align: right;

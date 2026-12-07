@@ -18,7 +18,12 @@ interface Props {
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;
   /** Abre el archivo en la columna central (de tu copia o de la carpeta de una tarea). */
-  onOpenFile?: (file: { path: string; taskId: string | null; owner: string | null }) => void;
+  onOpenFile?: (file: {
+    path: string;
+    taskId: string | null;
+    branch: string | null;
+    owner: string | null;
+  }) => void;
   /** El archivo abierto ahora en el centro, para marcarlo en la lista. */
   openPath?: { path: string; taskId: string | null } | null;
 }
@@ -29,8 +34,9 @@ interface FileRow {
   touchingAgent: Agent | undefined;
   /** Ya cambiado en una tarea entregada o terminada. */
   changed: boolean;
-  /** Tarea real cuya carpeta tiene la versión con sus cambios (aún sin aprobar). */
+  /** Tarea real con sus cambios: en su carpeta (sin aprobar) o en su rama (aprobada). */
   taskId: string | null;
+  branch: string | null;
   /** «Mapache · T3»: quién lo cambió en esa tarea. */
   owner: string | null;
   /** Con cambios sin confirmar en tu copia de trabajo. */
@@ -215,7 +221,12 @@ export function ProjectPanel({
                           }
                           aria-current={open ? 'true' : undefined}
                           onClick={() =>
-                            onOpenFile({ path: file.path, taskId: file.taskId, owner: file.owner })
+                            onOpenFile({
+                              path: file.path,
+                              taskId: file.taskId,
+                              branch: file.branch,
+                              owner: file.owner,
+                            })
                           }
                         >
                           {file.path}
@@ -485,6 +496,7 @@ function mergeRepoFiles(
         touchingAgent: undefined,
         changed: false,
         taskId: null,
+        branch: null,
         owner: null,
         modified: false,
       },
@@ -502,6 +514,8 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
     const agent = state.agents.find((a) => a.id === task.agentId);
     // Una tarea real sin aprobar tiene su carpeta: ahí están sus cambios de verdad.
     const ownFolder = task.real && (task.status === 'en_marcha' || task.status === 'en_revision');
+    // Aprobada: la carpeta ya no está, pero sus cambios siguen en su rama hasta que la fusiones.
+    const ownBranch = task.real && task.status === 'terminada' && task.branch !== null;
     const paths = new Set([...task.files, ...task.changes.map((c) => c.path)]);
     for (const path of paths) {
       const row = rows.get(path) ?? {
@@ -509,13 +523,15 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
         touchingAgent: undefined,
         changed: false,
         taskId: null,
+        branch: null,
         owner: null,
         modified: false,
       };
       if (task.status === 'en_marcha' && touched.includes(path)) row.touchingAgent = agent;
       if (task.status === 'en_revision' || task.status === 'terminada') row.changed = true;
-      if (ownFolder) {
+      if (ownFolder || (ownBranch && task.changes.some((c) => c.path === path))) {
         row.taskId = task.id;
+        row.branch = task.branch;
         row.owner = agent ? `${agent.name} · ${task.id}` : task.id;
       }
       rows.set(path, row);
