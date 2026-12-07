@@ -183,6 +183,9 @@ async function mockBridge(page: Page) {
         done.push(listener);
         return () => undefined;
       },
+      onAgentAsk: () => () => undefined,
+      answerAgent: () => Promise.resolve(),
+      discardTask: () => Promise.resolve(),
     };
   });
 }
@@ -263,7 +266,7 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   const panel = page.getByTestId('panel-permisos');
   await expect(panel).toContainText('npm ci');
   await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
-  await expect(page.getByTestId('transcripcion')).toContainText('Pide permiso para');
+  await expect(page.getByTestId('transcripcion')).toContainText('Pide permisoUsar Bash');
   await expect(page.getByTestId('pupitres')).toContainText('Esperando');
 
   await panel.getByRole('button', { name: 'Aprobar' }).click();
