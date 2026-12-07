@@ -129,7 +129,7 @@ export function createClaudeParser(cwd: string): CliParser {
       }
       if (type === 'system' && field(line, 'subtype') === 'api_retry') {
         return [
-          { kind: 'aviso', text: `Reintentando (${text(field(line, 'error'), 100) || 'error'})…` },
+          { kind: 'nota', text: `Reintentando (${text(field(line, 'error'), 100) || 'error'})…` },
         ];
       }
       if (type === 'result') {

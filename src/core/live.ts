@@ -38,7 +38,10 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
   }),
   /** Tokens gastados hasta ahora en la tarea (total, no la diferencia). */
   z.object({ kind: z.literal('uso'), usage: UsageSchema }),
+  /** Un problema de verdad: sale en rojo. */
   z.object({ kind: z.literal('aviso'), text: z.string().max(2000) }),
+  /** Lo que el CLI cuenta de paso y no es un fallo (avisos de arranque, reintentos): en gris y plegado. */
+  z.object({ kind: z.literal('nota'), text: z.string().max(2000) }),
   /** El modelo con el que trabaja el CLI en esta tarea (p. ej. gpt-6.2-sol o claude-opus-5-5). */
   z.object({ kind: z.literal('modelo'), model: z.string().min(1).max(80) }),
 ]);

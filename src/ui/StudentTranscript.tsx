@@ -190,6 +190,13 @@ function RealSession({
                   <li key={id} className={styles.notice}>
                     {event.text}
                   </li>
+                ) : event.kind === 'nota' ? (
+                  <li key={id} className={styles.cliNote}>
+                    <details>
+                      <summary>Aviso del CLI, no es un error</summary>
+                      {event.text}
+                    </details>
+                  </li>
                 ) : null,
               )}
             </ol>
