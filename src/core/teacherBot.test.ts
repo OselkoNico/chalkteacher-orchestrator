@@ -236,6 +236,7 @@ describe('archivos tocados', () => {
     usageBefore: null,
     denied: null,
     discarded: false,
+    resumes: 0,
     failure: null,
   };
 

@@ -4,6 +4,8 @@ import { touchedFiles } from '../core/engine';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
 import { PermissionBox } from './PermissionBox';
+import { PermissionSettings, RuleProposals } from './PermissionSettings';
+import type { PolicyHandlers } from '../useClassroom';
 import { touchesGuard } from '../core/blacklist';
 import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
@@ -16,6 +18,8 @@ interface Props {
   onApprove: (taskId: string) => void;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   real: RealAgents;
+  /** Nivel de permisos y reglas. Sin él no se enseñan. */
+  policy?: PolicyHandlers | undefined;
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;
   /** Abre el archivo en la columna central (de tu copia o de la carpeta de una tarea). */
@@ -61,6 +65,7 @@ export function ProjectPanel({
   onApprove,
   onAnswerPermission,
   real,
+  policy,
   focus = null,
   onOpenFile,
   openPath = null,
@@ -102,7 +107,11 @@ export function ProjectPanel({
   const hidden = real.repoFiles ? real.repoFiles.total - real.repoFiles.files.length : 0;
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'revisar', label: 'Revisar', badge: review.length + asking.length },
+    {
+      id: 'revisar',
+      label: 'Revisar',
+      badge: review.length + asking.length + state.permissions.proposals.length,
+    },
     { id: 'proyecto', label: 'Proyecto' },
     { id: 'historial', label: 'Historial' },
   ];
@@ -151,6 +160,7 @@ export function ProjectPanel({
                 onClose={() => real.dismissApproval(approval.taskId)}
               />
             ))}
+            {policy && <RuleProposals policy={state.permissions} handlers={policy} />}
             {asking.length > 0 && (
               <section aria-label="Permisos" data-testid="panel-permisos">
                 <h3 className={styles.heading}>Piden permiso</h3>
@@ -190,6 +200,9 @@ export function ProjectPanel({
           </>
         )}
 
+        {tab === 'proyecto' && policy && (
+          <PermissionSettings policy={state.permissions} handlers={policy} />
+        )}
         {tab === 'proyecto' && (
           <section aria-label="Archivos del proyecto">
             <h3 className={styles.heading}>

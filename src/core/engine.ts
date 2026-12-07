@@ -2,6 +2,15 @@ import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './li
 import { nextStudentAnimal, studentCatalog } from './avatars';
 import { neverAllowed, PermissionRequestSchema } from './permissions';
 import {
+  acceptProposal,
+  autoDecision,
+  dismissProposal,
+  noteApproval,
+  PermissionLevelSchema,
+  removeRule,
+  LEVEL_LABELS,
+} from './policy';
+import {
   NewProviderInputSchema,
   NewTaskInputSchema,
   type Agent,
@@ -36,6 +45,12 @@ export type Action =
     }
   | { type: 'retryWith'; now: number; taskId: string; condition: string }
   | { type: 'realAsk'; now: number; taskId: string; request: unknown }
+  /** Un permiso en vivo que tu nivel o una regla tuya ha aprobado sin preguntarte. */
+  | { type: 'realAutoApproved'; now: number; taskId: string; request: unknown; why: string }
+  | { type: 'setPermissionLevel'; now: number; level: unknown }
+  | { type: 'acceptRule'; now: number; key: string }
+  | { type: 'dismissRule'; now: number; key: string }
+  | { type: 'removeRule'; now: number; key: string }
   | { type: 'discard'; now: number; taskId: string }
   | { type: 'archive'; now: number; taskIds: string[] }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
@@ -82,6 +97,38 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
     case 'realAsk':
       realAsk(draft, action.taskId, action.request, action.now);
       break;
+    case 'realAutoApproved':
+      realAutoApproved(draft, action.taskId, action.request, action.why, action.now);
+      break;
+    case 'setPermissionLevel': {
+      const level = PermissionLevelSchema.safeParse(action.level);
+      if (level.success && level.data !== draft.permissions.level) {
+        draft.permissions.level = level.data;
+        addLog(
+          draft,
+          action.now,
+          'info',
+          `Permisos de los alumnos: nivel ${LEVEL_LABELS[level.data]}.`,
+        );
+      }
+      break;
+    }
+    case 'acceptRule': {
+      const label = draft.permissions.proposals.find((p) => p.key === action.key)?.label;
+      draft.permissions = acceptProposal(draft.permissions, action.key, action.now);
+      if (label) addLog(draft, action.now, 'info', `Nueva regla: «${label}» ya no se pregunta.`);
+      break;
+    }
+    case 'dismissRule':
+      draft.permissions = dismissProposal(draft.permissions, action.key);
+      break;
+    case 'removeRule': {
+      const label = draft.permissions.rules.find((r) => r.key === action.key)?.label;
+      draft.permissions = removeRule(draft.permissions, action.key);
+      if (label)
+        addLog(draft, action.now, 'info', `Quitas la regla «${label}»: se vuelve a preguntar.`);
+      break;
+    }
     case 'retryWith':
       retryWith(draft, action.taskId, action.condition, action.now);
       break;
@@ -172,6 +219,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     usageBefore: null,
     denied: null,
     discarded: false,
+    resumes: 0,
     failure: null,
   };
   draft.tasks.push(task);
@@ -460,6 +508,20 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   if (data.ok && request) {
     const never = neverAllowed(request.command);
     if (never === null && task.sessionId) {
+      const why = autoDecision(draft.permissions, request);
+      if (why) {
+        // Tu nivel o una regla tuya lo aprueba: sigue sin esperarte.
+        task.permission = { ...request, state: 'aprobado', live: false, instruction: null };
+        task.usageBefore = task.usage;
+        task.resumes += 1;
+        addLog(
+          draft,
+          now,
+          'asignacion',
+          `Se aprueba solo «${request.what || request.command}» en ${task.id} (${why}). Sigue.`,
+        );
+        return;
+      }
       task.permission = { ...request, state: 'pendiente', live: false, instruction: null };
       addLog(draft, now, 'espera', `${name} pide permiso en ${task.id} para «${request.command}».`);
       return;
@@ -508,10 +570,12 @@ function answerPermission(
       task.permission.state = 'aprobado';
       task.permission.instruction = other;
       task.usageBefore = task.usage;
+      task.resumes += 1;
     }
     addLog(draft, now, 'asignacion', `En vez de «${what}», le dices en ${task.id}: ${other}`);
     return;
   }
+  if (allow) draft.permissions = noteApproval(draft.permissions, task.permission);
   if (task.permission.live) {
     // En vivo el alumno sigue trabajando: la respuesta le llega por el guardia.
     task.permission = null;
@@ -529,6 +593,7 @@ function answerPermission(
   if (allow) {
     task.permission.state = 'aprobado';
     task.usageBefore = task.usage;
+    task.resumes += 1;
     addLog(draft, now, 'asignacion', `Apruebas «${command}» en ${task.id}. Sigue donde lo dejó.`);
     return;
   }
@@ -634,6 +699,25 @@ function realAsk(draft: ClassroomState, taskId: string, input: unknown, now: num
     now,
     'espera',
     `${name} pide permiso en ${task.id} para «${request.data.command}».`,
+  );
+}
+
+/** Un permiso en vivo aprobado sin preguntarte (por tu nivel o una regla). Solo se apunta. */
+function realAutoApproved(
+  draft: ClassroomState,
+  taskId: string,
+  input: unknown,
+  why: string,
+  now: number,
+): void {
+  const request = PermissionRequestSchema.safeParse(input);
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!request.success || !task || !task.real) return;
+  addLog(
+    draft,
+    now,
+    'asignacion',
+    `Se aprueba solo «${request.data.what || request.data.command}» en ${task.id} (${why.slice(0, 300)}).`,
   );
 }
 

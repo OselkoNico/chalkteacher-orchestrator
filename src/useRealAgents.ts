@@ -14,6 +14,7 @@ import {
   type LiveEvent,
 } from './core/live';
 import type { ClassroomState } from './core/types';
+import { autoDecision } from './core/policy';
 import { desktopBridge } from './desktop';
 import {
   FileReadResultSchema,
@@ -81,8 +82,14 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const started = useRef(new Set<string>());
+  /** Tareas con su CLI lanzado, y en qué vuelta (cuántas veces había seguido tras un permiso). */
+  const started = useRef(new Map<string, number>());
   const nextId = useRef(1);
+  /** Tu nivel de permisos y tus reglas de ahora, para decidir al momento en vivo. */
+  const policy = useRef(state.permissions);
+  useEffect(() => {
+    policy.current = state.permissions;
+  }, [state.permissions]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -111,6 +118,13 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     const offAsk = bridge.onAgentAsk((raw) => {
       const message = AgentAskMessageSchema.safeParse(raw);
       if (!message.success) return;
+      // Si tu nivel o una regla tuya lo cubre, se aprueba solo y no te pregunta.
+      const why = autoDecision(policy.current, message.data.request);
+      if (why) {
+        void bridge.answerAgent(message.data.taskId, true).catch(() => undefined);
+        send({ type: 'realAutoApproved', now: Date.now(), ...message.data, why });
+        return;
+      }
       send({ type: 'realAsk', now: Date.now(), ...message.data });
     });
     return () => {
@@ -127,11 +141,13 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     if (!bridge || !loaded) return;
     // Una tarea sale de «lanzadas» cuando deja de estar en marcha o cuando su CLI se
     // ha parado a pedir permiso: al aprobarlo, vuelve a lanzarse siguiendo su sesión.
-    for (const id of started.current) {
+    for (const [id, turn] of started.current) {
       const task = state.tasks.find((t) => t.id === id);
       // En vivo su CLI sigue trabajando: no sale de «lanzadas».
       const stopped = task?.permission?.state === 'pendiente' && !task.permission.live;
-      if (task?.status !== 'en_marcha' || stopped) {
+      // Un permiso aprobado (por ti, por tu nivel o por una regla): sigue en otra vuelta.
+      const resumed = task !== undefined && task.resumes !== turn;
+      if (task?.status !== 'en_marcha' || stopped || resumed) {
         started.current.delete(id);
       }
     }
@@ -140,7 +156,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
       if (task.permission?.state === 'pendiente') continue;
       const agent = state.agents.find((a) => a.id === task.agentId);
       if (!agent || !task.branch || !isRealProvider(task.providerId)) continue;
-      started.current.add(task.id);
+      started.current.set(task.id, task.resumes);
       bridge
         .startAgent({
           taskId: task.id,
