@@ -158,11 +158,6 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
         )}
 
         <div className={styles.actions}>
-          {current && (
-            <button type="button" onClick={onClose}>
-              Volver al chat
-            </button>
-          )}
           <button
             type="button"
             className={styles.primary}
