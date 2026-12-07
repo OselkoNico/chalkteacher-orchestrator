@@ -78,7 +78,13 @@ export async function readProjectFile(
   readOnly: string | null = null,
 ): Promise<FileReadResult> {
   const file = await resolveInside(root, path);
-  if (!file) return { kind: 'no_editable', reason: 'Ese archivo no está en el proyecto.' };
+  if (!file) {
+    return {
+      kind: 'no_editable',
+      reason: 'Ese archivo no existe en el proyecto (puede que se haya borrado o movido).',
+      missing: true,
+    };
+  }
   const info = await stat(file);
   if (!info.isFile()) return { kind: 'no_editable', reason: 'No es un archivo.' };
   if (info.size > MAX_EDITABLE_BYTES) {

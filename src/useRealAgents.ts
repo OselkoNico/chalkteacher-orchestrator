@@ -198,7 +198,11 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
         const parsed = FileReadResultSchema.safeParse(await bridge.readFile(source));
         return parsed.success
           ? parsed.data
-          : { kind: 'no_editable', reason: 'No he entendido la respuesta al leerlo.' };
+          : {
+              kind: 'no_editable',
+              reason: 'No he entendido la respuesta al leerlo.',
+              missing: false,
+            };
       } catch (error) {
         return { kind: 'no_editable', reason: ipcError(error) };
       }

@@ -89,7 +89,12 @@ export function ProjectPanel({
   const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
   const asking = state.tasks.filter((t) => t.permission?.state === 'pendiente' && mine(t));
-  const taskFiles = projectFiles(state, state.tasks.filter(mine));
+  // Con un repositorio real, los archivos inventados de las tareas simuladas no existen:
+  // solo cuentan los de los alumnos reales.
+  const taskFiles = projectFiles(
+    state,
+    state.tasks.filter((t) => mine(t) && (!real.repoFiles || t.real)),
+  );
   // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
   const files = real.repoFiles
     ? mergeRepoFiles(real.repoFiles, taskFiles, selected !== undefined)
