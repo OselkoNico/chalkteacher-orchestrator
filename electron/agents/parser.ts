@@ -6,7 +6,12 @@ import type { Usage } from '../../src/core/types';
  * Traductor de la salida de un CLI (una línea JSON cada vez) a los eventos del
  * aula. Cada IA tiene el suyo; el resto de la app no sabe cuál es cuál.
  */
+/** Lo que el vigilante mira mientras trabaja: órdenes que empieza y archivos que cambia. */
+export type Watched = { kind: 'orden'; command: string } | { kind: 'archivo'; path: string };
+
 export interface CliParser {
+  /** Lo que hay que vigilar en esta línea (antes de que llegue a ejecutarse, si se puede). */
+  watch?(line: unknown): Watched[];
   /** Recibe una línea ya convertida desde JSON y devuelve lo que hay que enseñar. */
   feed(line: unknown): LiveEvent[];
   /** Al cerrar el proceso: si salió bien, el resumen final, el error y los tokens. */

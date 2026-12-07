@@ -36,6 +36,7 @@ import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
 import { isMedia, openInCodeEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
+import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { openStore, type ClassroomStore } from './store';
@@ -64,6 +65,7 @@ protocol.registerSchemesAsPrivileged([
 
 let store: ClassroomStore | null = null;
 let agents: AgentManager | null = null;
+let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
@@ -331,6 +333,9 @@ function registerIpc(
     manager.start(request);
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
+  handle(IPC.agentAnswer, (taskId, allow) => {
+    manager.answer(TaskIdSchema.parse(taskId), z.boolean().parse(allow));
+  });
   handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
   handle(IPC.taskConfirm, async (taskId, message) => {
     try {
@@ -412,7 +417,14 @@ if (!app.requestSingleInstanceLock()) {
     serveRenderer();
     const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'));
     store = classroom;
+    guard = createGuard({
+      onAsk: (taskId, request) => toWindow(IPC.agentAsk, { taskId, request }),
+      busy: (taskId, path) => agents?.busy(taskId, path) ?? null,
+      onBlocked: (taskId, text) =>
+        toWindow(IPC.agentEvent, { taskId, event: { kind: 'aviso', text: text.slice(0, 2000) } }),
+    });
     agents = createAgentManager({
+      guard,
       worktreeRoot: path.join(app.getPath('userData'), 'worktrees'),
       repo: () => classroom.getSetting('repo'),
       onEvent: (taskId: string, event: LiveEvent) => toWindow(IPC.agentEvent, { taskId, event }),
@@ -439,6 +451,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     agents?.stopAll();
+    guard?.close();
     teacher?.stop();
     store?.close();
     store = null;

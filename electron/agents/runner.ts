@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { LiveEventSchema, type LiveEvent } from '../../src/core/live';
-import type { CliParser } from './parser';
+import type { CliParser, Watched } from './parser';
 
 /**
  * Lanza un CLI sin shell (los argumentos van tal cual, nada se interpreta),
@@ -19,6 +19,11 @@ export interface RunOptions {
   /** Tiempo máximo de la tarea. Al pasarlo se para el CLI. */
   timeoutMs: number;
   env?: NodeJS.ProcessEnv;
+  /**
+   * El vigilante: mira cada orden y archivo que cuenta el CLI. Si devuelve un
+   * motivo, se para el CLI en el acto (la lista negra no se salta).
+   */
+  inspect?: (watched: Watched) => Promise<string | null>;
 }
 
 export type RunOutcome = ReturnType<CliParser['finish']>;
@@ -95,6 +100,13 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
         parsed = JSON.parse(raw);
       } catch {
         return; // Las líneas que no son JSON (avisos sueltos) se ignoran.
+      }
+      if (options.inspect) {
+        for (const watched of parser.watch?.(parsed) ?? []) {
+          void options.inspect(watched).then((reason) => {
+            if (reason) stop(reason);
+          });
+        }
       }
       for (const event of parser.feed(parsed)) {
         const valid = LiveEventSchema.safeParse(event);

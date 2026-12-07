@@ -1,0 +1,137 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { PermissionRequest } from '../../src/core/permissions';
+import { approvedArgv } from './approved';
+import { createGuard, hookSettings } from './guard';
+
+/**
+ * El guardia de verdad, con su servidor en 127.0.0.1, llamado igual que lo
+ * llama Claude Code desde su hook PreToolUse.
+ */
+
+const dirs: string[] = [];
+const guards: ReturnType<typeof createGuard>[] = [];
+
+function setup() {
+  const cwd = mkdtempSync(join(tmpdir(), 'chalk-guard-'));
+  dirs.push(cwd);
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({ scripts: { test: 'vitest run', deploy: 'git push' } }),
+  );
+  const asked: PermissionRequest[] = [];
+  const blocked: string[] = [];
+  const guard = createGuard({
+    onAsk: (_id, request) => asked.push(request),
+    onBlocked: (_id, text) => blocked.push(text),
+    askTimeoutMs: 2000,
+  });
+  guards.push(guard);
+  return { cwd, guard, asked, blocked };
+}
+
+function urlOf(settings: string): string {
+  const parsed = JSON.parse(settings) as {
+    hooks: { PreToolUse: { hooks: { url: string }[] }[] };
+  };
+  return parsed.hooks.PreToolUse[0]?.hooks[0]?.url ?? '';
+}
+
+async function call(url: string, tool: string, input: Record<string, unknown>) {
+  const res = await fetch(url, {
+    method: 'POST',
+    body: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }),
+  });
+  return (await res.json()) as {
+    hookSpecificOutput?: { permissionDecision: string; permissionDecisionReason: string };
+  };
+}
+
+afterEach(() => {
+  for (const guard of guards.splice(0)) guard.close();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('el guardia de Claude Code', () => {
+  it('niega la lista negra, también escondida en un script de package.json', async () => {
+    const { cwd, guard, blocked } = setup();
+    const run = await guard.register('T1', cwd);
+    const url = urlOf(run.settings);
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/hook\/[a-f0-9]{64}$/);
+
+    const push = await call(url, 'Bash', { command: 'git push origin main' });
+    expect(push.hookSpecificOutput?.permissionDecision).toBe('deny');
+    const deploy = await call(url, 'Bash', { command: 'npm run deploy' });
+    expect(deploy.hookSpecificOutput?.permissionDecisionReason).toContain('«deploy»');
+    const hook = await call(url, 'Write', { file_path: join(cwd, '.husky/pre-commit') });
+    expect(hook.hookSpecificOutput?.permissionDecision).toBe('deny');
+    expect(run.denied('git push origin main')).toBe(true);
+    expect(blocked).toHaveLength(3);
+    run.release();
+  });
+
+  it('lo normal no opina: mandan las reglas de Claude Code', async () => {
+    const { cwd, guard } = setup();
+    const run = await guard.register('T1', cwd);
+    expect(await call(urlOf(run.settings), 'Bash', { command: 'npm test' })).toEqual({});
+    expect(await call(urlOf(run.settings), 'Edit', { file_path: join(cwd, 'a.ts') })).toEqual({});
+    expect(run.calls()).toBe(2);
+  });
+
+  it('instalar espera tu respuesta en vivo', async () => {
+    const { cwd, guard, asked } = setup();
+    const run = await guard.register('T1', cwd);
+    const pending = call(urlOf(run.settings), 'Bash', {
+      command: 'npm i zod',
+      description: 'Falta zod',
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked).toEqual([
+      { tool: 'Bash', command: 'npm i zod', reason: 'Falta zod', what: 'Instalar «zod» con npm' },
+    ]);
+    expect(guard.answer('T1', true)).toBe(true);
+    expect((await pending).hookSpecificOutput?.permissionDecision).toBe('allow');
+
+    const denied = call(urlOf(run.settings), 'Bash', { command: 'pip install x' });
+    await new Promise((r) => setTimeout(r, 100));
+    guard.answer('T1', false);
+    expect((await denied).hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+
+  it('sin respuesta a tiempo, se niega', async () => {
+    const { cwd, guard } = setup();
+    const run = await guard.register('T1', cwd);
+    const answer = await call(urlOf(run.settings), 'Bash', { command: 'brew install jq' });
+    expect(answer.hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+
+  it('sin la clave de la tarea no contesta', async () => {
+    const { cwd, guard } = setup();
+    const run = await guard.register('T1', cwd);
+    const wrong = urlOf(run.settings).replace(/[a-f0-9]{64}$/, 'f'.repeat(64));
+    expect((await fetch(wrong, { method: 'POST', body: '{}' })).status).toBe(404);
+    run.release();
+    expect((await fetch(urlOf(run.settings), { method: 'POST', body: '{}' })).status).toBe(404);
+  });
+
+  it('si el guardia no contesta, Claude Code bloquea la herramienta', () => {
+    const settings = JSON.parse(hookSettings('http://127.0.0.1:1/hook/x')) as {
+      hooks: { PreToolUse: { matcher: string; hooks: { onFailure: string }[] }[] };
+    };
+    expect(settings.hooks.PreToolUse[0]?.hooks[0]?.onFailure).toBe('block');
+    expect(settings.hooks.PreToolUse[0]?.matcher).toContain('Bash');
+  });
+});
+
+describe('órdenes aprobadas', () => {
+  it('solo una orden simple que la lista negra deja', () => {
+    expect(approvedArgv('npm ci', '/tmp/t1')).toEqual(['npm', 'ci']);
+    expect(approvedArgv('npm i zod@4.1.0', '/tmp/t1')).toEqual(['npm', 'i', 'zod@4.1.0']);
+    expect(typeof approvedArgv('npm ci && git push', '/tmp/t1')).toBe('string');
+    expect(typeof approvedArgv('npm i $(cat x)', '/tmp/t1')).toBe('string');
+    expect(typeof approvedArgv('git push', '/tmp/t1')).toBe('string');
+    expect(typeof approvedArgv('npm i -g x', '/tmp/t1')).toBe('string');
+  });
+});

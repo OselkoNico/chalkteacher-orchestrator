@@ -1,7 +1,16 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
 import type { PermissionRequest } from '../../src/core/permissions';
-import { count, field, relative, sessionId, text, tool, type CliParser } from './parser';
+import {
+  count,
+  field,
+  relative,
+  sessionId,
+  text,
+  tool,
+  type CliParser,
+  type Watched,
+} from './parser';
 
 /**
  * Codex CLI en modo no interactivo: `codex exec --json`. Escribe solo dentro
@@ -18,16 +27,14 @@ export function codexArgs(
 ): string[] {
   const common = ['--json', '-c', `model_reasoning_effort="${EFFORT[effort]}"`];
   if (resume) {
-    // Al aprobarle un permiso sigue su misma sesión, con red solo en este turno
-    // (instalar dependencias es lo que más pide). Sigue sin salir de su carpeta.
+    // Al aprobarle un permiso, la orden ya la ha ejecutado la app (approved.ts):
+    // sigue su misma sesión con el mismo sandbox de siempre, sin red.
     return [
       'exec',
       'resume',
       ...common,
       '-c',
       'sandbox_mode="workspace-write"',
-      '-c',
-      'sandbox_workspace_write.network_access=true',
       resume.sessionId,
       // El mensaje llega por la entrada estándar: así nunca se confunde con una opción.
       '-',
@@ -48,6 +55,26 @@ export function createCodexParser(cwd: string): CliParser {
   let thread: string | null = null;
 
   return {
+    watch(line) {
+      const item = field(line, 'item');
+      const type = field(line, 'type');
+      // La orden se ve al empezar: así el vigilante la para mientras se ejecuta.
+      if (type === 'item.started' && field(item, 'type') === 'command_execution') {
+        // Entera, con su `zsh -lc '…'`: la lista negra sabe mirar dentro del guion.
+        return [{ kind: 'orden', command: text(field(item, 'command'), 5000) }];
+      }
+      // Los archivos, en cuanto los cambia (antes de que tú lo revises).
+      if (type === 'item.completed' && field(item, 'type') === 'file_change') {
+        const changes = field(item, 'changes');
+        if (!Array.isArray(changes)) return [];
+        return changes.map((change): Watched => ({
+          kind: 'archivo',
+          path: text(field(change, 'path'), 1000),
+        }));
+      }
+      return [];
+    },
+
     feed(line) {
       const type = field(line, 'type');
       if (type === 'thread.started') {
@@ -102,7 +129,7 @@ export function createCodexParser(cwd: string): CliParser {
         return [{ kind: 'mensaje', text: message }];
       }
       case 'command_execution': {
-        const command = text(field(item, 'command')).replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc /, '');
+        const command = shellScript(text(field(item, 'command')));
         const exit = field(item, 'exit_code');
         return [tool('Terminal', command, exit === 0 ? 'bien' : `falló (${String(exit ?? '?')})`)];
       }
@@ -128,4 +155,9 @@ export function createCodexParser(cwd: string): CliParser {
         return [];
     }
   }
+}
+
+/** Codex cuenta las órdenes como `/bin/zsh -lc '…'`: se quita el envoltorio para leerlas. */
+function shellScript(command: string): string {
+  return command.replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc /, '');
 }
