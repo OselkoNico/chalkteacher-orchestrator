@@ -119,7 +119,10 @@ test.describe('aula', () => {
       'capibara',
     );
 
+    await expect(page.getByRole('tablist', { name: 'Panel del proyecto' })).toBeVisible();
     await page.getByRole('button', { name: 'Elegir', exact: true }).click();
+    // Eligiendo alumnos, el panel del proyecto se pliega para no confundir.
+    await expect(page.getByRole('tablist', { name: 'Panel del proyecto' })).toHaveCount(0);
     const codex = page.getByTestId('orden-codex');
     await expect(codex.getByRole('listitem')).toHaveCount(10);
     await codex.getByRole('button', { name: 'Bajar Capibara' }).click();
