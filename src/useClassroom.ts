@@ -175,9 +175,13 @@ export function useClassroom() {
   );
   /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
   const answerPermission = useCallback(
-    (taskId: string, allow: boolean) =>
-      send({ type: 'answerPermission', now: Date.now(), taskId, allow }),
-    [],
+    (taskId: string, allow: boolean) => {
+      // En vivo el alumno espera la respuesta en ese momento: se le manda ya.
+      if (state.tasks.find((t) => t.id === taskId)?.permission?.live)
+        real.answerLive(taskId, allow);
+      send({ type: 'answerPermission', now: Date.now(), taskId, allow });
+    },
+    [state.tasks, real],
   );
   /** Quita de la pizarra tareas terminadas (siguen en el historial). */
   const archive = useCallback(

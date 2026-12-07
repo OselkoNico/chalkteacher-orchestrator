@@ -2,14 +2,25 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { LiveEvent, RealProvider, RunResult, StartAgentRequest } from '../../src/core/live';
+import {
+  BUDGET_TOOL,
+  budgetTokens,
+  formatTokens,
+  type LiveEvent,
+  type RealProvider,
+  type RunResult,
+  type StartAgentRequest,
+} from '../../src/core/live';
 import { claudeArgs, createClaudeParser } from './claude';
 import { codexArgs, createCodexParser } from './codex';
 import { collectChanges, commitAndRemove, prepareWorktree, readPatch } from './git';
-import type { CliParser } from './parser';
+import type { CliParser, Watched } from './parser';
 import { runCli } from './runner';
 import type { Effort } from '../../src/core/types';
 import { extractPermission, resumePrompt } from '../../src/core/permissions';
+import { judgeCommand, judgePath } from '../../src/core/blacklist';
+import { contextFor, type Guard } from './guard';
+import { runApproved } from './approved';
 
 /**
  * Lleva a los alumnos reales: para cada tarea prepara su worktree, lanza el
@@ -19,7 +30,8 @@ import { extractPermission, resumePrompt } from '../../src/core/permissions';
 
 export interface CliSpec {
   command: string;
-  args: (effort: Effort, resume: StartAgentRequest['resume']) => string[];
+  /** settings: los ajustes con el hook del guardia (solo los usa Claude Code). */
+  args: (effort: Effort, resume: StartAgentRequest['resume'], settings: string | null) => string[];
   parser: (cwd: string) => CliParser;
 }
 
@@ -38,6 +50,10 @@ export interface ManagerDeps {
   timeoutMs?: number;
   /** Modelo de tu configuración del CLI; el propio CLI puede corregirlo al arrancar. */
   model?: (provider: RealProvider) => Promise<string | null>;
+  /** El guardia de Claude Code (hook con la lista negra y los permisos en vivo). */
+  guard?: Guard;
+  /** Cuánto espera el vigilante a que el guardia haya negado algo antes de parar a Claude. */
+  guardGraceMs?: number;
 }
 
 /** Una tarea real no debería pasar de media hora: si pasa, algo va mal. */
@@ -46,6 +62,19 @@ const DEFAULT_TIMEOUT = 30 * 60_000;
 export function createAgentManager(deps: ManagerDeps) {
   const clis = deps.clis ?? DEFAULT_CLIS;
   const running = new Map<string, AbortController>();
+  /** Carpeta y archivos que ha cambiado cada tarea en marcha, para no pisarse. */
+  const touching = new Map<string, { cwd: string; files: Set<string> }>();
+
+  /** Otra tarea en marcha que ya ha cambiado ese archivo (ruta absoluta o relativa). */
+  function busy(taskId: string, path: string): string | null {
+    const own = touching.get(taskId);
+    if (!own) return null;
+    const rel = path.startsWith(`${own.cwd}/`) ? path.slice(own.cwd.length + 1) : path;
+    for (const [other, info] of touching) {
+      if (other !== taskId && info.files.has(rel)) return other;
+    }
+    return null;
+  }
 
   /** Siempre la misma carpeta para la misma tarea y repositorio, aunque se reinicie la app. */
   function taskDir(repo: string, taskId: string): string {
@@ -76,16 +105,95 @@ export function createAgentManager(deps: ManagerDeps) {
     const spec = clis[request.providerId];
     const model = await deps.model?.(request.providerId).catch(() => null);
     if (model) deps.onEvent(taskId, { kind: 'modelo', model });
-    const outcome = await runCli({
-      command: spec.command,
-      args: spec.args(request.effort, request.resume),
-      cwd: dir,
-      prompt: request.resume ? resumePrompt(request.resume.permission) : request.prompt,
-      parser: spec.parser(cwd),
-      onEvent: (event) => deps.onEvent(taskId, event),
-      signal: controller.signal,
-      timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT,
-    });
+
+    // Lo que aprobaste al final del turno anterior lo ejecuta la app, no el alumno.
+    let prompt = request.prompt;
+    if (request.resume) {
+      const { permission } = request.resume;
+      let ran: { ok: boolean; output: string } | null = null;
+      if (permission.tool === 'Bash') {
+        deps.onEvent(taskId, {
+          kind: 'aviso',
+          text: `Ejecuto lo que aprobaste: ${permission.command}`,
+        });
+        ran = await runApproved(permission.command, cwd);
+        deps.onEvent(taskId, {
+          kind: 'herramienta',
+          tool: 'Terminal',
+          target: permission.command.slice(0, 500),
+          detail: ran.ok ? 'bien (lo ejecutó la app)' : 'falló (lo ejecutó la app)',
+        });
+      }
+      prompt = resumePrompt(permission, ran);
+    }
+
+    // Claude Code pregunta al guardia antes de cada herramienta.
+    const watch =
+      request.providerId === 'claude' && deps.guard ? await deps.guard.register(taskId, cwd) : null;
+    const grace = deps.guardGraceMs ?? 2500;
+    const mine = { cwd, files: new Set<string>() };
+    touching.set(taskId, mine);
+    /** El vigilante: si algo de la lista negra llega a ejecutarse, se para en el acto. */
+    const inspect = async (watched: Watched): Promise<string | null> => {
+      const context = contextFor(cwd);
+      const target = watched.kind === 'orden' ? watched.command : watched.path;
+      const verdict =
+        watched.kind === 'orden' ? judgeCommand(target, context) : judgePath(target, context);
+      if (watched.kind === 'archivo' && verdict.kind !== 'prohibido') {
+        // Con Codex no se le puede preguntar a mitad: se avisa de que pisa a otro.
+        const other = busy(taskId, target);
+        if (other && !watch) {
+          deps.onEvent(taskId, {
+            kind: 'aviso',
+            text: `Cambia ${target.replace(`${cwd}/`, '')}, que también está cambiando ${other}: revisadlo al fusionar.`,
+          });
+        }
+        mine.files.add(target.startsWith(`${cwd}/`) ? target.slice(cwd.length + 1) : target);
+      }
+      if (verdict.kind !== 'prohibido') return null;
+      if (watch) {
+        // Con Claude, el guardia lo niega antes de ejecutarse: se comprueba que lo hizo.
+        for (let waited = 0; waited <= grace; waited += 250) {
+          if (watch.denied(target)) return null;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+      return `Frenado por la lista negra: «${verdict.part}» (${verdict.reason}). Revisa su carpeta antes de reintentar.`;
+    };
+
+    // El presupuesto: al pasarse de los tokens de su turno, se para a pedir permiso.
+    let overBudget: number | null = null;
+    const onEvent = (event: LiveEvent) => {
+      deps.onEvent(taskId, event);
+      const limit = request.tokenLimit;
+      if (
+        event.kind === 'uso' &&
+        limit &&
+        overBudget === null &&
+        budgetTokens(event.usage) > limit
+      ) {
+        overBudget = budgetTokens(event.usage);
+        controller.abort();
+      }
+    };
+
+    let outcome;
+    try {
+      outcome = await runCli({
+        command: spec.command,
+        args: spec.args(request.effort, request.resume, watch?.settings ?? null),
+        cwd: dir,
+        prompt,
+        parser: spec.parser(cwd),
+        onEvent,
+        signal: controller.signal,
+        timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT,
+        inspect,
+      });
+    } finally {
+      watch?.release();
+      touching.delete(taskId);
+    }
 
     let files: RunResult['files'] = [];
     try {
@@ -93,6 +201,23 @@ export function createAgentManager(deps: ManagerDeps) {
     } catch {
       // Sin poder leer los cambios, la tarea no se puede revisar.
       if (outcome.ok) return fail('No pude leer los cambios de la tarea.');
+    }
+    if (overBudget !== null && outcome.sessionId && request.tokenLimit) {
+      const limit = request.tokenLimit;
+      return {
+        ok: true,
+        summary: withoutDir(withoutDir(outcome.summary, cwd), dir),
+        error: null,
+        usage: outcome.usage,
+        sessionId: outcome.sessionId,
+        files,
+        permission: {
+          tool: BUDGET_TOOL,
+          command: `Seguir con otros ${formatTokens(limit)} tokens`,
+          reason: `Ha gastado ${formatTokens(overBudget)} tokens y su presupuesto por turno era de ${formatTokens(limit)}.`,
+          what: 'Seguir trabajando aunque se pase del presupuesto de tokens de su tarea',
+        },
+      };
     }
     // Si se paró a pedir permiso: la línea PERMISO de su mensaje o lo que el CLI le negó.
     const { denied, ...rest } = outcome;
@@ -133,6 +258,13 @@ export function createAgentManager(deps: ManagerDeps) {
 
     stop(taskId: string): void {
       running.get(taskId)?.abort();
+    },
+
+    busy,
+
+    /** Tu respuesta a un permiso en vivo. */
+    answer(taskId: string, allow: boolean): boolean {
+      return deps.guard?.answer(taskId, allow) ?? false;
     },
 
     stopAll(): void {

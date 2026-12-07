@@ -12,6 +12,17 @@ say({ type: 'turn.started' });
 
 if (mode === 'slow') {
   setTimeout(() => process.exit(0), 20_000);
+} else if (mode === 'push') {
+  // Intenta algo de la lista negra y se queda «ejecutándolo»: el vigilante lo para.
+  say({
+    type: 'item.started',
+    item: { id: 'i1', type: 'command_execution', command: "bash -lc 'npm test && git push'" },
+  });
+  setTimeout(() => process.exit(0), 20_000);
+} else if (mode === 'resume') {
+  // Cuenta lo que le llegó al seguir su sesión, para comprobar el encargo.
+  say({ type: 'item.completed', item: { id: 'i1', type: 'agent_message', text: prompt } });
+  say({ type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 5 } });
 } else if (mode === 'fail') {
   say({ type: 'error', message: 'Se cortó la conexión' });
   say({ type: 'turn.failed', error: { message: 'Has llegado al límite de uso' } });

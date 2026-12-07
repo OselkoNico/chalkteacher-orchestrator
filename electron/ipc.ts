@@ -4,7 +4,13 @@ import type {
   FileWriteRequest,
   FileWriteResult,
 } from '../src/core/files';
-import type { AgentDone, AgentEventMessage, CliStatus, StartAgentRequest } from '../src/core/live';
+import type {
+  AgentAsk,
+  AgentDone,
+  AgentEventMessage,
+  CliStatus,
+  StartAgentRequest,
+} from '../src/core/live';
 import type {
   TeacherActivity,
   TeacherConfig,
@@ -23,6 +29,7 @@ export const IPC = {
   clis: 'clis:estado',
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
+  agentAnswer: 'alumno:responder',
   taskPatch: 'tarea:cambios',
   taskConfirm: 'tarea:confirmar',
   repoFiles: 'repo:archivos',
@@ -40,6 +47,7 @@ export const IPC = {
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
+  agentAsk: 'alumno:permiso',
   teacherActivity: 'profesor:actividad',
 } as const;
 
@@ -66,6 +74,8 @@ export interface DesktopBridge {
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
+  /** Tu respuesta a un permiso en vivo (aprobar o denegar). */
+  answerAgent(taskId: string, allow: boolean): Promise<void>;
   taskPatch(taskId: string): Promise<string>;
   /** Confirma en su rama y quita su carpeta. Dice el commit, la rama y tu rama actual. */
   confirmTask(
@@ -107,4 +117,5 @@ export interface DesktopBridge {
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;
+  onAgentAsk(listener: (message: AgentAsk) => void): () => void;
 }
