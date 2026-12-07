@@ -215,7 +215,10 @@ function RealSession({
               </div>
             )}
             {task.failure && task.status === 'idea' && (
-              <p className={styles.failure}>No pudo terminar: {task.failure}</p>
+              <p className={styles.failure}>
+                {task.denied ? 'Permiso denegado. ' : 'No pudo terminar: '}
+                {task.failure}
+              </p>
             )}
           </li>
         ))}

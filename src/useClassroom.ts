@@ -173,6 +173,17 @@ export function useClassroom() {
     },
     [state.tasks, real],
   );
+  /** Descarta una tarea real que no salió: se borran su carpeta y su rama. */
+  const discard = useCallback(
+    (taskId: string) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task?.real) return;
+      void real.discard(taskId, task.branch).then((ok) => {
+        if (ok) send({ type: 'discard', now: Date.now(), taskId });
+      });
+    },
+    [state.tasks, real],
+  );
   /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
   const answerPermission = useCallback(
     (taskId: string, allow: boolean) => {
@@ -283,6 +294,7 @@ export function useClassroom() {
     transferError,
     sendToTeacher,
     activateIdea,
+    discard,
     approve,
     answerPermission,
     archive,

@@ -32,6 +32,7 @@ export const IPC = {
   agentAnswer: 'alumno:responder',
   taskPatch: 'tarea:cambios',
   taskConfirm: 'tarea:confirmar',
+  taskDiscard: 'tarea:descartar',
   repoFiles: 'repo:archivos',
   fileOpen: 'archivo:abrir',
   fileRead: 'archivo:leer',
@@ -88,6 +89,8 @@ export interface DesktopBridge {
     branch?: string;
     base?: string | null;
   }>;
+  /** Borra la carpeta y la rama de una tarea real que descartas. */
+  discardTask(taskId: string, branch: string): Promise<{ ok: boolean; error: string | null }>;
   /** Los archivos del repositorio elegido, relativos a su raíz, y cuáles tienes sin confirmar. */
   repoFiles(): Promise<{ files: string[]; total: number; changed?: string[] }>;
   /** Lee un archivo de texto (de tu copia o de la carpeta de una tarea) y cómo estaba en HEAD. */

@@ -13,7 +13,13 @@ import {
 } from '../../src/core/live';
 import { claudeArgs, createClaudeParser } from './claude';
 import { codexArgs, createCodexParser } from './codex';
-import { collectChanges, commitAndRemove, prepareWorktree, readPatch } from './git';
+import {
+  collectChanges,
+  commitAndRemove,
+  discardWorktree,
+  prepareWorktree,
+  readPatch,
+} from './git';
 import type { CliParser, Watched } from './parser';
 import { runCli } from './runner';
 import type { Effort } from '../../src/core/types';
@@ -282,6 +288,14 @@ export function createAgentManager(deps: ManagerDeps) {
     async patch(taskId: string): Promise<string> {
       const repo = deps.repo();
       return repo ? readPatch(taskDir(repo, taskId)) : '';
+    },
+
+    /** Borra la carpeta y la rama de una tarea que descartas. */
+    async discard(taskId: string, branch: string): Promise<void> {
+      const repo = deps.repo();
+      if (!repo) throw new Error('No hay repositorio elegido.');
+      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      await discardWorktree(repo, taskDir(repo, taskId), branch);
     },
 
     async confirm(taskId: string, message: string) {

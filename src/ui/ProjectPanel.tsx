@@ -381,6 +381,11 @@ function ReviewItem({
             )}
             {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
             {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
+            {task.denied && (
+              <p className={styles.description}>
+                Se le denegó: {task.denied}. Siguió sin ello; mira si le ha faltado algo.
+              </p>
+            )}
             {guardFiles.length > 0 && (
               <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
                 Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa

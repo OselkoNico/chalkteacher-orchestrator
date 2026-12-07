@@ -275,8 +275,23 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     [bridge],
   );
 
+  /** Borra la carpeta y la rama de una tarea que descartas. Devuelve si salió bien. */
+  const discard = useCallback(
+    async (taskId: string, branch: string | null) => {
+      if (!bridge) return false;
+      const result = branch ? await bridge.discardTask(taskId, branch) : { ok: true, error: null };
+      setTaskErrors((all) => {
+        const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
+        return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo descartar.' };
+      });
+      return result.ok;
+    },
+    [bridge],
+  );
+
   return {
     available: bridge !== undefined,
+    discard,
     repo,
     repoError,
     chooseRepo,
