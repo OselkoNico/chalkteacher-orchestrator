@@ -176,8 +176,17 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
                     what: task.permission.what,
                   },
                   instruction: task.permission.instruction,
+                  feedback: null,
                 }
-              : null,
+              : task.changesRequested && task.sessionId
+                ? {
+                    // Pediste cambios al revisar: sigue su misma sesión en su carpeta.
+                    sessionId: task.sessionId,
+                    permission: null,
+                    instruction: null,
+                    feedback: task.changesRequested,
+                  }
+                : null,
         })
         .catch((error: unknown) => {
           send({

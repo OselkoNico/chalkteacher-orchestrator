@@ -238,6 +238,8 @@ describe('archivos tocados', () => {
     discarded: false,
     resumes: 0,
     failure: null,
+    attempts: 1,
+    changesRequested: null,
   };
 
   it('va tocando archivos según avanza', () => {

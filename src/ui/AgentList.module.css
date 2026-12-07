@@ -38,6 +38,7 @@
 }
 
 .owl {
+  position: relative;
   width: 46px;
   height: 46px;
   overflow: hidden;
@@ -46,6 +47,21 @@
   border-radius: 10px;
   background: linear-gradient(160deg, var(--pizarra), var(--pizarra-oscura));
   border: 1px solid var(--linea-2);
+}
+
+/* Avisos sin responder en el chat del profesor, en la esquina de su retrato. */
+.noticeBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--tiza-amarilla);
+  color: var(--tinta-amarilla);
+  font: 700 10.5px/16px var(--letra);
+  text-align: center;
 }
 
 .body {

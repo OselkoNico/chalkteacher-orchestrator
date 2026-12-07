@@ -6,6 +6,7 @@ import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain'
 import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
+import { NoticeCard, type NoticeHandlers } from './NoticeCard';
 import styles from './TeacherChat.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -38,13 +39,16 @@ interface Props {
   teacher?: Teacher;
   /** Alumnos del aula, para enseñar quién hará la ficha. */
   who?: (ficha: Ficha) => string;
+  /** Lo que hace falta para pintar y responder las tarjetas de avisos. */
+  notices?: NoticeHandlers;
 }
 
 /**
- * Chat con el Profesor Búho. Solo hay conversación; las revisiones y los
- * avisos viven en la pizarra y en el panel del proyecto.
+ * Chat con el Profesor Búho: la conversación y, entre medias, las tarjetas de
+ * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
+ * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
+export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Props) {
   const real = teacher?.available === true;
   const config = teacher?.config ?? null;
   const title = teacherTitle(config);
@@ -71,32 +75,40 @@ export function TeacherChat({ chat, draft, onSend, teacher, who }: Props) {
         aria-live="polite"
         data-testid="chat"
       >
-        {chat.map((message) => (
-          <li
-            key={message.id}
-            className={message.from === 'tu' ? styles.mine : styles.teacher}
-            data-from={message.from}
-          >
-            {message.from === 'profesor' && (
-              <span className={styles.avatar}>
-                <Avatar animal={config?.animal ?? 'buho'} size={28} />
-              </span>
-            )}
-            <div className={styles.bubble}>
+        {chat.map((message) =>
+          message.from === 'avisos' ? (
+            notices && message.notices ? (
+              <li key={message.id} className={styles.notice} data-from="avisos">
+                <NoticeCard notices={message.notices} handlers={notices} />
+              </li>
+            ) : null
+          ) : (
+            <li
+              key={message.id}
+              className={message.from === 'tu' ? styles.mine : styles.teacher}
+              data-from={message.from}
+            >
               {message.from === 'profesor' && (
-                <span className={styles.who}>
-                  {title} · <time>{timeFormat.format(message.at)}</time>
-                  {message.meta ? ` · ${message.meta}` : ''}
+                <span className={styles.avatar}>
+                  <Avatar animal={config?.animal ?? 'buho'} size={28} />
                 </span>
               )}
-              {message.markdown ? (
-                <Markdown text={message.text} />
-              ) : (
-                <p className={styles.text}>{message.text}</p>
-              )}
-            </div>
-          </li>
-        ))}
+              <div className={styles.bubble}>
+                {message.from === 'profesor' && (
+                  <span className={styles.who}>
+                    {title} · <time>{timeFormat.format(message.at)}</time>
+                    {message.meta ? ` · ${message.meta}` : ''}
+                  </span>
+                )}
+                {message.markdown ? (
+                  <Markdown text={message.text} />
+                ) : (
+                  <p className={styles.text}>{message.text}</p>
+                )}
+              </div>
+            </li>
+          ),
+        )}
         {teacher?.thinking && (
           <li className={styles.teacher} data-testid="profesor-pensando">
             <span className={styles.avatar}>

@@ -88,6 +88,13 @@ Cómo funciona una tarea real:
 4. El encargo va por la entrada estándar, nunca como argumento, y el CLI se lanza sin shell. Lo que cuenta se ve en vivo en su sesión.
 5. Al terminar, la app junta los cambios reales (`git diff`) y los tokens que dice el CLI. La tarea pasa a **Revisar**, donde ves el resumen, los archivos con `+/−`, el diff completo y el consumo.
 6. **Aprobar y confirmar** hace el commit en la rama de la tarea y quita su carpeta. La rama se queda para que la fusiones tú.
+7. **Pedir cambios** devuelve la tarea al mismo alumno: sigue en su carpeta y en su misma sesión del CLI (`--resume` / `exec resume`) con lo que le pides. Si está ocupado, espera a que se libere. **Descartar** borra su carpeta y su rama sin tocar tu código.
+
+### Avisos en el chat del profesor
+
+Los permisos pendientes, las entregas para revisar, los fallos y los permisos denegados salen también en el chat del profesor como tarjetas pequeñas (`src/core/notices.ts`, `src/ui/NoticeCard.tsx`). Las pinta la app con el estado del aula: el modelo no las ve y no gastan tokens. Las de permiso llevan los mismos botones que **Revisar** (Aprobar, Denegar y Otra instrucción). Al responder, cada aviso se pliega en una línea; los que llegan seguidos, sin conversación entre medias, se juntan en la misma tarjeta. Desde otra vista, el retrato del profesor enseña cuántos avisos esperan.
+
+El profesor solo recibe un resumen corto de cada tarea (unas 200 palabras, con los archivos y el informe del alumno recortado) cuando le preguntas por ella o tienes que decidir («¿cómo va?», «¿qué opinas de T3?»). Nunca el registro entero del alumno.
 
 Si falla (sin sesión, sin cuota, se para a mano o pasa de 30 minutos), la tarea vuelve a ideas con el motivo y se puede reintentar. Si cierras la app con una tarea real en marcha, al reabrir vuelve a ideas en vez de relanzarse sola.
 
@@ -190,7 +197,7 @@ Ya hecho: maqueta del aula con agentes falsos, guardado en SQLite, alumnos reale
 Lo que falta, en orden de prioridad (se hace en este orden):
 
 1. **Permisos.** Una lista negra que nada pueda saltarse. Que los alumnos pidan permiso antes de instalar cualquier cosa, con aprobar o denegar en la app y fuera del chat del profesor. Niveles de permiso con modo smart. Y que la app proponga reglas a partir de lo que vas aprobando.
-2. **Avisos de los alumnos en el chat del profesor, como tarjetas.** Los permisos y los «terminado» salen como tarjetas pequeñas que pinta la app, sin pasar por el modelo. Al responder, la tarjeta se pliega en una línea, y las que llegan juntas se agrupan en una. El profesor solo lee un resumen corto de cada tarea cuando hace falta, nunca el registro entero del alumno. En «Revisar», «Pedir cambios» devuelve la tarea al mismo alumno, con su carpeta y su contexto, y «Descartar» borra su carpeta sin tocar tu código.
+2. ✓ **Avisos de los alumnos en el chat del profesor, como tarjetas.** Los permisos y los «terminado» salen como tarjetas pequeñas que pinta la app, sin pasar por el modelo. Al responder, la tarjeta se pliega en una línea, y las que llegan juntas se agrupan en una. El profesor solo lee un resumen corto de cada tarea cuando hace falta, nunca el registro entero del alumno. En «Revisar», «Pedir cambios» devuelve la tarea al mismo alumno, con su carpeta y su contexto, y «Descartar» borra su carpeta sin tocar tu código.
 3. **Consumo y límites por IA.** A la vista, como en Orca: el uso del límite de 5 horas de cada IA, y al pulsarlo se despliega el semanal. El consumo total de los alumnos, que ahora está abajo en la barra lateral, pasa a los Ajustes globales: cada tarea ya dice lo que ha gastado. Y coste y tokens por alumno en vivo.
 4. **Historial y reanudar sesiones.** Memoria editable con tope de tamaño.
 5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo. Memoria del profesor en dos capas, y aviso al cambiar su IA.

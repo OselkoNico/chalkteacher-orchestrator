@@ -159,6 +159,7 @@ describe('alumno real en un repositorio desechable', () => {
       sessionId: 'hilo-1-de-prueba',
       permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
       instruction: null,
+      feedback: null,
     });
     const result = await done;
     expect(result.summary).toContain('La app ha ejecutado por ti: git status --short');
@@ -174,9 +175,24 @@ describe('alumno real en un repositorio desechable', () => {
       sessionId: 'hilo-1-de-prueba',
       permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
       instruction: 'usa valibot en vez de zod',
+      feedback: null,
     });
     const result = await done;
     expect(result.summary).toContain('En su lugar, la persona te dice: usa valibot en vez de zod');
+    expect(events.some((e) => e.kind === 'herramienta')).toBe(false);
+  });
+
+  it('al pedir cambios sigue su sesión con lo que pides y no ejecuta nada', async () => {
+    const { done, start, events } = setup('resume');
+    start({
+      sessionId: 'hilo-1-de-prueba',
+      permission: null,
+      instruction: null,
+      feedback: 'el botón tiene que ir a la derecha',
+    });
+    const result = await done;
+    expect(result.summary).toContain('pide cambios');
+    expect(result.summary).toContain('el botón tiene que ir a la derecha');
     expect(events.some((e) => e.kind === 'herramienta')).toBe(false);
   });
 
@@ -186,6 +202,7 @@ describe('alumno real en un repositorio desechable', () => {
       sessionId: 'hilo-1-de-prueba',
       permission: { tool: 'Bash', command: 'npm ci && git push', reason: '', what: '' },
       instruction: null,
+      feedback: null,
     });
     const result = await done;
     expect(result.summary).toContain('Falló');

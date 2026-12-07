@@ -52,6 +52,7 @@ export type Action =
   | { type: 'dismissRule'; now: number; key: string }
   | { type: 'removeRule'; now: number; key: string }
   | { type: 'discard'; now: number; taskId: string }
+  | { type: 'requestChanges'; now: number; taskId: string; feedback: string }
   | { type: 'archive'; now: number; taskIds: string[] }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
 
@@ -134,6 +135,9 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'discard':
       discardTask(draft, action.taskId, action.now);
+      break;
+    case 'requestChanges':
+      requestChanges(draft, action.taskId, action.feedback, action.now);
       break;
     case 'archive':
       archiveTasks(draft, action.taskIds, action.now);
@@ -221,6 +225,8 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     discarded: false,
     resumes: 0,
     failure: null,
+    attempts: 0,
+    changesRequested: null,
   };
   draft.tasks.push(task);
 
@@ -419,7 +425,13 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
   task.real = agent.real;
   task.failure = null;
-  if (agent.real) {
+  task.attempts += 1;
+  // Con cambios pedidos sigue lo que ya tenía: su carpeta, su sesión y sus tokens.
+  if (agent.real && task.changesRequested !== null) {
+    task.progress = 0;
+    task.permission = null;
+    task.usageBefore = task.usage;
+  } else if (agent.real) {
     // Los archivos y el progreso los irá contando el propio alumno.
     task.files = [];
     task.progress = 0;
@@ -430,6 +442,8 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
     task.usageBefore = null;
     task.denied = null;
   }
+  // Un alumno simulado no tiene sesión que seguir: lo pedido queda en el historial.
+  if (!agent.real) task.changesRequested = null;
   agent.currentTaskId = task.id;
   agent.wakeCount += 1;
   addLog(draft, now, 'asignacion', `${agent.name} coge ${task.id} en la rama ${task.branch}.`);
@@ -503,6 +517,7 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   task.sessionId = data.sessionId ?? task.sessionId;
   task.changes = data.files;
   task.permission = null;
+  task.changesRequested = null;
 
   const request = data.permission;
   if (data.ok && request) {
@@ -619,15 +634,42 @@ function retryWith(draft: ClassroomState, taskId: string, condition: string, now
 }
 
 /**
- * Descartas una tarea real que no salió (p. ej. tras denegarle un permiso). La
- * app ya ha borrado su carpeta y su rama; aquí deja de salir en la pizarra.
+ * Descartas una tarea que no salió (tras un fallo o un permiso denegado) o una
+ * entrega que no quieres. Si era real, la app ya ha borrado su carpeta y su
+ * rama; aquí deja de salir en la pizarra.
  */
 function discardTask(draft: ClassroomState, taskId: string, now: number): void {
   const task = draft.tasks.find((t) => t.id === taskId);
-  if (!task || task.status !== 'idea' || !task.real) return;
+  if (!task || task.discarded) return;
+  const failed = task.status === 'idea' && task.real && task.failure !== null;
+  if (!failed && task.status !== 'en_revision') return;
   task.discarded = true;
   task.archived = true;
-  addLog(draft, now, 'info', `Descartas ${task.id}. Su carpeta y su rama se han borrado.`);
+  task.changesRequested = null;
+  addLog(
+    draft,
+    now,
+    'info',
+    task.real
+      ? `Descartas ${task.id}. Su carpeta y su rama se han borrado.`
+      : `Descartas ${task.id}.`,
+  );
+}
+
+/**
+ * «Pedir cambios» al revisar: la tarea vuelve al mismo alumno, que sigue en su
+ * carpeta y en su misma sesión con lo que le pides. Si está ocupado, espera.
+ */
+function requestChanges(draft: ClassroomState, taskId: string, feedback: string, now: number) {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  const text = feedback.trim().slice(0, 2000);
+  if (!task || task.status !== 'en_revision' || !text || !task.agentId) return;
+  task.status = 'lista';
+  task.assignedAgentId = task.agentId;
+  task.changesRequested = text;
+  task.progress = 0;
+  const name = agentName(draft, task.agentId);
+  addLog(draft, now, 'asignacion', `Pides cambios en ${task.id} a ${name}: ${text}`);
 }
 
 /** Cierra el trabajo de un alumno real: a revisar si dejó cambios o informe; si no, a ideas. */
