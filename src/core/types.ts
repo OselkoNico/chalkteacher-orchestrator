@@ -129,6 +129,10 @@ export const TaskSchema = z.object({
   permission: PermissionSchema.nullable().default(null),
   /** Tokens de los turnos anteriores, cuando sigue tras un permiso. */
   usageBefore: UsageSchema.nullable().default(null),
+  /** Lo que le denegaste, dicho en claro. Si se paró por ello, no ha terminado. */
+  denied: z.string().max(300).nullable().default(null),
+  /** Descartada: se borró su carpeta y su rama, y ya no sale en la pizarra. */
+  discarded: z.boolean().default(false),
   /** Por qué falló el último intento, si falló. */
   failure: z.string().max(2000).nullable().default(null),
 });

@@ -1,3 +1,4 @@
+import { boardStatus } from '../core/engine';
 import { useState, type FormEvent } from 'react';
 import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
@@ -43,7 +44,7 @@ export function Blackboard({
   }
 
   const count = (status: Task['status']) =>
-    state.tasks.filter((t) => t.status === status && !t.archived).length;
+    state.tasks.filter((t) => boardStatus(t) === status && !t.archived).length;
   const ideas = state.tasks.filter((t) => t.status === 'idea' && !t.archived);
   const scheduled = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived)
@@ -124,7 +125,7 @@ export function Blackboard({
             <div className={styles.columns}>
               {BOARD_STATUSES.map((status) => {
                 const all = state.tasks.filter(
-                  (t) => t.providerId === provider.id && t.status === status && !t.archived,
+                  (t) => t.providerId === provider.id && boardStatus(t) === status && !t.archived,
                 );
                 // Las terminadas no se acumulan: se ven las últimas y el resto se despliega.
                 const folded = status === 'terminada' && !showAllDone.includes(provider.id);
@@ -205,6 +206,8 @@ function TaskCard({
   showProvider?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [condition, setCondition] = useState('');
   const reviewable = task.status === 'en_revision' && onReview !== undefined;
   const worker = state.agents.find((a) => a.id === (task.agentId ?? task.assignedAgentId));
   const provider = state.providers.find((p) => p.id === (worker?.providerId ?? task.providerId));
@@ -266,7 +269,17 @@ function TaskCard({
       ) : (
         <>
           {task.waitingReason && <p className={styles.waiting}>Espera: {task.waitingReason}</p>}
-          {task.failure && <p className={styles.waiting}>Falló: {task.failure}</p>}
+          {task.failure && task.denied && task.status === 'idea' ? (
+            <>
+              <p className={styles.denied}>Permiso denegado</p>
+              <p className={styles.waiting}>{task.failure}</p>
+            </>
+          ) : (
+            task.failure && <p className={styles.waiting}>Falló: {task.failure}</p>
+          )}
+          {task.denied && task.status === 'en_revision' && (
+            <p className={styles.waiting}>Se le denegó: {task.denied}. Siguió sin ello.</p>
+          )}
         </>
       )}
       {task.status === 'en_marcha' && (
@@ -299,9 +312,46 @@ function TaskCard({
       )}
 
       {task.status === 'idea' && (
-        <button type="button" onClick={() => classroom.activateIdea(task.id)}>
-          {task.failure ? 'Reintentar' : 'A la pizarra →'}
-        </button>
+        <div className={styles.cardActions}>
+          <button type="button" onClick={() => classroom.activateIdea(task.id)}>
+            {task.failure ? 'Reintentar' : 'A la pizarra →'}
+          </button>
+          {/* Una tarea real que no salió se puede tirar: se borran su carpeta y su rama. */}
+          {task.real && task.failure && (
+            <button type="button" onClick={() => classroom.discard(task.id)}>
+              Descartar
+            </button>
+          )}
+          {task.failure && (
+            <button type="button" aria-expanded={retrying} onClick={() => setRetrying((r) => !r)}>
+              Reintentar con otra condición
+            </button>
+          )}
+        </div>
+      )}
+      {task.status === 'idea' && task.failure && retrying && (
+        <form
+          className={styles.retry}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!condition.trim()) return;
+            classroom.retryWith(task.id, condition.trim());
+            setCondition('');
+            setRetrying(false);
+          }}
+        >
+          <textarea
+            value={condition}
+            maxLength={500}
+            rows={2}
+            placeholder="La condición nueva, p. ej. «sin instalar nada: usa lo que ya hay»"
+            aria-label="Condición nueva para reintentar"
+            onChange={(event) => setCondition(event.target.value)}
+          />
+          <button type="submit" disabled={!condition.trim()}>
+            Reintentar así
+          </button>
+        </form>
       )}
       {task.status === 'en_revision' && (
         <div className={styles.cardActions}>

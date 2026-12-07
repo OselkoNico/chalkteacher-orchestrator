@@ -14,7 +14,7 @@ interface Props {
   state: ClassroomState;
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
-  onAnswerPermission: (taskId: string, allow: boolean) => void;
+  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   real: RealAgents;
   /** Una revisión que enseñar: abre la pestaña Revisar y la lleva a la vista. */
   focus?: { taskId: string; at: number } | null;
@@ -89,7 +89,12 @@ export function ProjectPanel({
   const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
   const asking = state.tasks.filter((t) => t.permission?.state === 'pendiente' && mine(t));
-  const taskFiles = projectFiles(state, state.tasks.filter(mine));
+  // Con un repositorio real, los archivos inventados de las tareas simuladas no existen:
+  // solo cuentan los de los alumnos reales.
+  const taskFiles = projectFiles(
+    state,
+    state.tasks.filter((t) => mine(t) && (!real.repoFiles || t.real)),
+  );
   // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
   const files = real.repoFiles
     ? mergeRepoFiles(real.repoFiles, taskFiles, selected !== undefined)
@@ -381,6 +386,11 @@ function ReviewItem({
             )}
             {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
             {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
+            {task.denied && (
+              <p className={styles.description}>
+                Se le denegó: {task.denied}. Siguió sin ello; mira si le ha faltado algo.
+              </p>
+            )}
             {guardFiles.length > 0 && (
               <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
                 Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa

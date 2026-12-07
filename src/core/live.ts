@@ -38,7 +38,10 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
   }),
   /** Tokens gastados hasta ahora en la tarea (total, no la diferencia). */
   z.object({ kind: z.literal('uso'), usage: UsageSchema }),
+  /** Un problema de verdad: sale en rojo. */
   z.object({ kind: z.literal('aviso'), text: z.string().max(2000) }),
+  /** Lo que el CLI cuenta de paso y no es un fallo (avisos de arranque, reintentos): en gris y plegado. */
+  z.object({ kind: z.literal('nota'), text: z.string().max(2000) }),
   /** El modelo con el que trabaja el CLI en esta tarea (p. ej. gpt-6.2-sol o claude-opus-5-5). */
   z.object({ kind: z.literal('modelo'), model: z.string().min(1).max(80) }),
 ]);
@@ -78,7 +81,12 @@ export const StartAgentRequestSchema = z.object({
   tokenLimit: z.number().int().positive().nullable().default(null),
   /** Seguir una sesión anterior con un permiso ya concedido, en vez de empezar de cero. */
   resume: z
-    .object({ sessionId: SessionIdSchema, permission: PermissionRequestSchema })
+    .object({
+      sessionId: SessionIdSchema,
+      permission: PermissionRequestSchema,
+      /** Si en vez de aprobar le diste otra instrucción: no se ejecuta nada y se le dice esto. */
+      instruction: z.string().max(500).nullable().default(null),
+    })
     .nullable()
     .default(null),
 });

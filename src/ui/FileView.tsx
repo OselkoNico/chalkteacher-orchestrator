@@ -77,6 +77,8 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
     );
 
   const text = loaded?.kind === 'texto' ? loaded : null;
+  /** El archivo no existe: no hay nada que abrir en tu editor. */
+  const missing = loaded?.kind === 'no_editable' && loaded.missing === true;
   const dirty = text !== null && draft !== text.content;
   const changed = text !== null && (text.original === null || text.original !== draft);
   const readOnly = text?.readOnly ?? null;
@@ -162,7 +164,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
               {saving ? 'Guardando…' : 'Guardar'}
             </button>
           )}
-          {file.taskId === null && (
+          {file.taskId === null && !missing && (
             <button
               type="button"
               className={styles.icon}
@@ -244,7 +246,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
         ) : loaded.kind === 'no_editable' ? (
           <div className={styles.empty}>
             <p>{loaded.reason}</p>
-            {file.taskId === null && (
+            {file.taskId === null && !missing && (
               <button type="button" onClick={() => openFile(file.path)}>
                 Abrir en tu editor
               </button>

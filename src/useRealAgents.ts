@@ -159,6 +159,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
                     reason: task.permission.reason,
                     what: task.permission.what,
                   },
+                  instruction: task.permission.instruction,
                 }
               : null,
         })
@@ -198,7 +199,11 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
         const parsed = FileReadResultSchema.safeParse(await bridge.readFile(source));
         return parsed.success
           ? parsed.data
-          : { kind: 'no_editable', reason: 'No he entendido la respuesta al leerlo.' };
+          : {
+              kind: 'no_editable',
+              reason: 'No he entendido la respuesta al leerlo.',
+              missing: false,
+            };
       } catch (error) {
         return { kind: 'no_editable', reason: ipcError(error) };
       }
@@ -243,8 +248,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
 
   /** Tu respuesta a un permiso en vivo: le llega al alumno, que sigue trabajando. */
   const answerLive = useCallback(
-    (taskId: string, allow: boolean) =>
-      void bridge?.answerAgent(taskId, allow).catch(() => undefined),
+    (taskId: string, allow: boolean, instruction?: string) =>
+      void bridge?.answerAgent(taskId, allow, instruction).catch(() => undefined),
     [bridge],
   );
 
@@ -275,8 +280,23 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     [bridge],
   );
 
+  /** Borra la carpeta y la rama de una tarea que descartas. Devuelve si salió bien. */
+  const discard = useCallback(
+    async (taskId: string, branch: string | null) => {
+      if (!bridge) return false;
+      const result = branch ? await bridge.discardTask(taskId, branch) : { ok: true, error: null };
+      setTaskErrors((all) => {
+        const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
+        return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo descartar.' };
+      });
+      return result.ok;
+    },
+    [bridge],
+  );
+
   return {
     available: bridge !== undefined,
+    discard,
     repo,
     repoError,
     chooseRepo,

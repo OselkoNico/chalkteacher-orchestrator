@@ -173,13 +173,31 @@ export function useClassroom() {
     },
     [state.tasks, real],
   );
+  /** Reintenta una tarea que no salió con una condición nueva («usa valibot en vez de zod»). */
+  const retryWith = useCallback(
+    (taskId: string, condition: string) =>
+      send({ type: 'retryWith', now: Date.now(), taskId, condition }),
+    [],
+  );
+  /** Descarta una tarea real que no salió: se borran su carpeta y su rama. */
+  const discard = useCallback(
+    (taskId: string) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task?.real) return;
+      void real.discard(taskId, task.branch).then((ok) => {
+        if (ok) send({ type: 'discard', now: Date.now(), taskId });
+      });
+    },
+    [state.tasks, real],
+  );
   /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
   const answerPermission = useCallback(
-    (taskId: string, allow: boolean) => {
+    (taskId: string, allow: boolean, instruction?: string) => {
       // En vivo el alumno espera la respuesta en ese momento: se le manda ya.
-      if (state.tasks.find((t) => t.id === taskId)?.permission?.live)
-        real.answerLive(taskId, allow);
-      send({ type: 'answerPermission', now: Date.now(), taskId, allow });
+      if (state.tasks.find((t) => t.id === taskId)?.permission?.live) {
+        real.answerLive(taskId, allow, instruction);
+      }
+      send({ type: 'answerPermission', now: Date.now(), taskId, allow, instruction });
     },
     [state.tasks, real],
   );
@@ -283,6 +301,8 @@ export function useClassroom() {
     transferError,
     sendToTeacher,
     activateIdea,
+    discard,
+    retryWith,
     approve,
     answerPermission,
     archive,

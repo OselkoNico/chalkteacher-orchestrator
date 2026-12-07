@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AGENT_STATUS_LABELS, agentStatus } from '../core/engine';
+import { AGENT_STATUS_LABELS, agentStatus, boardStatus } from '../core/engine';
 import {
   agentLabel,
   agentModel,
@@ -326,7 +326,7 @@ function MiniBoard({
   onSelect: () => void;
 }) {
   const open = state.tasks.filter((t) =>
-    MINI_COLUMNS.some((c) => c.statuses.includes(t.status)),
+    MINI_COLUMNS.some((c) => c.statuses.includes(boardStatus(t))),
   ).length;
   return (
     <button
@@ -352,7 +352,7 @@ function MiniBoard({
           </span>,
           ...MINI_COLUMNS.map((c) => {
             const n = state.tasks.filter(
-              (t) => t.providerId === provider.id && c.statuses.includes(t.status),
+              (t) => t.providerId === provider.id && c.statuses.includes(boardStatus(t)),
             ).length;
             return (
               <span
@@ -496,7 +496,7 @@ function Ring({ value }: { value: number }) {
 }
 
 function summary(state: ClassroomState): string {
-  const count = (status: string) => state.tasks.filter((t) => t.status === status).length;
+  const count = (status: string) => state.tasks.filter((t) => boardStatus(t) === status).length;
   const parts = [`${count('en_marcha')} trabajando`];
   const waiting = count('bloqueada');
   if (waiting > 0) parts.push(`${waiting} esperando`);

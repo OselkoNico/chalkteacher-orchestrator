@@ -158,6 +158,7 @@ describe('alumno real en un repositorio desechable', () => {
     start({
       sessionId: 'hilo-1-de-prueba',
       permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
+      instruction: null,
     });
     const result = await done;
     expect(result.summary).toContain('La app ha ejecutado por ti: git status --short');
@@ -167,11 +168,24 @@ describe('alumno real en un repositorio desechable', () => {
     );
   });
 
+  it('con otra instrucción no ejecuta lo que pidió y le pasa la instrucción', async () => {
+    const { done, start, events } = setup('resume');
+    start({
+      sessionId: 'hilo-1-de-prueba',
+      permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
+      instruction: 'usa valibot en vez de zod',
+    });
+    const result = await done;
+    expect(result.summary).toContain('En su lugar, la persona te dice: usa valibot en vez de zod');
+    expect(events.some((e) => e.kind === 'herramienta')).toBe(false);
+  });
+
   it('una orden aprobada que no es simple no se ejecuta', async () => {
     const { done, start } = setup('resume');
     start({
       sessionId: 'hilo-1-de-prueba',
       permission: { tool: 'Bash', command: 'npm ci && git push', reason: '', what: '' },
+      instruction: null,
     });
     const result = await done;
     expect(result.summary).toContain('Falló');
@@ -191,6 +205,16 @@ describe('alumno real en un repositorio desechable', () => {
       },
     });
     expect(result.permission?.reason).toContain('490');
+  });
+
+  it('descartar borra su carpeta y su rama sin tocar tu copia', async () => {
+    const { repo, manager, done, start } = setup();
+    start();
+    await done;
+    await manager.discard('T7', 'tarea/t7-saludo');
+    expect(git(repo, 'worktree', 'list')).not.toContain('T7');
+    expect(git(repo, 'branch', '--list', 'tarea/t7-saludo').trim()).toBe('');
+    expect(readFileSync(join(repo, 'saludo.ts'), 'utf8')).toBe("export const saludo = 'hola';\n");
   });
 
   it('sin repositorio elegido no lanza nada', async () => {

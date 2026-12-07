@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyClassroom } from './demo';
-import { interruptRealTasks, reducer, type Action } from './engine';
+import { boardStatus, interruptRealTasks, reducer, type Action } from './engine';
 import type { RunResult } from './live';
 import { buildPrompt } from './live';
 import { extractPermission, neverAllowed } from './permissions';
@@ -86,6 +86,57 @@ describe('permisos de los alumnos reales', () => {
     expect(state.log.at(-1)?.text).toContain('Apruebas «npm i zod»');
   });
 
+  it('mientras espera tu permiso se ve como bloqueada, y al contestar vuelve a en marcha', () => {
+    const request = { tool: 'Bash', command: 'npm i zod', reason: '' };
+    let state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });
+    const task = () => state.tasks[0];
+    const board = () => {
+      const t = task();
+      return t ? boardStatus(t) : null;
+    };
+    expect(task()?.status).toBe('en_marcha');
+    expect(board()).toBe('bloqueada');
+    state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: false });
+    expect(board()).toBe('en_marcha');
+    // También al pararse al final de su turno (Codex).
+    state = run(realTask(), { type: 'realFinished', now: T0, taskId: 'T1', result: asks });
+    expect(board()).toBe('bloqueada');
+    state = run(state, { type: 'answerPermission', now: T0, taskId: 'T1', allow: true });
+    expect(board()).toBe('en_marcha');
+  });
+
+  it('con otra instrucción, sigue su sesión con ella en vez de ejecutar lo que pidió', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      {
+        type: 'answerPermission',
+        now: T0,
+        taskId: 'T1',
+        allow: false,
+        instruction: 'usa valibot en vez de zod',
+      },
+    );
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_marcha',
+      permission: { state: 'aprobado', instruction: 'usa valibot en vez de zod' },
+    });
+  });
+
+  it('reintentar con otra condición la añade a sus límites y vuelve a la pizarra', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
+      { type: 'retryWith', now: T0, taskId: 'T1', condition: 'Sin instalar nada.' },
+    );
+    expect(state.tasks[0]?.limits).toContain('Sin instalar nada.');
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', failure: null, denied: null });
+    const retried = state.tasks[0];
+    if (!retried) throw new Error('Falta la tarea');
+    expect(buildPrompt(retried)).toContain('Sin instalar nada.');
+  });
+
   it('lo de la lista negra ni se pregunta en vivo', () => {
     const request = { tool: 'Bash', command: 'git push', reason: '' };
     const state = run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request });
@@ -126,14 +177,59 @@ describe('permisos de los alumnos reales', () => {
     expect(t()?.usage?.inputTokens).toBe(20);
   });
 
-  it('al denegar entrega lo que tenga, sin seguir', () => {
+  it('al denegar lo que esperaba, no se da por terminada: vuelve a ideas sin «Aprobar»', () => {
     const state = run(
       realTask(),
       { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
       { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
     );
-    expect(state.tasks[0]).toMatchObject({ status: 'en_revision', permission: null });
+    expect(state.tasks[0]).toMatchObject({
+      status: 'idea',
+      permission: null,
+      denied: 'npm ci',
+    });
+    expect(state.tasks[0]?.failure).toContain('Le denegaste: npm ci');
     expect(state.agents.find((a) => a.id === 'claude-1')?.currentTaskId).toBeNull();
+  });
+
+  it('una tarea denegada se puede descartar y deja de salir en la pizarra', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
+      { type: 'discard', now: T0, taskId: 'T1' },
+    );
+    expect(state.tasks[0]).toMatchObject({ discarded: true, archived: true });
+  });
+
+  it('o reintentar: el mismo alumno vuelve a cogerla, ya sin la marca de denegada', () => {
+    const state = run(
+      realTask(),
+      { type: 'realFinished', now: T0, taskId: 'T1', result: asks },
+      { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
+      { type: 'activateIdea', now: T0, taskId: 'T1' },
+    );
+    expect(state.tasks[0]).toMatchObject({
+      status: 'en_marcha',
+      agentId: 'claude-1',
+      denied: null,
+    });
+  });
+
+  it('si deniegas en vivo, sigue trabajando y se apunta lo que le negaste', () => {
+    const request = {
+      tool: 'Bash',
+      command: 'npm i zod',
+      reason: '',
+      what: 'Instalar «zod» con npm',
+    };
+    const state = run(
+      realTask(),
+      { type: 'realAsk', now: T0, taskId: 'T1', request },
+      { type: 'answerPermission', now: T0, taskId: 'T1', allow: false },
+    );
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', denied: 'Instalar «zod» con npm' });
+    expect(state.log.at(-1)?.text).toContain('Sigue sin ello');
   });
 
   it('lo del suelo fijo no se pregunta: se entrega sin ello', () => {
