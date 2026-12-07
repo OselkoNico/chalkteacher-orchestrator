@@ -317,6 +317,8 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
 
   await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
   const settings = page.getByTestId('ajustes-profesor');
+  // En los ajustes del profesor no hay panel del proyecto.
+  await expect(page.getByRole('tablist', { name: 'Panel del proyecto' })).toHaveCount(0);
   // El Oso es profesor de otro proyecto: no se ofrece.
   await expect(settings.getByRole('button', { name: /Oso/ })).toHaveCount(0);
   await settings.getByLabel('IA del profesor').selectOption('claude');

@@ -92,7 +92,9 @@ export function App() {
   const picking = !settings && view === 'alumnos';
   const current: View = settings ? 'ajustes' : student || boardView || picking ? view : 'profesor';
   const onBoard = boardView !== undefined;
-  const panelVisible = showPanel && !onBoard;
+  // En los ajustes del profesor y al elegir alumnos el panel del proyecto no pinta nada: se pliega.
+  const noPanelView = onBoard || settings || picking;
+  const panelVisible = showPanel && !noPanelView;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
   const showFile = file !== null && !onBoard && (split || fileVisible);
@@ -189,7 +191,7 @@ export function App() {
                   {file.path.split('/').at(-1)}
                 </button>
               )}
-              {!onBoard && (
+              {!noPanelView && (
                 <button
                   type="button"
                   className={
