@@ -28,6 +28,7 @@ export type Action =
   | { type: 'realFinished'; now: number; taskId: string; result: unknown }
   | { type: 'answerPermission'; now: number; taskId: string; allow: boolean }
   | { type: 'realAsk'; now: number; taskId: string; request: unknown }
+  | { type: 'discard'; now: number; taskId: string }
   | { type: 'archive'; now: number; taskIds: string[] }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
 
@@ -72,6 +73,9 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'realAsk':
       realAsk(draft, action.taskId, action.request, action.now);
+      break;
+    case 'discard':
+      discardTask(draft, action.taskId, action.now);
       break;
     case 'archive':
       archiveTasks(draft, action.taskIds, action.now);
@@ -155,6 +159,8 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     sessionId: null,
     permission: null,
     usageBefore: null,
+    denied: null,
+    discarded: false,
     failure: null,
   };
   draft.tasks.push(task);
@@ -363,6 +369,7 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
     task.sessionId = null;
     task.permission = null;
     task.usageBefore = null;
+    task.denied = null;
   }
   agent.currentTaskId = task.id;
   agent.wakeCount += 1;
@@ -474,16 +481,18 @@ function answerPermission(draft: ClassroomState, taskId: string, allow: boolean,
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'en_marcha' || task.permission?.state !== 'pendiente') return;
   const command = task.permission.command;
+  const what = task.permission.what || command;
   if (task.permission.live) {
     // En vivo el alumno sigue trabajando: la respuesta le llega por el guardia.
     task.permission = null;
+    if (!allow) task.denied = what;
     addLog(
       draft,
       now,
       allow ? 'asignacion' : 'info',
       allow
         ? `Apruebas «${command}» en ${task.id}. Sigue.`
-        : `Deniegas «${command}» en ${task.id}.`,
+        : `Deniegas «${what}» en ${task.id}. Sigue sin ello.`,
     );
     return;
   }
@@ -493,9 +502,23 @@ function answerPermission(draft: ClassroomState, taskId: string, allow: boolean,
     addLog(draft, now, 'asignacion', `Apruebas «${command}» en ${task.id}. Sigue donde lo dejó.`);
     return;
   }
+  // Se paró a esperarlo: sin ese permiso no ha terminado. No va a revisar (nada que
+  // aprobar), sino a ideas con el motivo; su carpeta se queda para reintentar o descartar.
   task.permission = null;
-  addLog(draft, now, 'info', `Deniegas «${command}» en ${task.id}.`);
-  finishReal(draft, task, null, now, `Le denegaste «${command}».`);
+  task.denied = what;
+  finishReal(draft, task, `Le denegaste: ${what}. Sin ese permiso no ha terminado.`, now);
+}
+
+/**
+ * Descartas una tarea real que no salió (p. ej. tras denegarle un permiso). La
+ * app ya ha borrado su carpeta y su rama; aquí deja de salir en la pizarra.
+ */
+function discardTask(draft: ClassroomState, taskId: string, now: number): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== 'idea' || !task.real) return;
+  task.discarded = true;
+  task.archived = true;
+  addLog(draft, now, 'info', `Descartas ${task.id}. Su carpeta y su rama se han borrado.`);
 }
 
 /** Cierra el trabajo de un alumno real: a revisar si dejó cambios o informe; si no, a ideas. */

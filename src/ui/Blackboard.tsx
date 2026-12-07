@@ -267,7 +267,17 @@ function TaskCard({
       ) : (
         <>
           {task.waitingReason && <p className={styles.waiting}>Espera: {task.waitingReason}</p>}
-          {task.failure && <p className={styles.waiting}>Falló: {task.failure}</p>}
+          {task.failure && task.denied && task.status === 'idea' ? (
+            <>
+              <p className={styles.denied}>Permiso denegado</p>
+              <p className={styles.waiting}>{task.failure}</p>
+            </>
+          ) : (
+            task.failure && <p className={styles.waiting}>Falló: {task.failure}</p>
+          )}
+          {task.denied && task.status === 'en_revision' && (
+            <p className={styles.waiting}>Se le denegó: {task.denied}. Siguió sin ello.</p>
+          )}
         </>
       )}
       {task.status === 'en_marcha' && (
@@ -300,9 +310,17 @@ function TaskCard({
       )}
 
       {task.status === 'idea' && (
-        <button type="button" onClick={() => classroom.activateIdea(task.id)}>
-          {task.failure ? 'Reintentar' : 'A la pizarra →'}
-        </button>
+        <div className={styles.cardActions}>
+          <button type="button" onClick={() => classroom.activateIdea(task.id)}>
+            {task.failure ? 'Reintentar' : 'A la pizarra →'}
+          </button>
+          {/* Una tarea real que no salió se puede tirar: se borran su carpeta y su rama. */}
+          {task.real && task.failure && (
+            <button type="button" onClick={() => classroom.discard(task.id)}>
+              Descartar
+            </button>
+          )}
+        </div>
       )}
       {task.status === 'en_revision' && (
         <div className={styles.cardActions}>

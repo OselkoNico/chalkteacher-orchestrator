@@ -24,6 +24,7 @@ const bridge: DesktopBridge = {
   answerAgent: (taskId, allow) => ipcRenderer.invoke(IPC.agentAnswer, taskId, allow),
   taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
   confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
+  discardTask: (taskId, branch) => ipcRenderer.invoke(IPC.taskDiscard, taskId, branch),
   repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
   openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
   readFile: (source) => ipcRenderer.invoke(IPC.fileRead, source),

@@ -193,6 +193,16 @@ describe('alumno real en un repositorio desechable', () => {
     expect(result.permission?.reason).toContain('490');
   });
 
+  it('descartar borra su carpeta y su rama sin tocar tu copia', async () => {
+    const { repo, manager, done, start } = setup();
+    start();
+    await done;
+    await manager.discard('T7', 'tarea/t7-saludo');
+    expect(git(repo, 'worktree', 'list')).not.toContain('T7');
+    expect(git(repo, 'branch', '--list', 'tarea/t7-saludo').trim()).toBe('');
+    expect(readFileSync(join(repo, 'saludo.ts'), 'utf8')).toBe("export const saludo = 'hola';\n");
+  });
+
   it('sin repositorio elegido no lanza nada', async () => {
     const done = new Promise<RunResult>((resolve) => {
       createAgentManager({

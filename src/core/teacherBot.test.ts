@@ -234,6 +234,8 @@ describe('archivos tocados', () => {
     sessionId: null,
     permission: null,
     usageBefore: null,
+    denied: null,
+    discarded: false,
     failure: null,
   };
 
