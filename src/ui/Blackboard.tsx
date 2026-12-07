@@ -1,3 +1,4 @@
+import { boardStatus } from '../core/engine';
 import { useState, type FormEvent } from 'react';
 import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
@@ -43,7 +44,7 @@ export function Blackboard({
   }
 
   const count = (status: Task['status']) =>
-    state.tasks.filter((t) => t.status === status && !t.archived).length;
+    state.tasks.filter((t) => boardStatus(t) === status && !t.archived).length;
   const ideas = state.tasks.filter((t) => t.status === 'idea' && !t.archived);
   const scheduled = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived)
@@ -124,7 +125,7 @@ export function Blackboard({
             <div className={styles.columns}>
               {BOARD_STATUSES.map((status) => {
                 const all = state.tasks.filter(
-                  (t) => t.providerId === provider.id && t.status === status && !t.archived,
+                  (t) => t.providerId === provider.id && boardStatus(t) === status && !t.archived,
                 );
                 // Las terminadas no se acumulan: se ven las últimas y el resto se despliega.
                 const folded = status === 'terminada' && !showAllDone.includes(provider.id);
