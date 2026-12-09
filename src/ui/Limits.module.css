@@ -61,6 +61,23 @@
   color: var(--texto-tenue);
 }
 
+.wide {
+  display: none;
+  color: var(--texto-tenue);
+}
+
+/* Con la ventana grande, la barra crece y se ve la hora de reinicio al lado. */
+@media (width >= 1400px) {
+  .mini {
+    width: 110px;
+    height: 5px;
+  }
+
+  .wide {
+    display: inline;
+  }
+}
+
 .popover {
   position: absolute;
   bottom: calc(100% + 8px);

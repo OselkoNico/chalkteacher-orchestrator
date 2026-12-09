@@ -1,5 +1,5 @@
 import { currentWindow, formatUsd, usageTotals } from '../core/limits';
-import { formatTokens, REAL_PROVIDERS } from '../core/live';
+import { formatTokens, REAL_PROVIDERS, type CliStatus } from '../core/live';
 import type { ClassroomState } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
@@ -8,6 +8,8 @@ import styles from './SchoolSettings.module.css';
 interface Props {
   state: ClassroomState;
   limits: LimitsView;
+  /** Las versiones de los CLI instalados (solo en la app). */
+  clis: CliStatus | null;
 }
 
 /**
@@ -15,7 +17,7 @@ interface Props {
  * tus límites de cada IA con todo detalle y cuánto han gastado los alumnos
  * reales de esta aula, separado en tokens de la tarea, caché y coste.
  */
-export function SchoolSettings({ state, limits }: Props) {
+export function SchoolSettings({ state, limits, clis }: Props) {
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -105,6 +107,30 @@ export function SchoolSettings({ state, limits }: Props) {
             })}
           </tbody>
         </table>
+
+        <h4 className={styles.section}>CLI instalados</h4>
+        <p className={styles.note}>
+          Los alumnos y el profesor reales usan los CLI oficiales de tu ordenador, con tu
+          suscripción.
+        </p>
+        {clis ? (
+          <table className={styles.table} data-testid="versiones-cli">
+            <tbody>
+              <tr>
+                <td>Codex CLI</td>
+                <td>{clis.codex.version ?? 'no instalado'}</td>
+                <td>{clis.codex.model ?? 'modelo por defecto'}</td>
+              </tr>
+              <tr>
+                <td>Claude Code</td>
+                <td>{clis.claude.version ?? 'no instalado'}</td>
+                <td>{clis.claude.model ?? 'modelo por defecto'}</td>
+              </tr>
+            </tbody>
+          </table>
+        ) : (
+          <p className={styles.note}>Solo en la app de escritorio.</p>
+        )}
       </div>
     </section>
   );
