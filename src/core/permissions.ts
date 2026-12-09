@@ -110,6 +110,15 @@ export function changesPrompt(feedback: string): string {
   ].join('\n');
 }
 
+/** Lo que se le dice al alumno al reanudarlo después de cerrarse la app a mitad de su tarea. */
+export function restartPrompt(): string {
+  return [
+    'La app se cerró mientras trabajabas y se te cortó a mitad. Lo que llevabas sigue en esta carpeta.',
+    'Mira cómo está (por ejemplo, con git status y git diff) y sigue con la tarea donde la dejaste. Las mismas reglas que antes.',
+    'Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
+  ].join('\n');
+}
+
 /** Las instrucciones de permisos que lleva todo encargo, en pocas palabras. */
 export const PERMISSION_RULES = [
   '- Si necesitas instalar dependencias, usar la red o tocar algo fuera de esta carpeta, no lo intentes ni busques rodeos: para y termina con una última línea así:',

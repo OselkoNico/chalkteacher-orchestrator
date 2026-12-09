@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { LiveEventSchema, type LiveEvent } from '../../src/core/live';
 import type { CliParser, Watched } from './parser';
@@ -6,7 +6,59 @@ import type { CliParser, Watched } from './parser';
 /**
  * Lanza un CLI sin shell (los argumentos van tal cual, nada se interpreta),
  * le pasa el encargo por la entrada estándar y lee su salida línea a línea.
+ *
+ * El CLI va en su propio grupo de procesos: así, al pararlo, se para también
+ * todo lo que haya arrancado (servidores, tests, watchers) y no queda nada
+ * suelto gastando CPU o puertos. Al terminar el CLI se para lo que dejó vivo.
  */
+
+/** Abortar con este motivo es «la app se cierra»: se para todo ya, sin esperar. */
+export const QUIT_REASON = 'salir';
+
+const isWindows = process.platform === 'win32';
+
+/**
+ * Manda una señal al CLI y a todo lo que arrancó. En macOS y Linux, a su grupo
+ * de procesos (pid negativo); en Windows no hay grupos: taskkill /T recorre el
+ * árbol. Devuelve false si ya no quedaba nadie.
+ */
+export function killTree(
+  pid: number | undefined,
+  signal: NodeJS.Signals,
+  groupOnly = false,
+): boolean {
+  if (!pid) return false;
+  if (isWindows) {
+    try {
+      spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    // ESRCH: el grupo ya no existe. Por si no llegó a crearse, al menos el propio proceso
+    // (nunca si ya salió: su pid podría ser ya de otro programa).
+    if (groupOnly) return false;
+    try {
+      process.kill(pid, signal);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** Los grupos de CLI vivos, para pararlos todos de golpe si la app se cierra de repente. */
+const alive = new Set<ChildProcess>();
+
+/** Para en el acto todos los CLI y lo que arrancaron. Síncrono: vale al salir del proceso. */
+export function killAllTrees(): void {
+  for (const child of alive) killTree(child.pid, 'SIGTERM');
+}
 
 export interface RunOptions {
   command: string;
@@ -45,7 +97,10 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      // Su propio grupo de procesos (en Windows abriría otra consola: allí se usa taskkill /T).
+      detached: !isWindows,
     });
+    alive.add(child);
 
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
@@ -55,16 +110,27 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       resolve(outcome);
     };
 
-    const stop = (reason: string) => {
-      if (stopReason !== null) return;
-      stopReason = reason;
-      // Primero se le pide que pare con cortesía; si no, se le obliga.
-      child.kill('SIGINT');
+    let exited = false;
+    const stop = (reason: string, now = false) => {
+      if (stopReason !== null && !now) return;
+      stopReason ??= reason;
+      if (now) {
+        killTree(child.pid, 'SIGTERM');
+        return;
+      }
+      // Primero se le pide que pare con cortesía (a él y a lo suyo); si no, se le obliga.
+      killTree(child.pid, 'SIGINT');
       setTimeout(() => {
-        if (child.exitCode === null) child.kill('SIGTERM');
+        if (!exited) killTree(child.pid, 'SIGTERM');
       }, 5000).unref();
+      setTimeout(() => {
+        if (!exited) killTree(child.pid, 'SIGKILL');
+      }, 10_000).unref();
     };
-    const onAbort = () => stop('Parado por ti.');
+    const onAbort = () =>
+      signal.reason === QUIT_REASON
+        ? stop('La app se cerró mientras trabajaba.', true)
+        : stop('Parado por ti.');
     const timer = setTimeout(
       () => stop(`Se pasó del tiempo máximo (${Math.round(timeoutMs / 60_000)} min).`),
       timeoutMs,
@@ -73,6 +139,7 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
     if (signal.aborted) onAbort();
 
     child.on('error', (error: NodeJS.ErrnoException) => {
+      alive.delete(child);
       const message =
         error.code === 'ENOENT'
           ? `No encuentro «${command}». ¿Está instalado y con la sesión iniciada?`
@@ -114,7 +181,18 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       }
     });
 
+    // Al salir el CLI, lo que dejó corriendo (un servidor, un watcher) se para con él.
+    // Además, si algo suyo seguía con la salida abierta, así llega el «close».
+    child.on('exit', () => {
+      exited = true;
+      alive.delete(child);
+      if (!isWindows && killTree(child.pid, 'SIGTERM', true)) {
+        setTimeout(() => killTree(child.pid, 'SIGKILL', true), 3000).unref();
+      }
+    });
+
     child.on('close', (code) => {
+      alive.delete(child);
       const outcome = parser.finish(code);
       if (stopReason !== null) {
         finish({ ...outcome, ok: false, error: stopReason });

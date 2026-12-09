@@ -21,12 +21,13 @@ import {
   readPatch,
 } from './git';
 import type { CliParser, Watched } from './parser';
-import { runCli } from './runner';
+import { QUIT_REASON, runCli } from './runner';
 import type { Effort } from '../../src/core/types';
 import {
   changesPrompt,
   extractPermission,
   insteadPrompt,
+  restartPrompt,
   resumePrompt,
 } from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
@@ -106,7 +107,23 @@ export function createAgentManager(deps: ManagerDeps) {
       permission: null,
     });
     try {
-      await prepareWorktree(repo, request.branch, dir);
+      const notes = await prepareWorktree(repo, request.branch, dir, request.baseBranches);
+      for (const { base, joined } of notes) {
+        deps.onEvent(
+          taskId,
+          joined
+            ? {
+                kind: 'herramienta',
+                tool: 'Otra',
+                target: base,
+                detail: 'empieza con este trabajo aprobado, del que depende',
+              }
+            : {
+                kind: 'aviso',
+                text: `No pude juntar ${base} sin conflictos: empieza sin ella. Fusiónala tú y reintenta si la necesita.`,
+              },
+        );
+      }
     } catch (error) {
       return fail(`No pude preparar la rama ${request.branch}: ${String(error).slice(0, 300)}`);
     }
@@ -119,7 +136,10 @@ export function createAgentManager(deps: ManagerDeps) {
 
     // Lo que aprobaste al final del turno anterior lo ejecuta la app, no el alumno.
     let prompt = request.prompt;
-    if (request.resume?.feedback) {
+    if (request.resume?.restart) {
+      // La app se cerró a mitad: sigue su misma sesión en su misma carpeta.
+      prompt = restartPrompt();
+    } else if (request.resume?.feedback) {
       // Le devolviste la entrega: sigue su sesión con lo que pides cambiar.
       prompt = changesPrompt(request.resume.feedback);
     } else if (request.resume?.permission) {
@@ -284,8 +304,17 @@ export function createAgentManager(deps: ManagerDeps) {
       return deps.guard?.answer(taskId, allow, instruction) ?? false;
     },
 
-    stopAll(): void {
-      for (const controller of running.values()) controller.abort();
+    /** Las tareas con su CLI trabajando ahora mismo. */
+    runningTasks: (): string[] => [...running.keys()],
+
+    /**
+     * Para todos. Con quitting (la app se cierra), en el acto y sin esperar a
+     * que paren con cortesía: no habrá un después para obligarles.
+     */
+    stopAll(quitting = false): void {
+      for (const controller of running.values()) {
+        controller.abort(quitting ? QUIT_REASON : undefined);
+      }
     },
 
     /** La carpeta de trabajo de la tarea, si todavía existe (antes de aprobarla). */

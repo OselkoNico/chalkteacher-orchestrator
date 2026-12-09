@@ -44,6 +44,11 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('nota'), text: z.string().max(2000) }),
   /** El modelo con el que trabaja el CLI en esta tarea (p. ej. gpt-6.2-sol o claude-opus-5-5). */
   z.object({ kind: z.literal('modelo'), model: z.string().min(1).max(80) }),
+  /**
+   * La sesión del CLI, en cuanto empieza. Se guarda ya en la tarea: si la app se
+   * cierra a mitad, al volver se puede reanudar esa misma sesión.
+   */
+  z.object({ kind: z.literal('sesion'), sessionId: z.string().regex(/^[\w-]{8,80}$/) }),
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;
 
@@ -80,6 +85,12 @@ export const StartAgentRequestSchema = z.object({
    */
   tokenLimit: z.number().int().positive().nullable().default(null),
   /**
+   * Ramas de las tareas de las que depende, ya aprobadas. Si la tarea empieza
+   * de cero, su rama sale de tu HEAD con estas juntadas: así arranca con el
+   * cambio del que depende aunque aún no lo hayas fusionado.
+   */
+  baseBranches: z.array(BranchSchema).max(10).default([]),
+  /**
    * Seguir una sesión anterior en vez de empezar de cero: con un permiso ya
    * concedido, o con los cambios que pediste al revisar (entonces no hay permiso).
    */
@@ -91,6 +102,8 @@ export const StartAgentRequestSchema = z.object({
       instruction: z.string().max(500).nullable().default(null),
       /** Lo que pediste cambiar al revisar su entrega. */
       feedback: z.string().max(2000).nullable().default(null),
+      /** La app se cerró mientras trabajaba: sigue su sesión donde la dejó. */
+      restart: z.boolean().default(false),
     })
     .nullable()
     .default(null),

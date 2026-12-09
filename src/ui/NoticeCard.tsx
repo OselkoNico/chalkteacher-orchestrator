@@ -1,4 +1,5 @@
 import { Avatar } from './Avatar';
+import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { NOTICE_TITLES, isPending, resolvedLabel, type Notice } from '../core/notices';
 import type { ClassroomState } from '../core/types';
@@ -13,6 +14,9 @@ export interface NoticeHandlers {
   onApprove: (taskId: string) => void;
   onRetry: (taskId: string) => void;
   onDiscard: (taskId: string) => void;
+  /** Reanuda una tarea que se cortó al cerrar la app, o la deja en ideas. */
+  onResume: (taskId: string) => void;
+  onAbandon: (taskId: string) => void;
   /** Pregunta al profesor por la tarea (solo con el profesor real). */
   onAskTeacher?: ((taskId: string) => void) | undefined;
 }
@@ -93,13 +97,21 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
       {notice.kind === 'permiso' && (
         <PermissionBox task={task} onAnswer={handlers.onAnswerPermission} compact />
       )}
+      {notice.kind === 'interrumpida' && (
+        <InterruptedBox
+          task={task}
+          onResume={handlers.onResume}
+          onAbandon={handlers.onAbandon}
+          compact
+        />
+      )}
       {(notice.kind === 'fallo' || notice.kind === 'denegado') && task.failure && (
         <p className={styles.detail}>{task.failure}</p>
       )}
       {notice.kind === 'revision' && task.denied && (
         <p className={styles.detail}>Se le denegó: {task.denied}. Siguió sin ello.</p>
       )}
-      {notice.kind !== 'permiso' && (
+      {notice.kind !== 'permiso' && notice.kind !== 'interrumpida' && (
         <div className={styles.actions}>
           {notice.kind === 'revision' && (
             <>

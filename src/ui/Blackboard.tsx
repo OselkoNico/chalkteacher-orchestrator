@@ -4,6 +4,7 @@ import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
+import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
@@ -264,7 +265,14 @@ function TaskCard({
           {task.dependsOn.length > 0 && `Se activará ${waitLabel(task.dependsOn)}`}
         </p>
       )}
-      {task.permission?.state === 'pendiente' ? (
+      {task.interruption === 'esperando' ? (
+        <InterruptedBox
+          task={task}
+          onResume={classroom.resumeInterrupted}
+          onAbandon={classroom.abandonInterrupted}
+          compact
+        />
+      ) : task.permission?.state === 'pendiente' ? (
         <PermissionBox task={task} onAnswer={classroom.answerPermission} compact />
       ) : (
         <>
@@ -282,7 +290,7 @@ function TaskCard({
           )}
         </>
       )}
-      {task.status === 'en_marcha' && (
+      {task.status === 'en_marcha' && task.interruption !== 'esperando' && (
         <progress className={styles.progress} max={100} value={task.progress} />
       )}
 

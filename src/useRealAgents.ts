@@ -5,6 +5,7 @@ import {
   AgentAskMessageSchema,
   AgentDoneMessageSchema,
   AgentEventMessageSchema,
+  BranchSchema,
   BUDGET_TOKENS,
   buildPrompt,
   CliStatusSchema,
@@ -13,7 +14,7 @@ import {
   type CliStatus,
   type LiveEvent,
 } from './core/live';
-import type { ClassroomState } from './core/types';
+import type { ClassroomState, Task } from './core/types';
 import { autoDecision } from './core/policy';
 import { desktopBridge } from './desktop';
 import {
@@ -54,6 +55,21 @@ const RepoFilesSchema = z.object({
 function ipcError(error: unknown): string {
   const text = String(error);
   return (text.split(/Error: /).at(-1) ?? text).slice(0, 300);
+}
+
+/**
+ * Las ramas de las tareas de las que depende que aprobaste con cambios (las
+ * que tienen commit). Su rama nueva sale de tu HEAD con estas juntadas.
+ */
+export function approvedBases(tasks: readonly Task[], task: Task): string[] {
+  const bases: string[] = [];
+  for (const id of task.dependsOn) {
+    const dep = tasks.find((t) => t.id === id);
+    if (!dep?.real || dep.status !== 'terminada' || dep.changes.length === 0 || !dep.branch)
+      continue;
+    if (BranchSchema.safeParse(dep.branch).success) bases.push(dep.branch);
+  }
+  return bases.slice(0, 10);
 }
 
 /** Máximo de entradas por tarea que se guardan en memoria. */
@@ -154,6 +170,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     for (const task of state.tasks) {
       if (!task.real || task.status !== 'en_marcha' || started.current.has(task.id)) continue;
       if (task.permission?.state === 'pendiente') continue;
+      // Se cortó al cerrar la app: espera a que pulses «Reanudar».
+      if (task.interruption === 'esperando') continue;
       const agent = state.agents.find((a) => a.id === task.agentId);
       if (!agent || !task.branch || !isRealProvider(task.providerId)) continue;
       started.current.set(task.id, task.resumes);
@@ -165,28 +183,40 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           prompt: buildPrompt(task),
           effort: taskEffort(task),
           tokenLimit: BUDGET_TOKENS[task.budget],
+          baseBranches: approvedBases(state.tasks, task),
           resume:
-            task.permission?.state === 'aprobado' && task.sessionId
+            task.interruption === 'reanudando' && task.sessionId
               ? {
+                  // La app se cerró a mitad: sigue su misma sesión en su carpeta.
                   sessionId: task.sessionId,
-                  permission: {
-                    tool: task.permission.tool,
-                    command: task.permission.command,
-                    reason: task.permission.reason,
-                    what: task.permission.what,
-                  },
-                  instruction: task.permission.instruction,
+                  permission: null,
+                  instruction: null,
                   feedback: null,
+                  restart: true,
                 }
-              : task.changesRequested && task.sessionId
+              : task.permission?.state === 'aprobado' && task.sessionId
                 ? {
-                    // Pediste cambios al revisar: sigue su misma sesión en su carpeta.
                     sessionId: task.sessionId,
-                    permission: null,
-                    instruction: null,
-                    feedback: task.changesRequested,
+                    permission: {
+                      tool: task.permission.tool,
+                      command: task.permission.command,
+                      reason: task.permission.reason,
+                      what: task.permission.what,
+                    },
+                    instruction: task.permission.instruction,
+                    feedback: null,
+                    restart: false,
                   }
-                : null,
+                : task.changesRequested && task.sessionId
+                  ? {
+                      // Pediste cambios al revisar: sigue su misma sesión en su carpeta.
+                      sessionId: task.sessionId,
+                      permission: null,
+                      instruction: null,
+                      feedback: task.changesRequested,
+                      restart: false,
+                    }
+                  : null,
         })
         .catch((error: unknown) => {
           send({

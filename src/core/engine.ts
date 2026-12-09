@@ -54,7 +54,10 @@ export type Action =
   | { type: 'discard'; now: number; taskId: string }
   | { type: 'requestChanges'; now: number; taskId: string; feedback: string }
   | { type: 'archive'; now: number; taskIds: string[] }
-  | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] };
+  | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] }
+  /** Tras cerrarse la app a mitad: seguir su sesión, o dejar la tarea en ideas. */
+  | { type: 'resumeInterrupted'; now: number; taskId: string }
+  | { type: 'abandonInterrupted'; now: number; taskId: string };
 
 /** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
 export const MAX_LOG_ENTRIES = 200;
@@ -142,6 +145,12 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
     case 'archive':
       archiveTasks(draft, action.taskIds, action.now);
       break;
+    case 'resumeInterrupted':
+      resumeInterrupted(draft, action.taskId, action.now);
+      break;
+    case 'abandonInterrupted':
+      abandonInterrupted(draft, action.taskId, action.now);
+      break;
   }
 
   // Después de cualquier cambio, la app revisa la pizarra y reparte.
@@ -227,6 +236,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     failure: null,
     attempts: 0,
     changesRequested: null,
+    interruption: null,
   };
   draft.tasks.push(task);
 
@@ -425,6 +435,7 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
   task.real = agent.real;
   task.failure = null;
+  task.interruption = null;
   task.attempts += 1;
   // Con cambios pedidos sigue lo que ya tenía: su carpeta, su sesión y sus tokens.
   if (agent.real && task.changesRequested !== null) {
@@ -479,6 +490,7 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
 
   if (event.data.kind === 'uso') task.usage = withBefore(task, event.data.usage);
   if (event.data.kind === 'modelo') task.model = event.data.model;
+  if (event.data.kind === 'sesion') task.sessionId = event.data.sessionId;
   if (event.data.kind === 'herramienta') {
     // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
     task.progress = Math.min(90, task.progress + 3);
@@ -518,6 +530,7 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   task.changes = data.files;
   task.permission = null;
   task.changesRequested = null;
+  task.interruption = null;
 
   const request = data.permission;
   if (data.ok && request) {
@@ -767,8 +780,10 @@ function realAutoApproved(
 const OLD_NO_CHANGES = 'Terminó sin cambiar ningún archivo.';
 
 /**
- * Al abrir la app no hay ningún CLI trabajando: las tareas reales que estaban
- * en marcha se quedaron a medias y vuelven a ideas para no lanzarlas dos veces.
+ * Al abrir la app no hay ningún CLI trabajando. Las tareas reales que estaban
+ * en marcha se quedaron a medias: si su CLI llegó a contar su sesión, esperan
+ * con su alumno y su carpeta a que pulses «Reanudar» (o las dejes en ideas);
+ * si no, vuelven a ideas. Nunca se relanzan solas.
  */
 export function interruptRealTasks(state: ClassroomState, now: number): ClassroomState {
   const draft = structuredClone(state);
@@ -791,15 +806,47 @@ export function interruptRealTasks(state: ClassroomState, now: number): Classroo
       continue;
     }
     if (!task.real || task.status !== 'en_marcha') continue;
+    if (task.interruption === 'esperando') continue;
     task.permission = null;
+    if (task.sessionId) {
+      task.interruption = 'esperando';
+      addLog(
+        draft,
+        now,
+        'espera',
+        `${task.id} se quedó a medias al cerrar la app. Su carpeta y su sesión siguen: pulsa «Reanudar» para que siga donde lo dejó.`,
+      );
+      continue;
+    }
     const agent = draft.agents.find((a) => a.id === task.agentId);
     if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
     task.status = 'idea';
     task.progress = 0;
-    task.failure = 'La app se cerró mientras trabajaba.';
+    task.interruption = null;
+    task.failure = 'La app se cerró mientras trabajaba, antes de que su CLI empezara la sesión.';
     addLog(draft, now, 'info', `${task.id} se quedó a medias al cerrar la app. Vuelve a ideas.`);
   }
   return draft;
+}
+
+/** «Reanudar» una tarea que se cortó al cerrar la app: su CLI sigue su misma sesión. */
+function resumeInterrupted(draft: ClassroomState, taskId: string, now: number): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== 'en_marcha' || task.interruption !== 'esperando') return;
+  if (!task.sessionId) return;
+  task.interruption = 'reanudando';
+  // Los tokens de esta vuelta se suman a los que ya llevaba.
+  task.usageBefore = task.usage;
+  const name = task.agentId ? agentName(draft, task.agentId) : 'El alumno';
+  addLog(draft, now, 'asignacion', `${name} reanuda ${task.id} donde lo dejó.`);
+}
+
+/** No reanudarla: vuelve a ideas con su carpeta, para reintentarla o descartarla. */
+function abandonInterrupted(draft: ClassroomState, taskId: string, now: number): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== 'en_marcha' || task.interruption !== 'esperando') return;
+  task.interruption = null;
+  finishReal(draft, task, 'La app se cerró mientras trabajaba y no la reanudaste.', now);
 }
 
 function addLog(draft: ClassroomState, at: number, kind: LogKind, text: string): void {
@@ -836,7 +883,8 @@ export function touchedFiles(task: Task): string[] {
  * la tarea), pero se ve como bloqueada: está esperando algo de ti.
  */
 export function boardStatus(task: Task): Task['status'] {
-  return task.status === 'en_marcha' && task.permission?.state === 'pendiente'
+  return task.status === 'en_marcha' &&
+    (task.permission?.state === 'pendiente' || task.interruption === 'esperando')
     ? 'bloqueada'
     : task.status;
 }
@@ -857,7 +905,8 @@ export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
  */
 export function agentStatus(state: ClassroomState, agent: Agent): AgentStatus {
   const current = state.tasks.find((t) => t.id === agent.currentTaskId);
-  if (current?.permission?.state === 'pendiente') return 'esperando';
+  if (current?.permission?.state === 'pendiente' || current?.interruption === 'esperando')
+    return 'esperando';
   if (agent.currentTaskId !== null) return 'trabajando';
   if (state.tasks.some((t) => t.agentId === agent.id && t.status === 'en_revision')) {
     return 'para_revisar';

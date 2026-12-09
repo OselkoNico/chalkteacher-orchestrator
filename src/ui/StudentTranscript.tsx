@@ -9,6 +9,7 @@ import {
   taskEffort,
 } from '../core/live';
 import { Markdown } from './Markdown';
+import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { studentTranscript } from '../core/transcript';
 import type { Agent, ClassroomState } from '../core/types';
@@ -27,6 +28,8 @@ interface Props {
   real: RealAgents;
   onSetReal: (real: boolean) => void;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
+  onResume: (taskId: string) => void;
+  onAbandon: (taskId: string) => void;
 }
 
 /**
@@ -41,6 +44,8 @@ export function StudentTranscript({
   real,
   onSetReal,
   onAnswerPermission,
+  onResume,
+  onAbandon,
 }: Props) {
   return (
     <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
@@ -51,6 +56,8 @@ export function StudentTranscript({
           agent={agent}
           real={real}
           onAnswerPermission={onAnswerPermission}
+          onResume={onResume}
+          onAbandon={onAbandon}
         />
       ) : (
         <SimulatedSession state={state} agent={agent} notes={notes} onSend={onSend} />
@@ -125,11 +132,15 @@ function RealSession({
   agent,
   real,
   onAnswerPermission,
+  onResume,
+  onAbandon,
 }: {
   state: ClassroomState;
   agent: Agent;
   real: RealAgents;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
+  onResume: (taskId: string) => void;
+  onAbandon: (taskId: string) => void;
 }) {
   const tasks = state.tasks.filter((t) => t.agentId === agent.id && t.real);
   const listRef = useRef<HTMLOListElement>(null);
@@ -201,19 +212,22 @@ function RealSession({
               )}
             </ol>
             {task.permission && <PermissionBox task={task} onAnswer={onAnswerPermission} />}
-            {task.status === 'en_marcha' && task.permission?.state !== 'pendiente' && (
-              <div className={styles.working} data-testid="trabajando">
-                <span
-                  className={styles.pulse}
-                  style={{ background: agent.color }}
-                  aria-hidden="true"
-                />
-                Trabajando en {task.id}…
-                <button type="button" className={styles.stop} onClick={() => real.stop(task.id)}>
-                  Parar
-                </button>
-              </div>
-            )}
+            <InterruptedBox task={task} onResume={onResume} onAbandon={onAbandon} />
+            {task.status === 'en_marcha' &&
+              task.permission?.state !== 'pendiente' &&
+              task.interruption !== 'esperando' && (
+                <div className={styles.working} data-testid="trabajando">
+                  <span
+                    className={styles.pulse}
+                    style={{ background: agent.color }}
+                    aria-hidden="true"
+                  />
+                  Trabajando en {task.id}…
+                  <button type="button" className={styles.stop} onClick={() => real.stop(task.id)}>
+                    Parar
+                  </button>
+                </div>
+              )}
             {task.failure && task.status === 'idea' && (
               <p className={styles.failure}>
                 {task.denied ? 'Permiso denegado. ' : 'No pudo terminar: '}
