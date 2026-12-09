@@ -58,6 +58,19 @@ describe('límites de Codex en sus sesiones', () => {
     expect(found?.seenAt).toBe(Date.parse('2026-12-07T15:21:00.000Z'));
   });
 
+  it('salta muchas sesiones recientes sin límites (Codex Desktop) hasta dar con una que sí', async () => {
+    await session('2026/12/07', 'cli', [tokenCount('2026-12-07T15:20:00.000Z', 7)], 1000);
+    for (let i = 0; i < 40; i += 1) {
+      await session(
+        '2026/12/09',
+        `desktop-${i}`,
+        [tokenCount('2026-12-09T14:10:00.000Z', null)],
+        2000 + i,
+      );
+    }
+    expect((await readCodexLimits(home))?.fiveHour?.usedPercent).toBe(7);
+  });
+
   it('sin carpeta de sesiones, no hay dato', async () => {
     expect(await readCodexLimits(join(home, 'no-existe'))).toBeNull();
   });

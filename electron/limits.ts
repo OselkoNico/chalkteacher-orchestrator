@@ -20,8 +20,14 @@ import {
 
 /** Lo que se lee del final de cada sesión de Codex: basta y sobra para su último token_count. */
 const TAIL_BYTES = 256 * 1024;
-/** Sesiones de Codex que se miran, de la más reciente hacia atrás. */
-const MAX_FILES = 20;
+/**
+ * Sesiones de Codex que se miran como mucho, de la más reciente hacia atrás.
+ * Codex Desktop abre muchas sesiones cortas sin límites (rate_limits: null):
+ * hay que poder saltarlas hasta dar con una que sí los traiga.
+ */
+const MAX_FILES = 300;
+/** Bytes que se leen como mucho en cada repaso, entre todas las sesiones. */
+const MAX_BYTES = 16 * 1024 * 1024;
 /** Días de sesiones que se recorren buscando las más recientes. */
 const MAX_DAYS = 14;
 
@@ -72,11 +78,12 @@ export async function recentCodexSessions(codexHome: string): Promise<string[]> 
 }
 
 /** El final de un archivo, sin la primera línea (que puede llegar cortada). */
-async function readTail(path: string): Promise<string> {
+async function readTail(path: string, budget: { left: number }): Promise<string> {
   const handle = await open(path, 'r');
   try {
     const { size } = await handle.stat();
-    const start = Math.max(0, size - TAIL_BYTES);
+    const start = Math.max(0, size - Math.min(TAIL_BYTES, budget.left));
+    budget.left -= size - start;
     const buffer = Buffer.alloc(size - start);
     await handle.read(buffer, 0, buffer.length, start);
     const text = buffer.toString('utf8');
@@ -86,13 +93,19 @@ async function readTail(path: string): Promise<string> {
   }
 }
 
-/** El último dato de límites que Codex apuntó en sus sesiones recientes. */
+/**
+ * El último dato de límites que Codex apuntó en sus sesiones, empezando por
+ * la más reciente y saltando las que no traen (las de Codex Desktop, p. ej.).
+ */
 export async function readCodexLimits(codexHome: string): Promise<ProviderLimits | null> {
   let best: ProviderLimits | null = null;
+  const budget = { left: MAX_BYTES };
   for (const file of await recentCodexSessions(codexHome)) {
+    // La primera sesión con límites es la más reciente: basta con ella.
+    if (best || budget.left <= 0) break;
     let tail: string;
     try {
-      tail = await readTail(file);
+      tail = await readTail(file, budget);
     } catch {
       continue;
     }
