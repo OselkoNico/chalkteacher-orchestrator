@@ -209,7 +209,7 @@ Ya hecho antes de esta lista: maqueta del aula con agentes falsos, guardado en S
    3. Guardar el id de sesión del CLI en cuanto empieza y, si la app se cierra a mitad, ofrecer «Reanudar» en su misma carpeta en vez de devolver la tarea a ideas.
    4. Avisar antes de salir de la app si hay alumnos trabajando o esperando permiso.
 2. **Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA, y al pulsarlo el semanal, con la hora de reinicio y aviso al 80 % y al 95 %. Los datos salen de lo que cada CLI ya guarda en tu ordenador; si no hay dato, dice «sin dato» y nunca inventa un número. Leer el consumo no llama a ningún modelo. El consumo total de los alumnos pasa a los Ajustes globales, y cada alumno muestra coste y tokens en vivo.
-3. **Reparto proporcional, para no gastar tokens en vano** (propuesta inspirada en ODD, pendiente de tu sí). Lo pequeño y entendido no se delega; el encargo al alumno cita tu petición literal en vez de resumirla; las tareas grandes guardan una ficha en el repositorio para poder retomarlas; y se prueba primero cuando hay tests.
+3. **Reparto proporcional, para no gastar tokens en vano**, con las reglas de ODD de base. Lo pequeño y entendido no se delega; el encargo al alumno cita tu petición literal en vez de resumirla; las tareas grandes guardan una ficha en el repositorio para poder retomarlas; y se prueba primero cuando hay tests.
 4. **Entregas más claras.**
    1. La marca de «este archivo lo está tocando otro alumno» dura hasta aprobar o descartar la tarea, no solo mientras trabaja.
    2. En «Revisar», una línea con las pruebas que el alumno ejecutó de verdad.
