@@ -160,6 +160,21 @@ async function mockBridge(page: Page) {
         return Promise.resolve();
       },
       onTeacherActivity: () => () => undefined,
+      // Claude al 86 % de sus 5 horas (aviso) y Codex sin dato de 5 horas, solo el semanal.
+      getLimits: () =>
+        Promise.resolve({
+          claude: {
+            fiveHour: { usedPercent: 86, resetsAt: Date.now() + 2 * 3600_000 },
+            weekly: { usedPercent: 14, resetsAt: Date.now() + 3 * 86_400_000 },
+            seenAt: Date.now() - 5 * 60_000,
+          },
+          codex: {
+            fiveHour: null,
+            weekly: { usedPercent: 16, resetsAt: Date.now() + 86_400_000 },
+            seenAt: Date.now() - 2 * 3600_000,
+          },
+        }),
+      onLimits: () => () => undefined,
       askTeacher: (request: { prompt: string; sessionId: string | null }) => {
         teacher.push(request);
         return new Promise((resolve) =>
@@ -261,7 +276,10 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await review.getByRole('button', { name: 'Ver cambios' }).click();
   await expect(review).toContainText('entrar();');
 
-  await expect(page.getByTestId('consumo')).toContainText('Codex');
+  // El consumo total está en los ajustes de la escuela, separado en tarea, caché y coste.
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  await expect(page.getByTestId('consumo').getByRole('row', { name: /Codex/ })).toContainText('1');
+  await page.getByTestId('cerrar-vista').click();
 
   // Desde la pizarra, la ficha en revisión lleva a su revisión, aunque el panel esté en otra pestaña.
   await page.getByRole('tab', { name: 'Proyecto' }).click();
@@ -632,4 +650,32 @@ test('un archivo de Proyecto se abre en el centro, se edita, enseña sus cambios
   await expect(view).toHaveCount(0);
   await expect(chat).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('los límites de 5 horas se ven abajo y el semanal al pulsar; el detalle, en Ajustes', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+
+  const claude = page.getByTestId('limite-claude');
+  await expect(claude).toContainText('86 %');
+  await expect(claude).toHaveAttribute('data-level', 'aviso');
+  await expect(page.getByTestId('limite-codex')).toContainText('sin dato');
+
+  await claude.click();
+  const week = page.getByTestId('semana-claude');
+  await expect(week).toContainText('Semana');
+  await expect(week).toContainText('14 %');
+  await expect(week).toContainText('Dato de hace 5 min');
+  await page.keyboard.press('Escape');
+  await expect(week).toHaveCount(0);
+
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  await expect(page.getByTestId('ajustes-limite-codex')).toContainText('16 %');
+  await expect(page.getByTestId('ajustes-limite-codex')).toContainText('sin dato');
+  await expect(page.getByTestId('consumo')).toContainText('Claude');
+  // Las versiones de los CLI, aquí y no en la barra de abajo.
+  await expect(page.getByTestId('versiones-cli')).toContainText('0.174.0');
+  await expect(page.getByTestId('barra-estado')).not.toContainText('0.174.0');
 });

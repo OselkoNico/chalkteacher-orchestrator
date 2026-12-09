@@ -10,6 +10,7 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { existsSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { pathToFileURL } from 'node:url';
@@ -42,6 +43,7 @@ import { quitWarning } from './quit';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
+import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
 
 /**
@@ -70,6 +72,7 @@ let store: ClassroomStore | null = null;
 let agents: AgentManager | null = null;
 let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
+let limits: Limits | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
@@ -132,6 +135,8 @@ const teacherKey = (repo: string) => `profesor:${repo}`;
 const projectMemoryKey = (repo: string) => `memoria:proyecto:${repo}`;
 const GENERAL_MEMORY_KEY = 'memoria:general';
 const classroomKey = (repo: string) => `aula:${repo}`;
+/** Lo último que Claude Code contó de tus límites: solo lo dice al trabajar. */
+const CLAUDE_LIMITS_KEY = 'limites:claude';
 
 /** El profesor contratado para un proyecto, o null si aún no hay ninguno. */
 function teacherConfig(classroom: ClassroomStore, repo: string | null) {
@@ -209,6 +214,7 @@ function registerIpc(
       };
     }
     const turn = await owl.ask(request, current);
+    if (request.config.provider === 'codex') void limits?.refresh();
     const wanted = turn.answer?.remember ?? [];
     if (wanted.length === 0) return { ...turn, remembered: [], memoryFull: [] };
     const result = remember(readMemory(classroom, current), wanted);
@@ -331,6 +337,7 @@ function registerIpc(
   });
 
   handle(IPC.clis, () => cliStatus());
+  handle(IPC.limitsGet, () => limits?.refresh() ?? null);
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
     manager.start(request);
@@ -450,20 +457,36 @@ if (!app.requestSingleInstanceLock()) {
       onBlocked: (taskId, text) =>
         toWindow(IPC.agentEvent, { taskId, event: { kind: 'aviso', text: text.slice(0, 2000) } }),
     });
+    limits = createLimits({
+      codexHome: process.env['CODEX_HOME'] ?? path.join(homedir(), '.codex'),
+      load: () => classroom.getSetting(CLAUDE_LIMITS_KEY),
+      save: (value) => classroom.setSetting(CLAUDE_LIMITS_KEY, value),
+      onChange: (snapshot) => toWindow(IPC.limitsChanged, snapshot),
+    });
     agents = createAgentManager({
       guard,
       worktreeRoot: path.join(app.getPath('userData'), 'worktrees'),
       repo: () => classroom.getSetting('repo'),
-      onEvent: (taskId: string, event: LiveEvent) => toWindow(IPC.agentEvent, { taskId, event }),
-      onDone: (taskId: string, result: RunResult) => toWindow(IPC.agentDone, { taskId, result }),
+      onEvent: (taskId: string, event: LiveEvent) => {
+        // Los límites no son de la tarea: van a la barra de límites.
+        if (event.kind === 'cuota') limits?.recordClaude(event.limits);
+        else toWindow(IPC.agentEvent, { taskId, event });
+      },
+      onDone: (taskId: string, result: RunResult) => {
+        toWindow(IPC.agentDone, { taskId, result });
+        // Codex apunta sus límites en su sesión al acabar cada turno.
+        void limits?.refresh();
+      },
       model: configuredModel,
     });
     teacher = createTeacher({
       dataDir: app.getPath('userData'),
       onActivity: (text) => toWindow(IPC.teacherActivity, { text }),
+      onLimits: (found) => limits?.recordClaude(found),
       memory: (repo) => readMemory(classroom, repo),
     });
     registerIpc(classroom, agents, teacher);
+    limits.start();
     void adoptLoginShellPath();
     createWindow();
 
@@ -515,6 +538,7 @@ if (!app.requestSingleInstanceLock()) {
     agents?.stopAll(true);
     guard?.close();
     teacher?.stop();
+    limits?.stop();
     store?.close();
     store = null;
   });

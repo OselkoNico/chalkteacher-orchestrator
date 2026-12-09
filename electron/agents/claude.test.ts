@@ -150,4 +150,26 @@ describe('Claude Code y el guardia', () => {
       { kind: 'archivo', path: '/tmp/t1/.husky/pre-commit' },
     ]);
   });
+
+  it('cuenta tus límites de 5 horas y semanal del rate_limit_event', () => {
+    const parser = createClaudeParser(CWD);
+    const [event] = parser.feed({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        status: 'allowed',
+        unifiedWindows: {
+          five_hour: { utilization: 0.37, resetsAt: 1796844600 },
+          seven_day: { utilization: 0.14, resetsAt: 1797386400 },
+        },
+      },
+    });
+    expect(event).toMatchObject({
+      kind: 'cuota',
+      limits: {
+        fiveHour: { usedPercent: 37, resetsAt: 1796844600_000 },
+        weekly: { usedPercent: 14, resetsAt: 1797386400_000 },
+      },
+    });
+    expect(parser.feed({ type: 'rate_limit_event', rate_limit_info: {} })).toEqual([]);
+  });
 });
