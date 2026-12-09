@@ -78,8 +78,11 @@ export function createCodexParser(cwd: string): CliParser {
     feed(line) {
       const type = field(line, 'type');
       if (type === 'thread.started') {
-        thread = sessionId(field(line, 'thread_id')) ?? thread;
-        return [];
+        const started = sessionId(field(line, 'thread_id'));
+        if (!started || started === thread) return [];
+        thread = started;
+        // Se cuenta ya: si la app se cierra a mitad, esta sesión se puede reanudar.
+        return [{ kind: 'sesion', sessionId: started }];
       }
       if (type === 'item.completed') return itemEvents(field(line, 'item'));
       if (type === 'turn.completed') {

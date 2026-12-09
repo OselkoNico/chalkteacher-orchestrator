@@ -61,14 +61,49 @@ export function insideRepo(repo: string, file: string): string | null {
   return rel && !rel.startsWith('..') && !isAbsolute(rel) ? full : null;
 }
 
-/** Crea (o reutiliza, si ya existe de un intento anterior) el worktree de la tarea. */
-export async function prepareWorktree(repo: string, branch: string, dir: string): Promise<void> {
-  if (existsSync(dir)) return;
+/** ¿Ya está esa rama dentro de tu HEAD (la fusionaste)? Entonces no hace falta juntarla. */
+async function alreadyIn(repo: string, branch: string): Promise<boolean> {
+  try {
+    await git(repo, ['merge-base', '--is-ancestor', branch, 'HEAD']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Crea (o reutiliza, si ya existe de un intento anterior) el worktree de la
+ * tarea. Una tarea nueva sale de tu HEAD; si depende de otras ya aprobadas
+ * (bases), se juntan sus ramas para que arranque con ese trabajo aunque aún no
+ * lo hayas fusionado. Devuelve qué ramas juntó y cuáles no pudo (por conflictos).
+ */
+export async function prepareWorktree(
+  repo: string,
+  branch: string,
+  dir: string,
+  bases: readonly string[] = [],
+): Promise<{ base: string; joined: boolean }[]> {
+  if (existsSync(dir)) return [];
   await mkdir(dirname(dir), { recursive: true });
-  const args = (await branchExists(repo, branch))
-    ? ['worktree', 'add', dir, branch]
-    : ['worktree', 'add', '-b', branch, dir, 'HEAD'];
-  await git(repo, args);
+  if (await branchExists(repo, branch)) {
+    await git(repo, ['worktree', 'add', dir, branch]);
+    return [];
+  }
+  await git(repo, ['worktree', 'add', '-b', branch, dir, 'HEAD']);
+  const notes: { base: string; joined: boolean }[] = [];
+  for (const base of bases) {
+    if (base === branch || !(await branchExists(repo, base))) continue;
+    if (await alreadyIn(repo, base)) continue;
+    try {
+      // Sin ganchos: los de una rama de alumno no deben ejecutarse aquí.
+      await git(dir, ['-c', 'core.hooksPath=/dev/null', 'merge', '--no-edit', base]);
+      notes.push({ base, joined: true });
+    } catch {
+      await git(dir, ['merge', '--abort']).catch(() => '');
+      notes.push({ base, joined: false });
+    }
+  }
+  return notes;
 }
 
 /** Marca todo lo cambiado y cuenta líneas por archivo. */
