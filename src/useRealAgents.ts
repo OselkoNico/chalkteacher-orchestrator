@@ -16,6 +16,7 @@ import {
 } from './core/live';
 import type { ClassroomState, Task } from './core/types';
 import { autoDecision } from './core/policy';
+import { isLongTask, taskNotes } from './core/odd';
 import { desktopBridge } from './desktop';
 import {
   FileReadResultSchema,
@@ -184,6 +185,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           effort: taskEffort(task),
           tokenLimit: BUDGET_TOKENS[task.budget],
           baseBranches: approvedBases(state.tasks, task),
+          notes: isLongTask(task) ? taskNotes(task) : null,
           resume:
             task.interruption === 'reanudando' && task.sessionId
               ? {

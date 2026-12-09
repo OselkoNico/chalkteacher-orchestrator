@@ -19,6 +19,7 @@ import {
   type TeacherModels,
 } from './core/teacherBrain';
 import type { ClassroomState } from './core/types';
+import { literalRequest } from './core/odd';
 import { desktopBridge } from './desktop';
 
 /** Un mensaje del chat tal como lo añade el profesor real. */
@@ -69,6 +70,11 @@ export function useTeacher(
   const session = useRef<string | null>(null);
   /** Cada turno lleva un número: la respuesta de uno cancelado se descarta. */
   const turn = useRef(0);
+  /**
+   * Lo que le has dicho al profesor para esta ficha, tal cual: va literal en
+   * el encargo del alumno (ODD), sin que el modelo lo resuma.
+   */
+  const [said, setSaid] = useState<string[]>([]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -132,6 +138,7 @@ export function useTeacher(
     turn.current += 1;
     session.current = null;
     setFicha(null);
+    setSaid([]);
     setReady(false);
     setThinking(false);
     setActivity(null);
@@ -188,7 +195,7 @@ export function useTeacher(
 
   const confirm = useCallback(() => {
     if (!ficha) return;
-    const result = fichaToInput(state, ficha);
+    const result = fichaToInput(state, ficha, Date.now(), literalRequest(said));
     if (!result.ok) {
       setReady(false);
       say([
@@ -210,7 +217,7 @@ export function useTeacher(
           ? `Programada como ${id}: ${title}. Pasará a la pizarra ${programadaLabel(ficha)}.`
           : `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`;
     say([{ from: 'profesor', text }]);
-  }, [ficha, state, send, forget, say]);
+  }, [ficha, said, state, send, forget, say]);
 
   const ask = useCallback(
     async (text: string) => {
@@ -219,6 +226,7 @@ export function useTeacher(
       setThinking(true);
       setActivity(null);
       say([{ from: 'tu', text: text.trim() }]);
+      setSaid((before) => [...before, text.trim()]);
       let raw: unknown;
       try {
         raw = await bridge.askTeacher({
@@ -272,6 +280,8 @@ export function useTeacher(
       }
       const { answer } = result;
       if (answer.ficha) setFicha(answer.ficha);
+      // Sin ficha entre manos era charla: no forma parte de ninguna petición.
+      else if (!ficha) setSaid([]);
       setReady(answer.ready && (answer.ficha ?? ficha) !== null);
       const lines: TeacherLine[] = [{ from: 'profesor', text: answer.reply, markdown: true, meta }];
       if (result.memoryFull.length > 0) {
@@ -297,6 +307,8 @@ export function useTeacher(
     memory,
     setMemory,
     ficha,
+    /** Tus palabras literales para esta ficha, como le llegarán al alumno. */
+    request: literalRequest(said),
     ready,
     thinking,
     activity,

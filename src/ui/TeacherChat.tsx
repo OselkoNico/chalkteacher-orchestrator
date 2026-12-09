@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isLongTask } from '../core/odd';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import type { TaskDraft } from '../core/teacherBot';
@@ -137,6 +138,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Prop
             ficha={teacher.ficha}
             ready={teacher.ready}
             who={who?.(teacher.ficha) ?? ''}
+            request={teacher.request}
             onConfirm={teacher.confirm}
             onCancel={teacher.cancel}
           />
@@ -177,22 +179,37 @@ function FichaCard({
   ficha,
   ready,
   who,
+  request,
   onConfirm,
   onCancel,
 }: {
   ficha: Ficha;
   ready: boolean;
   who: string;
+  /** Tus palabras literales: le llegan al alumno tal cual. */
+  request: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const long = isLongTask({ budget: ficha.budget, request });
   const rows: [string, string][] = [
+    ...(request
+      ? [
+          [
+            'Tu petición, literal',
+            request.length > 280 ? `${request.slice(0, 280)}…` : request,
+          ] as [string, string],
+        ]
+      : []),
     ['Qué hay que hacer', ficha.description],
     ['Terminada cuando', ficha.doneWhen],
     ['Para', `${who}${ficha.zone ? `, zona «${ficha.zone}»` : ''}`],
     ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
     ['Límites', ficha.limits || 'ninguno'],
-    ['Esfuerzo', BUDGET_WORDS[ficha.budget]],
+    [
+      'Esfuerzo',
+      `${BUDGET_WORDS[ficha.budget]}${long ? ' · tarea larga, con ficha para retomarla' : ''}`,
+    ],
     ...(ficha.dependsOn.length > 0
       ? [['Espera a', ficha.dependsOn.join(', ')] as [string, string]]
       : []),

@@ -206,6 +206,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     id,
     title: data.title,
     description: data.description ?? '',
+    request: data.request || null,
     doneWhen: data.doneWhen ?? '',
     limits: data.limits ?? '',
     budget: data.budget ?? 'medio',
