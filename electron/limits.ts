@@ -121,7 +121,7 @@ export async function readCodexLimits(codexHome: string): Promise<ProviderLimits
       }
       const found = codexRateLimit(parsed);
       if (found) {
-        if (!best || found.seenAt > best.seenAt) best = found;
+        best = found;
         break;
       }
     }
