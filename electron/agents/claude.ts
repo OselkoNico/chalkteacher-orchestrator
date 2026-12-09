@@ -1,5 +1,6 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
+import { claudeRateLimit } from '../../src/core/limits';
 import type { PermissionRequest } from '../../src/core/permissions';
 import { describeCommand } from '../../src/core/blacklist';
 import { BUDGET_TOOL } from '../../src/core/live';
@@ -138,6 +139,10 @@ export function createClaudeParser(cwd: string): CliParser {
         const model = text(field(line, 'model'), 80);
         if (model) events.push({ kind: 'modelo', model });
         return events;
+      }
+      if (type === 'rate_limit_event') {
+        const limits = claudeRateLimit(line, Date.now());
+        return limits ? [{ kind: 'cuota', limits }] : [];
       }
       if (type === 'system' && field(line, 'subtype') === 'api_retry') {
         return [

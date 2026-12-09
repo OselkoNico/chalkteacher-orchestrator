@@ -14,6 +14,8 @@ import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
 import { FileView, type OpenedFile } from './ui/FileView';
 import { StudentPicker } from './ui/StudentPicker';
+import { SchoolSettings } from './ui/SchoolSettings';
+import { useLimits } from './useLimits';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
@@ -32,6 +34,7 @@ const BOARD_TITLES = {
 export function App() {
   const classroom = useClassroom();
   const { state } = classroom;
+  const limits = useLimits();
   const [view, setView] = useState<View>('profesor');
   const [showPanel, setShowPanel] = useState(true);
   /** La revisión que hay que enseñar; cambia en cada clic aunque sea la misma tarea. */
@@ -90,10 +93,16 @@ export function App() {
   /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
   const settings = teacher.mustHire || (view === 'ajustes' && teacher.config !== null);
   const picking = !settings && view === 'alumnos';
-  const current: View = settings ? 'ajustes' : student || boardView || picking ? view : 'profesor';
+  /** Los ajustes de la escuela: valen para todos los proyectos. */
+  const school = !settings && view === 'escuela';
+  const current: View = settings
+    ? 'ajustes'
+    : student || boardView || picking || school
+      ? view
+      : 'profesor';
   const onBoard = boardView !== undefined;
   // En los ajustes del profesor y al elegir alumnos el panel del proyecto no pinta nada: se pliega.
-  const noPanelView = onBoard || settings || picking;
+  const noPanelView = onBoard || settings || picking || school;
   const panelVisible = showPanel && !noPanelView;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
@@ -102,7 +111,11 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <TopBar classroom={classroom} />
+      <TopBar
+        classroom={classroom}
+        schoolOpen={school}
+        onSchool={() => select(school ? 'profesor' : 'escuela')}
+      />
 
       <div
         className={panelVisible ? styles.main : `${styles.main} ${styles.noPanel}`}
@@ -140,6 +153,8 @@ export function App() {
                   )
                 ) : picking ? (
                   'Elegir alumnos'
+                ) : school ? (
+                  'Ajustes de la escuela'
                 ) : student ? (
                   <>
                     <Avatar animal={student.animal} size={28} /> {student.name}
@@ -155,21 +170,23 @@ export function App() {
                   ? 'Eres el director de la escuela'
                   : picking
                     ? 'Qué animales salen y en qué orden, por IA'
-                    : student
-                      ? [
-                          agentLabel(
-                            student,
-                            provider?.name,
-                            classroom.real.clis,
-                            studentTask?.model,
-                            lastModel(state.tasks, student.id),
-                            studentTask ? taskEffort(studentTask) : null,
-                          ),
-                          studentTask?.branch ?? 'sin rama',
-                        ].join(' · ')
-                      : onBoard
-                        ? BOARD_TITLES[boardView].meta
-                        : teacherMeta(teacher)}
+                    : school
+                      ? 'Límites de uso y consumo, para todos los proyectos'
+                      : student
+                        ? [
+                            agentLabel(
+                              student,
+                              provider?.name,
+                              classroom.real.clis,
+                              studentTask?.model,
+                              lastModel(state.tasks, student.id),
+                              studentTask ? taskEffort(studentTask) : null,
+                            ),
+                            studentTask?.branch ?? 'sin rama',
+                          ].join(' · ')
+                        : onBoard
+                          ? BOARD_TITLES[boardView].meta
+                          : teacherMeta(teacher)}
               </span>
               {file && !showFile && !onBoard && (
                 <button
@@ -210,11 +227,11 @@ export function App() {
                   </svg>
                 </button>
               )}
-              {((settings && teacher.config) || picking) && (
+              {((settings && teacher.config) || picking || school) && (
                 <button
                   type="button"
                   className={styles.panelToggle}
-                  aria-label={settings ? 'Cerrar los ajustes' : 'Cerrar elegir alumnos'}
+                  aria-label={settings || school ? 'Cerrar los ajustes' : 'Cerrar elegir alumnos'}
                   title="Cerrar"
                   onClick={() => setView('profesor')}
                   data-testid="cerrar-vista"
@@ -235,6 +252,8 @@ export function App() {
                   project={projectName(classroom.real.repo)}
                   onClose={() => setView('profesor')}
                 />
+              ) : school ? (
+                <SchoolSettings state={state} limits={limits} />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />
               ) : student ? (
@@ -324,7 +343,12 @@ export function App() {
         )}
       </div>
 
-      <StatusBar state={state} paused={classroom.paused} clis={classroom.real.clis} />
+      <StatusBar
+        state={state}
+        paused={classroom.paused}
+        clis={classroom.real.clis}
+        limits={limits}
+      />
     </div>
   );
 }

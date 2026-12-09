@@ -45,11 +45,13 @@ export const IPC = {
   teacherTaken: 'profesor:ocupados',
   teacherMemoryGet: 'profesor:memoria',
   teacherMemorySet: 'profesor:recordar',
+  limitsGet: 'limites:obtener',
   /** Del proceso principal a la ventana. */
   agentEvent: 'alumno:evento',
   agentDone: 'alumno:fin',
   agentAsk: 'alumno:permiso',
   teacherActivity: 'profesor:actividad',
+  limitsChanged: 'limites:cambio',
 } as const;
 
 /**
@@ -117,6 +119,12 @@ export interface DesktopBridge {
   /** La memoria del profesor de este proyecto y la general. */
   getTeacherMemory(): Promise<TeacherMemory>;
   setTeacherMemory(memory: TeacherMemory): Promise<void>;
+  /**
+   * Tus límites de 5 horas y semanales de cada IA, según lo que sus CLI ya
+   * guardan en tu ordenador. Leerlos no llama a ningún modelo.
+   */
+  getLimits(): Promise<unknown>;
+  onLimits(listener: (snapshot: unknown) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
   onAgentDone(listener: (message: AgentDone) => void): () => void;

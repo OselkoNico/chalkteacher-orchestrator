@@ -1,0 +1,150 @@
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip-box {
+  position: relative;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip[aria-expanded='true'] {
+  border-color: var(--linea-2);
+  color: var(--texto);
+}
+
+.chip[data-level='aviso'] {
+  color: var(--tiza-amarilla);
+}
+
+.chip[data-level='alto'] {
+  color: var(--tiza-rosa);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+.mini {
+  display: inline-block;
+  width: 34px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--linea-2);
+}
+
+.mini i {
+  display: block;
+  height: 100%;
+  background: currentcolor;
+}
+
+.none {
+  color: var(--texto-tenue);
+}
+
+.popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  width: 270px;
+  padding: 12px;
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  font: 12px var(--letra);
+  color: var(--texto);
+  white-space: normal;
+}
+
+.popover strong {
+  font-weight: 600;
+}
+
+.popover small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--texto-tenue);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 64px 1fr 60px;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--linea-2);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color);
+}
+
+.line em {
+  font: normal 11.5px var(--letra-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.reset {
+  grid-column: 2 / -1;
+  font-size: 11px;
+  color: var(--texto-tenue);
+}
+
+.line[data-level='aviso'] em,
+.line[data-level='aviso'] .reset {
+  color: var(--tiza-amarilla);
+}
+
+.line[data-level='aviso'] .bar i {
+  background: var(--tiza-amarilla);
+}
+
+.line[data-level='alto'] em,
+.line[data-level='alto'] .reset {
+  color: var(--tiza-rosa);
+}
+
+.line[data-level='alto'] .bar i {
+  background: var(--tiza-rosa);
+}

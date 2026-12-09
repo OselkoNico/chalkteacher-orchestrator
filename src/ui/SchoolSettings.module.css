@@ -1,0 +1,101 @@
+/* Una hoja centrada, como el despacho del director. */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  place-items: start center;
+  padding: 36px 20px;
+}
+
+.box {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tiza-amarilla);
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.section {
+  margin: 14px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--linea);
+  font-size: 15px;
+}
+
+.note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--texto-suave);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+
+.card strong {
+  font-weight: 600;
+}
+
+.card small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--texto-tenue);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--linea-2);
+  font-weight: 400;
+  text-align: left;
+  color: var(--texto-tenue);
+}
+
+.table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--linea);
+  color: var(--texto-suave);
+}
+
+.table td:not(:first-child),
+.table th:not(:first-child) {
+  font-family: var(--letra-mono);
+  text-align: right;
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+}

@@ -8,7 +8,9 @@
   font: 11px var(--letra-mono);
   color: var(--texto-tenue);
   white-space: nowrap;
-  overflow: hidden;
+  /* Visible: el semanal de cada IA se despliega hacia arriba desde aquí. */
+  overflow: visible;
+  min-width: 0;
 }
 
 .ok {

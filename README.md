@@ -201,24 +201,24 @@ Ya hecho antes de esta lista: maqueta del aula con agentes falsos, guardado en S
 - ~~**Permisos.** Lista negra que nada puede saltarse, permiso antes de instalar con aprobar o denegar fuera del chat del profesor, niveles Estricto, Smart y Confiado, y reglas propuestas a partir de lo que apruebas.~~ PR 9 a 12. Falta solo probarlo con los CLI reales en el Mac.
 - ~~**Avisos de los alumnos en el chat del profesor, como tarjetas.** Pintadas por la app sin pasar por el modelo, se pliegan al responder y se agrupan. El profesor solo lee un resumen corto por tarea. «Pedir cambios» devuelve la tarea al mismo alumno con su carpeta y su sesión; «Descartar» borra su carpeta.~~ PR 13.
 - ~~**Que ningún alumno pierda trabajo.** Al parar o descartar una tarea se para también todo lo que arrancó el CLI (servidores, tests); una tarea que depende de otra empieza con el trabajo aprobado de esa otra, no desde `HEAD`; el id de sesión del CLI se guarda en cuanto empieza y, si la app se cierra a mitad, al volver ofrece «Reanudar» en su misma carpeta; y avisa antes de salir si hay alumnos trabajando o esperando permiso.~~ PR 15. Falta probarlo con los CLI reales en el Mac.
+- ~~**Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA en la barra de abajo, y al pulsarlo el semanal, con la hora de reinicio y aviso al 80 % y al 95 %. Los datos salen de lo que cada CLI ya guarda en tu ordenador (el `rate_limit_event` de Claude Code y el `token_count` de las sesiones de Codex); si no hay dato, dice «sin dato» y nunca inventa un número. Leer el consumo no llama a ningún modelo. El consumo total de los alumnos pasa a los Ajustes de la escuela, y cada alumno muestra coste y tokens en vivo.~~ PR {PR}.
 
 ### Pendiente, en orden
 
-1. **Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA, y al pulsarlo el semanal, con la hora de reinicio y aviso al 80 % y al 95 %. Los datos salen de lo que cada CLI ya guarda en tu ordenador; si no hay dato, dice «sin dato» y nunca inventa un número. Leer el consumo no llama a ningún modelo. El consumo total de los alumnos pasa a los Ajustes globales, y cada alumno muestra coste y tokens en vivo.
-2. **Reparto proporcional, para no gastar tokens en vano**, con las reglas de ODD de base. Lo pequeño y entendido no se delega; el encargo al alumno cita tu petición literal en vez de resumirla; las tareas grandes guardan una ficha en el repositorio para poder retomarlas; y se prueba primero cuando hay tests.
-3. **Entregas más claras.**
+1. **Reparto proporcional, para no gastar tokens en vano**, con las reglas de ODD de base. Lo pequeño y entendido no se delega; el encargo al alumno cita tu petición literal en vez de resumirla; las tareas grandes guardan una ficha en el repositorio para poder retomarlas; y se prueba primero cuando hay tests.
+2. **Entregas más claras.**
    1. La marca de «este archivo lo está tocando otro alumno» dura hasta aprobar o descartar la tarea, no solo mientras trabaja.
    2. En «Revisar», una línea con las pruebas que el alumno ejecutó de verdad.
    3. La fase de cada alumno (explorando, implementando, comprobando) deducida de sus herramientas, sin gastar tokens.
-4. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
-5. **Historial de sesiones y memoria editable** con tope de tamaño.
-6. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
-7. **Chat o terminal por agente.** Puertas de decisión.
-8. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
-9. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
-10. **Automatizaciones y cron.**
-11. **Navegador integrado con selección de zonas.**
-12. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+3. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
+4. **Historial de sesiones y memoria editable** con tope de tamaño.
+5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
+6. **Chat o terminal por agente.** Puertas de decisión.
+7. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
+8. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
+9. **Automatizaciones y cron.**
+10. **Navegador integrado con selección de zonas.**
+11. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
 
 Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil (primero avisos al móvil por ntfy, después una web privada con Pizarra y Revisar detrás de Tailscale), ejecución remota, plugins y varias claves por proveedor.
 
