@@ -90,6 +90,11 @@ export const TaskSchema = z.object({
   title: z.string(),
   /** Qué hay que hacer, en palabras de la persona. Se construye hablando con el profesor. */
   description: z.string(),
+  /**
+   * Tus mensajes al profesor mientras preparabais la ficha, literales y sin
+   * resumir. Van tal cual en el encargo del alumno. null: sin chat (formulario).
+   */
+  request: z.string().max(4000).nullable().default(null),
   /** Cómo sabremos que está terminada. */
   doneWhen: z.string(),
   /** Lo que el alumno no debe hacer. */
@@ -192,6 +197,8 @@ export const NewTaskInputSchema = z
   .object({
     title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
     description: z.string().trim().max(2000).optional(),
+    /** Tus palabras literales al profesor (src/core/odd.ts). */
+    request: z.string().trim().max(4000).nullable().optional(),
     doneWhen: z.string().trim().max(500).optional(),
     limits: z.string().trim().max(500).optional(),
     budget: BudgetSchema.optional(),

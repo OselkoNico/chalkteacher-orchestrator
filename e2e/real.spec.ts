@@ -243,6 +243,10 @@ async function realTaskForPenguin(page: Page) {
   await input.fill('Quiero que el login funcione con Enter');
   await input.press('Enter');
   await expect(page.getByTestId('ficha')).toContainText('lista para apuntar');
+  // ODD: tus palabras van literales al alumno, y la ficha te las enseña.
+  await expect(page.getByTestId('ficha')).toContainText(
+    'Tu petición, literalQuiero que el login funcione con Enter',
+  );
   await expect(page.getByTestId('chat')).toContainText('claude-opus-5-5');
   await page.getByRole('button', { name: 'Apuntar en la pizarra' }).click();
   await expect(page.getByTestId('chat')).toContainText('Apuntada en la pizarra');
@@ -268,6 +272,10 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   // El esfuerzo es el que se pidió en la tarea («normal»), no el del alumno (baja).
   expect(calls[0]).toMatchObject({ taskId: 'T6', providerId: 'codex', effort: 'media' });
   expect(JSON.stringify(calls[0])).toContain('No hagas commit');
+  // ODD: el encargo cita literalmente lo que pediste, sin resumirlo.
+  expect(JSON.stringify(calls[0])).toContain(
+    'Lo que pidió la persona, literal:\\n> Quiero que el login funcione con Enter',
+  );
 
   const review = page.getByTestId('revision-T6');
   await expect(review).toContainText('src/login.ts');

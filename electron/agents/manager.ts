@@ -33,6 +33,8 @@ import {
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
 import { contextFor, type Guard } from './guard';
 import { runApproved } from './approved';
+import { notesIn, testCommandIn, writeNotes } from './notes';
+import { withTestsFirst } from '../../src/core/odd';
 
 /**
  * Lleva a los alumnos reales: para cada tarea prepara su worktree, lanza el
@@ -134,11 +136,25 @@ export function createAgentManager(deps: ManagerDeps) {
     const model = await deps.model?.(request.providerId).catch(() => null);
     if (model) deps.onEvent(taskId, { kind: 'modelo', model });
 
+    // ODD: la ficha de una tarea larga, para poder retomarla. Sin ella también trabaja.
+    if (request.notes) {
+      await writeNotes(repo, dir, taskId, request.notes).catch((error: unknown) => {
+        deps.onEvent(taskId, {
+          kind: 'aviso',
+          text: `No pude dejar su ficha de tarea larga: ${String(error).slice(0, 200)}`,
+        });
+      });
+    }
+
     // Lo que aprobaste al final del turno anterior lo ejecuta la app, no el alumno.
     let prompt = request.prompt;
+    if (!request.resume) {
+      // Si se ve cómo se ejecutan las pruebas, el alumno empieza por la prueba.
+      prompt = withTestsFirst(prompt, await testCommandIn(dir));
+    }
     if (request.resume?.restart) {
       // La app se cerró a mitad: sigue su misma sesión en su misma carpeta.
-      prompt = restartPrompt();
+      prompt = restartPrompt(notesIn(dir, taskId));
     } else if (request.resume?.feedback) {
       // Le devolviste la entrega: sigue su sesión con lo que pides cambiar.
       prompt = changesPrompt(request.resume.feedback);
