@@ -17,6 +17,10 @@ interface Props {
   selectedAgentId: string | null;
   onApprove: (taskId: string) => void;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
+  /** «Pedir cambios»: vuelve al mismo alumno, en su carpeta y su sesión. */
+  onRequestChanges?: (taskId: string, feedback: string) => void;
+  /** «Descartar»: si es real, se borran su carpeta (worktree) y su rama. */
+  onDiscard?: (taskId: string) => void;
   real: RealAgents;
   /** Nivel de permisos y reglas. Sin él no se enseñan. */
   policy?: PolicyHandlers | undefined;
@@ -57,13 +61,16 @@ const RECENT_LOG = 12;
  * Columna derecha, en tres pestañas: lo que hay que revisar (con lo que está
  * en marcha), los archivos del proyecto y el historial. Si hay un alumno
  * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
- * toda la clase. Todo lo que pide tu visto bueno vive aquí, nunca en el chat.
+ * toda la clase. Lo que pide tu visto bueno sale aquí con todo detalle; en el
+ * chat del profesor sale como una tarjeta pequeña con los mismos botones.
  */
 export function ProjectPanel({
   state,
   selectedAgentId,
   onApprove,
   onAnswerPermission,
+  onRequestChanges,
+  onDiscard,
   real,
   policy,
   focus = null,
@@ -186,6 +193,8 @@ export function ProjectPanel({
                   task={task}
                   state={state}
                   onApprove={onApprove}
+                  onRequestChanges={onRequestChanges}
+                  onDiscard={onDiscard}
                   real={real}
                 />
               ))}
@@ -363,13 +372,19 @@ function ReviewItem({
   task,
   state,
   onApprove,
+  onRequestChanges,
+  onDiscard,
   real,
 }: {
   task: Task;
   state: ClassroomState;
   onApprove: (taskId: string) => void;
+  onRequestChanges?: ((taskId: string, feedback: string) => void) | undefined;
+  onDiscard?: ((taskId: string) => void) | undefined;
   real: RealAgents;
 }) {
+  const [asking, setAsking] = useState(false);
+  const [feedback, setFeedback] = useState('');
   const agent = state.agents.find((a) => a.id === task.agentId);
   const provider = state.providers.find((p) => p.id === task.providerId);
   const onlyReport = task.real && task.changes.length === 0;
@@ -450,7 +465,56 @@ function ReviewItem({
             {patch === null ? 'Ver cambios' : 'Ocultar cambios'}
           </button>
         )}
+        {onRequestChanges && agent && (
+          <button
+            type="button"
+            className={styles.more}
+            aria-expanded={asking}
+            onClick={() => setAsking((a) => !a)}
+          >
+            Pedir cambios
+          </button>
+        )}
+        {onDiscard && (
+          <button
+            type="button"
+            className={styles.more}
+            title={
+              task.real
+                ? 'Se borran su carpeta y su rama: lo que hizo se pierde'
+                : 'Deja de salir en la pizarra'
+            }
+            onClick={() => onDiscard(task.id)}
+          >
+            Descartar
+          </button>
+        )}
       </div>
+      {/* Vuelve al mismo alumno, que sigue en su carpeta y su sesión con lo que le pidas. */}
+      {asking && onRequestChanges && agent && (
+        <form
+          className={styles.changes}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!feedback.trim()) return;
+            onRequestChanges(task.id, feedback.trim());
+            setFeedback('');
+            setAsking(false);
+          }}
+        >
+          <textarea
+            value={feedback}
+            maxLength={2000}
+            rows={3}
+            placeholder={`Qué tiene que cambiar ${agent.name}, p. ej. «el botón va a la derecha y faltan pruebas»`}
+            aria-label={`Cambios para ${agent.name}`}
+            onChange={(event) => setFeedback(event.target.value)}
+          />
+          <button type="submit" className={styles.approve} disabled={!feedback.trim()}>
+            Devolver a {agent.name}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

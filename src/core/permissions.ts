@@ -100,6 +100,16 @@ export function insteadPrompt(permission: PermissionRequest, instruction: string
   ].join('\n');
 }
 
+/** Lo que se le dice al alumno al devolverle su entrega con cambios: sigue en su sesión. */
+export function changesPrompt(feedback: string): string {
+  return [
+    'La persona ha revisado tu entrega y pide cambios:',
+    feedback,
+    'Hazlos en esta misma carpeta, sobre lo que ya hiciste. Las mismas reglas que antes.',
+    'Al acabar, resume en dos o tres frases qué has cambiado.',
+  ].join('\n');
+}
+
 /** Las instrucciones de permisos que lleva todo encargo, en pocas palabras. */
 export const PERMISSION_RULES = [
   '- Si necesitas instalar dependencias, usar la red o tocar algo fuera de esta carpeta, no lo intentes ni busques rodeos: para y termina con una última línea así:',
