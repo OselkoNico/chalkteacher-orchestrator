@@ -210,15 +210,16 @@ Ya hecho antes de esta lista: maqueta del aula con agentes falsos, guardado en S
    1. La marca de «este archivo lo está tocando otro alumno» dura hasta aprobar o descartar la tarea, no solo mientras trabaja.
    2. En «Revisar», una línea con las pruebas que el alumno ejecutó de verdad.
    3. La fase de cada alumno (explorando, implementando, comprobando) deducida de sus herramientas, sin gastar tokens.
-2. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
-3. **Historial de sesiones y memoria editable** con tope de tamaño.
-4. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
-5. **Chat o terminal por agente.** Puertas de decisión.
-6. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
-7. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
-8. **Automatizaciones y cron.**
-9. **Navegador integrado con selección de zonas.**
-10. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+2. **Modelo y esfuerzo por nivel.** El profesor solo elige el nivel de la tarea (bajo, medio o alto) y una tabla que editas en Ajustes lo traduce, para cada IA, a un modelo y un esfuerzo (por ejemplo, en Claude: bajo, Sonnet con esfuerzo bajo; alto, Opus con esfuerzo alto). Lo traduce la app, sin gastar tokens, y la ficha te lo enseña antes de apuntarla.
+3. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
+4. **Historial de sesiones y memoria editable** con tope de tamaño.
+5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
+6. **Chat o terminal por agente.** Puertas de decisión.
+7. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
+8. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
+9. **Automatizaciones y cron.**
+10. **Navegador integrado con selección de zonas.**
+11. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
 
 Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil (primero avisos al móvil por ntfy, después una web privada con Pizarra y Revisar detrás de Tailscale), ejecución remota, plugins y varias claves por proveedor.
 
