@@ -1,20 +1,25 @@
 import { boardStatus } from '../core/engine';
 import type { CliStatus } from '../core/live';
 import type { ClassroomState, TaskStatus } from '../core/types';
+import type { LimitsView } from '../useLimits';
+import { LimitChips } from './Limits';
 import styles from './StatusBar.module.css';
 
 /**
- * Barra de estado de abajo, como en Hermes o VS Code. Con agentes reales
- * enseñará también puertos, actualizaciones de los CLI y contexto.
+ * Barra de estado de abajo, como en Hermes o VS Code. Con la app, también tus
+ * límites de 5 horas de cada IA (y el semanal al pulsar), como en Orca.
  */
 export function StatusBar({
   state,
   paused,
   clis,
+  limits,
 }: {
   state: ClassroomState;
   paused: boolean;
   clis: CliStatus | null;
+  /** Tus límites de 5 horas y semanales (solo en la app). */
+  limits?: LimitsView;
 }) {
   const realCount = state.agents.filter((a) => a.real).length;
   const count = (status: TaskStatus) => state.tasks.filter((t) => boardStatus(t) === status).length;
@@ -31,6 +36,9 @@ export function StatusBar({
       <span className={styles.right}>
         {realCount > 0 ? `${realCount} alumnos reales` : 'Alumnos simulados'}
       </span>
+      {limits?.available && (
+        <LimitChips snapshot={limits.snapshot} now={limits.now} providers={state.providers} />
+      )}
       {clis && (
         <span title="Versión de los CLI instalados">
           codex {clis.codex.version ?? 'no instalado'} · claude{' '}

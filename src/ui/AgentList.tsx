@@ -1,22 +1,16 @@
 import { activeNotices } from '../core/notices';
 import type { CSSProperties, ReactNode } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus, boardStatus } from '../core/engine';
-import {
-  agentLabel,
-  agentModel,
-  formatTokens,
-  lastModel,
-  taskEffort,
-  type CliStatus,
-} from '../core/live';
+import { agentLabel, agentModel, lastModel, taskEffort, type CliStatus } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
-import type { Agent, ClassroomState, TaskStatus } from '../core/types';
+import type { Agent, ClassroomState, Task, TaskStatus } from '../core/types';
 import { Avatar } from './Avatar';
 import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
+import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
-export type View = 'profesor' | 'pizarra' | 'ajustes' | 'alumnos' | (string & {});
+export type View = 'profesor' | 'pizarra' | 'ajustes' | 'escuela' | 'alumnos' | (string & {});
 
 interface Props {
   state: ClassroomState;
@@ -179,43 +173,7 @@ export function AgentList({
           />
         ))}
       </ol>
-
-      <UsageBox state={state} />
     </nav>
-  );
-}
-
-/** Tokens que han gastado los alumnos reales de cada IA en esta aula. */
-function UsageBox({ state }: { state: ClassroomState }) {
-  const rows = state.providers
-    .map((provider) => {
-      const tasks = state.tasks.filter((t) => t.providerId === provider.id && t.usage);
-      const tokens = tasks.reduce(
-        (n, t) =>
-          n + (t.usage ? t.usage.inputTokens + t.usage.cachedTokens + t.usage.outputTokens : 0),
-        0,
-      );
-      return { provider, tokens };
-    })
-    .filter((row) => row.tokens > 0);
-  if (rows.length === 0) return null;
-  const max = Math.max(...rows.map((r) => r.tokens));
-
-  return (
-    <section className={styles.usage} aria-label="Consumo" data-testid="consumo">
-      <h2 className={styles.heading}>
-        <span>Consumo de los alumnos reales</span>
-      </h2>
-      {rows.map(({ provider, tokens }) => (
-        <div key={provider.id} className={styles.usageRow}>
-          <span>{provider.name}</span>
-          <span className={styles.bar}>
-            <i style={{ width: `${(tokens / max) * 100}%`, background: provider.color }} />
-          </span>
-          <em>{formatTokens(tokens)}</em>
-        </div>
-      ))}
-    </section>
   );
 }
 
@@ -478,10 +436,21 @@ function StudentRow({
             <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
             <span className={styles.detail}>{task ? `${task.id} ${task.title}` : model}</span>
           </span>
+          {task?.real && <Spend providerId={agent.providerId} task={task} />}
         </span>
         {task && <Ring value={task.progress} />}
       </button>
     </li>
+  );
+}
+
+/** Lo que lleva gastado en su tarea, en vivo: tokens de la tarea, caché y coste. */
+function Spend({ providerId, task }: { providerId: string; task: Task }) {
+  const spent = describeUsage(providerId, task.usage, task.status === 'en_marcha');
+  return (
+    <span className={styles.spend} data-testid="gasto-alumno">
+      {spent.task} · {spent.cache} · {spent.cost}
+    </span>
   );
 }
 

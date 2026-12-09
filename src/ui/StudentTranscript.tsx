@@ -1,18 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Avatar } from './Avatar';
-import {
-  agentLabel,
-  agentModel,
-  formatTokens,
-  isRealProvider,
-  lastModel,
-  taskEffort,
-} from '../core/live';
+import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
 import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { studentTranscript } from '../core/transcript';
-import type { Agent, ClassroomState } from '../core/types';
+import type { Agent, ClassroomState, Task } from '../core/types';
+import { describeUsage } from '../core/limits';
 import type { StudentNote } from '../useClassroom';
 import type { RealAgents } from '../useRealAgents';
 import { Composer } from './Composer';
@@ -174,12 +168,7 @@ function RealSession({
                   taskEffort(task),
                 )}
               </span>
-              {task.usage && (
-                <span className={styles.usage}>
-                  {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} entrada ·{' '}
-                  {formatTokens(task.usage.outputTokens)} salida
-                </span>
-              )}
+              <TaskSpend providerId={agent.providerId} task={task} />
             </p>
             <ol className={styles.inner}>
               {(real.live[task.id] ?? []).map(({ id, event }) =>
@@ -331,5 +320,19 @@ function NoteItems({ note, agent }: { note: StudentNote; agent: Agent }) {
         <p>{note.reply}</p>
       </li>
     </>
+  );
+}
+
+/** Lo que lleva gastado la tarea: tokens de la tarea, caché y coste, o por qué aún no se sabe. */
+function TaskSpend({ providerId, task }: { providerId: string; task: Task }) {
+  const spent = describeUsage(providerId, task.usage, task.status === 'en_marcha');
+  return (
+    <span
+      className={styles.usage}
+      data-testid="gasto-tarea"
+      title="Tokens de la tarea (entrada nueva y salida) · leídos de caché (mucho más baratos) · coste que estima el CLI"
+    >
+      {spent.task} · {spent.cache} · {spent.cost}
+    </span>
   );
 }
