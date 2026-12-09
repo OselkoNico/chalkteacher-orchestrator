@@ -23,7 +23,12 @@ import {
 import type { CliParser, Watched } from './parser';
 import { runCli } from './runner';
 import type { Effort } from '../../src/core/types';
-import { extractPermission, insteadPrompt, resumePrompt } from '../../src/core/permissions';
+import {
+  changesPrompt,
+  extractPermission,
+  insteadPrompt,
+  resumePrompt,
+} from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
 import { contextFor, type Guard } from './guard';
 import { runApproved } from './approved';
@@ -114,7 +119,10 @@ export function createAgentManager(deps: ManagerDeps) {
 
     // Lo que aprobaste al final del turno anterior lo ejecuta la app, no el alumno.
     let prompt = request.prompt;
-    if (request.resume) {
+    if (request.resume?.feedback) {
+      // Le devolviste la entrega: sigue su sesión con lo que pides cambiar.
+      prompt = changesPrompt(request.resume.feedback);
+    } else if (request.resume?.permission) {
       const { permission } = request.resume;
       let ran: { ok: boolean; output: string } | null = null;
       if (request.resume.instruction) {

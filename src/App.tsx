@@ -254,6 +254,25 @@ export function App() {
                   chat={classroom.chat}
                   draft={classroom.draft}
                   onSend={classroom.sendToTeacher}
+                  notices={{
+                    state,
+                    onAnswerPermission: classroom.answerPermission,
+                    // Desde el chat se abre Revisar a la derecha sin dejar al profesor.
+                    onReview: (taskId: string) => {
+                      setShowPanel(true);
+                      setFocus({ taskId, at: Date.now() });
+                    },
+                    onApprove: classroom.approve,
+                    onRetry: classroom.activateIdea,
+                    onDiscard: classroom.discard,
+                    onAskTeacher:
+                      teacher.available && teacher.config
+                        ? (taskId: string) =>
+                            classroom.sendToTeacher(
+                              `¿Qué opinas de ${taskId}? Ayúdame a decidir qué hago con ella.`,
+                            )
+                        : undefined,
+                  }}
                   {...(classroom.real.available
                     ? { teacher, who: (ficha: Ficha) => fichaWho(state, ficha) }
                     : {})}
@@ -290,6 +309,8 @@ export function App() {
               focus={focus}
               onApprove={classroom.approve}
               onAnswerPermission={classroom.answerPermission}
+              onRequestChanges={classroom.requestChanges}
+              onDiscard={classroom.discard}
               policy={classroom.policy}
               real={classroom.real}
               onOpenFile={openFile}

@@ -4,8 +4,8 @@ import styles from './PermissionBox.module.css';
 
 /**
  * Lo que pide un alumno real que se ha parado: la orden exacta, por qué, y
- * Aprobar o Denegar. Sale en su sesión, en su ficha y en el panel; nunca en el
- * chat del profesor. En vivo (Claude Code) el alumno espera la respuesta sin
+ * Aprobar o Denegar. Sale en su sesión, en su ficha, en el panel y, en
+ * pequeño, como tarjeta en el chat del profesor (sin pasar por el modelo). En vivo (Claude Code) el alumno espera la respuesta sin
  * parar; si se paró al final de su turno, al aprobar la app ejecuta la orden
  * y el alumno sigue su misma sesión donde lo dejó. Lo de la lista negra ni se
  * pregunta.

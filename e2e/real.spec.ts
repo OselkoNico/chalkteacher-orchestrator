@@ -267,14 +267,22 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   await mockBridge(page);
   await realTaskForPenguin(page);
 
-  // La petición sale en el panel, en su sesión y en su ficha; no en el chat del profesor.
+  // La petición sale en el panel, en su sesión, en su ficha y como tarjeta en el chat del profesor.
   const panel = page.getByTestId('panel-permisos');
   await expect(panel).toContainText('npm install zod');
+  const card = page.getByTestId('chat').getByTestId('aviso-T6');
+  await expect(card).toContainText('pide permiso');
+  await expect(card).toContainText('npm install zod');
   await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
   await expect(page.getByTestId('transcripcion')).toContainText('Pide permisoUsar Bash');
   await expect(page.getByTestId('pupitres')).toContainText('Esperando');
+  // Desde la sesión del alumno, el profesor avisa de que tiene algo pendiente.
+  await expect(page.getByTestId('avisos-profesor')).toHaveText('1');
 
-  await panel.getByRole('button', { name: 'Aprobar' }).click();
+  // Se responde desde la tarjeta del chat, con los mismos botones que en Revisar.
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  await expect(card.getByRole('button', { name: 'Otra instrucción' })).toBeVisible();
+  await card.getByRole('button', { name: 'Aprobar' }).click();
   await expect
     .poll(async () =>
       page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
@@ -287,8 +295,37 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   });
   await expect(page.getByTestId('revision-T6')).toContainText('src/login.ts');
 
-  await page.getByRole('button', { name: /Profesor Búho/ }).click();
-  await expect(page.getByTestId('chat')).not.toContainText('npm install zod');
+  // La tarjeta respondida se pliega en una línea y la entrega llega como otra tarjeta.
+  const chat = page.getByTestId('chat');
+  await expect(chat).not.toContainText('npm install zod');
+  await expect(chat.getByTestId('avisos-plegados')).toContainText('permiso respondido');
+  await expect(chat.getByTestId('aviso-T6')).toContainText('ha terminado: para revisar');
+
+  // «Pedir cambios» la devuelve a Mapache, que sigue su misma sesión en su carpeta.
+  const review = page.getByTestId('revision-T6');
+  await review.getByRole('button', { name: 'Pedir cambios' }).click();
+  await review.getByLabel('Cambios para Mapache').fill('Que también funcione con el botón');
+  await review.getByRole('button', { name: 'Devolver a Mapache' }).click();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+    )
+    .toBe(3);
+  const again = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(again[2]).toMatchObject({
+    taskId: 'T6',
+    resume: {
+      sessionId: 'sesion-abc-123',
+      permission: null,
+      feedback: 'Que también funcione con el botón',
+    },
+  });
+  await expect(chat.getByTestId('avisos-plegados').first()).toBeVisible();
+  // Vuelve a entregar: la tarjeta nueva se puede descartar desde Revisar (borra su carpeta).
+  await expect(page.getByTestId('revision-T6')).toBeVisible();
+  await page.getByTestId('revision-T6').getByRole('button', { name: 'Descartar' }).click();
+  await expect(page.getByTestId('revision-T6')).toHaveCount(0);
+  await expect(chat.getByTestId('aviso-T6')).toHaveCount(0);
 });
 
 test('en Smart, instalar lo que ya pide el proyecto se aprueba solo; en Proyecto se cambia el nivel', async ({

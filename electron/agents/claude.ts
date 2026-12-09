@@ -48,7 +48,7 @@ export function claudeArgs(
   effort: Effort,
   resume: {
     sessionId: string;
-    permission: PermissionRequest;
+    permission: PermissionRequest | null;
     instruction?: string | null;
   } | null = null,
   settings: string | null = null,
@@ -57,7 +57,7 @@ export function claudeArgs(
   // Una orden aprobada ya la ha ejecutado la app: solo se le conceden otras herramientas.
   // Si le diste otra instrucción en vez de aprobar, no se le concede nada.
   const rule =
-    resume && !resume.instruction && resume.permission.tool !== 'Bash'
+    resume?.permission && !resume.instruction && resume.permission.tool !== 'Bash'
       ? claudeAllowRule(resume.permission)
       : null;
   if (rule) allowed.push(rule);
