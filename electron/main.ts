@@ -37,6 +37,8 @@ import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
 import { isMedia, openInCodeEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
+import { killAllTrees } from './agents/runner';
+import { quitWarning } from './quit';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
@@ -409,6 +411,15 @@ function createWindow(): void {
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** Las tareas reales que esperan tu permiso en el aula guardada (sin CLI que parar). */
+function waitingForYou(classroom: ClassroomStore): string[] {
+  const parsed = ClassroomStateSchema.safeParse(classroom.load());
+  if (!parsed.success) return [];
+  return parsed.data.tasks
+    .filter((t) => t.real && t.status === 'en_marcha' && t.permission?.state === 'pendiente')
+    .map((t) => t.id);
+}
+
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.
 if (!app.requestSingleInstanceLock()) {
   // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
@@ -461,12 +472,47 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
+  // Si el proceso termina sin pasar por will-quit (una señal, un fallo), que no
+  // quede ningún CLI ni nada de lo suyo suelto.
+  process.on('exit', killAllTrees);
+
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
 
+  /**
+   * Antes de salir (⌘Q, o cerrar la última ventana fuera del Mac): si hay
+   * alumnos trabajando o esperando tu permiso, se pregunta. Si sales igual,
+   * se paran y al volver podrás reanudarlos donde lo dejaron.
+   */
+  let quitConfirmed = false;
+  app.on('before-quit', (event) => {
+    if (quitConfirmed || !agents || !store) return;
+    const message = quitWarning(agents.runningTasks(), waitingForYou(store));
+    if (!message) return;
+    event.preventDefault();
+    const options = {
+      type: 'warning' as const,
+      buttons: ['Seguir trabajando', 'Salir igualmente'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Hay alumnos con tareas a medias',
+      message: message.title,
+      detail: message.detail,
+    };
+    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const choice = window
+      ? dialog.showMessageBoxSync(window, options)
+      : dialog.showMessageBoxSync(options);
+    if (choice === 1) {
+      quitConfirmed = true;
+      app.quit();
+    }
+  });
+
   app.on('will-quit', () => {
-    agents?.stopAll();
+    // En el acto: después de salir no habrá nadie para obligarles a parar.
+    agents?.stopAll(true);
     guard?.close();
     teacher?.stop();
     store?.close();

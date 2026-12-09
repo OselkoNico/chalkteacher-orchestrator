@@ -142,6 +142,12 @@ export const TaskSchema = z.object({
   attempts: z.number().int().min(0).default(0),
   /** Lo que pediste cambiar al revisarla: el mismo alumno sigue con ello en su carpeta. */
   changesRequested: z.string().max(2000).nullable().default(null),
+  /**
+   * La app se cerró mientras trabajaba. «esperando»: sigue con su alumno, su
+   * carpeta y su sesión, a la espera de que pulses «Reanudar». «reanudando»:
+   * ya le diste a «Reanudar» y su CLI sigue la sesión donde la dejó.
+   */
+  interruption: z.enum(['esperando', 'reanudando']).nullable().default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

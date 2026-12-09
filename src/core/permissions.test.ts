@@ -154,6 +154,7 @@ describe('permisos de los alumnos reales', () => {
       run(realTask(), { type: 'realAsk', now: T0, taskId: 'T1', request }),
       T0,
     );
+    // Sin sesión guardada no hay nada que reanudar: vuelve a ideas.
     expect(state.tasks[0]).toMatchObject({ status: 'idea', permission: null });
   });
 

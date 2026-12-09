@@ -246,6 +246,8 @@ export function App() {
                   real={classroom.real}
                   onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
                   onAnswerPermission={classroom.answerPermission}
+                  onResume={classroom.resumeInterrupted}
+                  onAbandon={classroom.abandonInterrupted}
                 />
               ) : onBoard ? (
                 <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
@@ -265,6 +267,8 @@ export function App() {
                     onApprove: classroom.approve,
                     onRetry: classroom.activateIdea,
                     onDiscard: classroom.discard,
+                    onResume: classroom.resumeInterrupted,
+                    onAbandon: classroom.abandonInterrupted,
                     onAskTeacher:
                       teacher.available && teacher.config
                         ? (taskId: string) =>
