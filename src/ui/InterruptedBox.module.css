@@ -1,0 +1,9 @@
+/* Ámbar: no es un fallo ni un permiso, es trabajo a medias que te espera. */
+.box {
+  border-color: rgb(240 205 120 / 55%);
+  background: rgb(240 205 120 / 8%);
+}
+
+.kicker {
+  color: rgb(240 205 120 / 95%);
+}

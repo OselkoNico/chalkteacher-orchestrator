@@ -223,6 +223,16 @@ export function useClassroom() {
     },
     [state.tasks, real],
   );
+  /** Tras cerrarse la app a mitad: que siga su sesión donde la dejó. */
+  const resumeInterrupted = useCallback(
+    (taskId: string) => send({ type: 'resumeInterrupted', now: Date.now(), taskId }),
+    [],
+  );
+  /** No reanudarla: vuelve a ideas con su carpeta. */
+  const abandonInterrupted = useCallback(
+    (taskId: string) => send({ type: 'abandonInterrupted', now: Date.now(), taskId }),
+    [],
+  );
   /** «Pedir cambios» al revisar: vuelve al mismo alumno, en su carpeta y su sesión. */
   const requestChanges = useCallback(
     (taskId: string, feedback: string) =>
@@ -353,6 +363,8 @@ export function useClassroom() {
     activateIdea,
     discard,
     retryWith,
+    resumeInterrupted,
+    abandonInterrupted,
     requestChanges,
     approve,
     answerPermission,

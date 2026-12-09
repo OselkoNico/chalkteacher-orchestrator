@@ -130,9 +130,14 @@ export function createClaudeParser(cwd: string): CliParser {
         return [...liveUsage(message), ...assistantEvents(field(message, 'content'))];
       }
       if (type === 'system' && field(line, 'subtype') === 'init') {
-        session = sessionId(field(line, 'session_id')) ?? session;
+        const started = sessionId(field(line, 'session_id'));
+        const events: LiveEvent[] = [];
+        // Se cuenta ya: si la app se cierra a mitad, esta sesión se puede reanudar.
+        if (started && started !== session) events.push({ kind: 'sesion', sessionId: started });
+        session = started ?? session;
         const model = text(field(line, 'model'), 80);
-        return model ? [{ kind: 'modelo', model }] : [];
+        if (model) events.push({ kind: 'modelo', model });
+        return events;
       }
       if (type === 'system' && field(line, 'subtype') === 'api_retry') {
         return [

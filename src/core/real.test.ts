@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyClassroom } from './demo';
-import { interruptRealTasks, reducer, touchedFiles, type Action } from './engine';
+import { boardStatus, interruptRealTasks, reducer, touchedFiles, type Action } from './engine';
 import { agentLabel, agentModel, buildPrompt, formatTokens, type RunResult } from './live';
 import type { ClassroomState } from './types';
 
@@ -171,13 +171,98 @@ describe('alumnos reales en el motor', () => {
     expect(state.tasks[0]?.failure).toBe('Terminó sin cambiar ningún archivo ni dejar informe.');
   });
 
-  it('al abrir la app, lo que se quedó a medias no se relanza solo', () => {
+  it('al abrir la app, lo que se quedó a medias sin sesión vuelve a ideas y no se relanza solo', () => {
     const state = interruptRealTasks(realClassroom(), T0);
-    expect(state.tasks[0]).toMatchObject({
-      status: 'idea',
-      failure: 'La app se cerró mientras trabajaba.',
-    });
+    expect(state.tasks[0]).toMatchObject({ status: 'idea', interruption: null });
+    expect(state.tasks[0]?.failure).toContain('La app se cerró mientras trabajaba');
     expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
+  });
+
+  it('guarda la sesión del CLI en cuanto empieza', () => {
+    const state = run(realClassroom(), {
+      type: 'realActivity',
+      now: T0,
+      taskId: 'T1',
+      event: { kind: 'sesion', sessionId: 'hilo-1-de-prueba' },
+    });
+    expect(state.tasks[0]?.sessionId).toBe('hilo-1-de-prueba');
+  });
+
+  describe('si la app se cierra a mitad con la sesión guardada', () => {
+    const working = () =>
+      run(
+        realClassroom(),
+        {
+          type: 'realActivity',
+          now: T0,
+          taskId: 'T1',
+          event: { kind: 'sesion', sessionId: 'hilo-1-de-prueba' },
+        },
+        {
+          type: 'realActivity',
+          now: T0,
+          taskId: 'T1',
+          event: {
+            kind: 'uso',
+            usage: { inputTokens: 100, cachedTokens: 0, outputTokens: 10, costUsd: null },
+          },
+        },
+      );
+
+    it('espera con su alumno y su carpeta a que pulses «Reanudar»', () => {
+      const state = interruptRealTasks(working(), T0);
+      expect(state.tasks[0]).toMatchObject({
+        status: 'en_marcha',
+        interruption: 'esperando',
+        sessionId: 'hilo-1-de-prueba',
+      });
+      expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBe('T1');
+      const task = state.tasks[0];
+      if (!task) throw new Error('Falta la tarea');
+      expect(boardStatus(task)).toBe('bloqueada');
+      // Volver a abrir la app otra vez no cambia nada.
+      expect(interruptRealTasks(state, T0).tasks[0]?.interruption).toBe('esperando');
+    });
+
+    it('«Reanudar» sigue su sesión y suma los tokens de antes', () => {
+      let state = run(interruptRealTasks(working(), T0), {
+        type: 'resumeInterrupted',
+        now: T0,
+        taskId: 'T1',
+      });
+      expect(state.tasks[0]).toMatchObject({ status: 'en_marcha', interruption: 'reanudando' });
+      state = run(state, {
+        type: 'realFinished',
+        now: T0,
+        taskId: 'T1',
+        result: {
+          ...ok,
+          usage: { inputTokens: 50, cachedTokens: 0, outputTokens: 5, costUsd: null },
+        },
+      });
+      expect(state.tasks[0]).toMatchObject({ status: 'en_revision', interruption: null });
+      expect(state.tasks[0]?.usage?.inputTokens).toBe(150);
+    });
+
+    it('si se vuelve a cerrar mientras se reanudaba, vuelve a esperar', () => {
+      const state = run(interruptRealTasks(working(), T0), {
+        type: 'resumeInterrupted',
+        now: T0,
+        taskId: 'T1',
+      });
+      expect(interruptRealTasks(state, T0).tasks[0]?.interruption).toBe('esperando');
+    });
+
+    it('si no la reanudas, vuelve a ideas con su carpeta para reintentar o descartar', () => {
+      const state = run(interruptRealTasks(working(), T0), {
+        type: 'abandonInterrupted',
+        now: T0,
+        taskId: 'T1',
+      });
+      expect(state.tasks[0]).toMatchObject({ status: 'idea', interruption: null });
+      expect(state.tasks[0]?.failure).toContain('no la reanudaste');
+      expect(state.agents.find((a) => a.id === 'codex-1')?.currentTaskId).toBeNull();
+    });
   });
 });
 

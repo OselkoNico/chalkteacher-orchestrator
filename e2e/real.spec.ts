@@ -16,8 +16,18 @@ async function mockBridge(page: Page) {
     const teacher: unknown[] = [];
     (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
     (window as unknown as { chalk: unknown }).chalk = {
-      loadClassroom: () => Promise.resolve(null),
-      saveClassroom: () => Promise.resolve(),
+      // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
+      loadClassroom: () =>
+        Promise.resolve(
+          localStorage.getItem('modo') === 'lento'
+            ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
+            : null,
+        ),
+      saveClassroom: (state: unknown) => {
+        if (localStorage.getItem('modo') === 'lento')
+          sessionStorage.setItem('aula', JSON.stringify(state));
+        return Promise.resolve();
+      },
       getRepo: () => Promise.resolve('/Users/osel/proyecto'),
       chooseRepo: (current: unknown) => {
         teacher.push({ chooseRepo: current !== undefined });
@@ -65,6 +75,12 @@ async function mockBridge(page: Page) {
         calls.push(request);
         const { taskId } = request;
         const say = (event: unknown) => events.forEach((l) => l({ taskId, event }));
+        // Como los CLI de verdad: lo primero que cuentan es su sesión.
+        say({ kind: 'sesion', sessionId: 'sesion-abc-123' });
+        // En modo lento el primer turno no termina nunca: la app se cierra a mitad.
+        if (localStorage.getItem('modo') === 'lento' && calls.length === 1) {
+          return Promise.resolve();
+        }
         setTimeout(() => {
           say({
             kind: 'herramienta',
@@ -258,6 +274,41 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await expect(review).toHaveCount(0);
   const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
   expect(after[1]).toEqual({ confirm: 'T6', message: 'T6: Arreglar el login' });
+});
+
+test('si la app se cierra a mitad, al volver se reanuda su misma sesión', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('modo', 'lento'));
+  await mockBridge(page);
+  await realTaskForPenguin(page);
+  await page.getByRole('button', { name: 'Pupitre 3: Mapache' }).click();
+  await expect(page.getByTestId('trabajando')).toBeVisible();
+
+  // Se cierra la app (se recarga la ventana) con Mapache trabajando y su sesión ya guardada.
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('aula') ?? ''))
+    .toContain('sesion-abc-123');
+  await page.reload();
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  const card = page.getByTestId('chat').getByTestId('aviso-T6');
+  await expect(card).toContainText('se quedó a medias al cerrar la app');
+  await expect(page.getByTestId('pupitres')).toContainText('Esperando');
+  // No se relanza sola: tras reabrir no se ha lanzado ningún CLI.
+  expect(
+    await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+  ).toBe(0);
+
+  await card.getByRole('button', { name: 'Reanudar' }).click();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
+    )
+    .toBe(1);
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(calls[0]).toMatchObject({
+    taskId: 'T6',
+    resume: { sessionId: 'sesion-abc-123', restart: true, permission: null },
+  });
+  await expect(page.getByTestId('chat').getByTestId('avisos-plegados')).toContainText('reanudada');
 });
 
 test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión', async ({

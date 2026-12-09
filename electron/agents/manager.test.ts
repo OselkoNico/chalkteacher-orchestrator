@@ -56,7 +56,11 @@ function setup(mode = 'ok') {
     onDone: (_id, result) => resolveDone(result),
     clis: { codex: fake, claude: fake },
   });
-  const start = (resume: StartAgentRequest['resume'] = null, tokenLimit: number | null = null) =>
+  const start = (
+    resume: StartAgentRequest['resume'] = null,
+    tokenLimit: number | null = null,
+    baseBranches: string[] = [],
+  ) =>
     manager.start({
       taskId: 'T7',
       providerId: 'codex',
@@ -64,6 +68,7 @@ function setup(mode = 'ok') {
       prompt: 'Tarea T7: cambia el saludo',
       effort: 'media',
       tokenLimit,
+      baseBranches,
       resume,
     });
   return { repo, manager, events, done, start };
@@ -160,6 +165,7 @@ describe('alumno real en un repositorio desechable', () => {
       permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
       instruction: null,
       feedback: null,
+      restart: false,
     });
     const result = await done;
     expect(result.summary).toContain('La app ha ejecutado por ti: git status --short');
@@ -176,6 +182,7 @@ describe('alumno real en un repositorio desechable', () => {
       permission: { tool: 'Bash', command: 'git status --short', reason: '', what: '' },
       instruction: 'usa valibot en vez de zod',
       feedback: null,
+      restart: false,
     });
     const result = await done;
     expect(result.summary).toContain('En su lugar, la persona te dice: usa valibot en vez de zod');
@@ -189,11 +196,78 @@ describe('alumno real en un repositorio desechable', () => {
       permission: null,
       instruction: null,
       feedback: 'el botón tiene que ir a la derecha',
+      restart: false,
     });
     const result = await done;
     expect(result.summary).toContain('pide cambios');
     expect(result.summary).toContain('el botón tiene que ir a la derecha');
     expect(events.some((e) => e.kind === 'herramienta')).toBe(false);
+  });
+
+  it('cuenta la sesión del CLI en cuanto empieza, antes de terminar', async () => {
+    const { done, start, events } = setup();
+    start();
+    await done;
+    expect(events[0]).toEqual({ kind: 'sesion', sessionId: 'hilo-1-de-prueba' });
+  });
+
+  it('tras cerrarse la app, «Reanudar» sigue su sesión diciéndole que se cortó', async () => {
+    const { done, start } = setup('resume');
+    start({
+      sessionId: 'hilo-1-de-prueba',
+      permission: null,
+      instruction: null,
+      feedback: null,
+      restart: true,
+    });
+    const result = await done;
+    expect(result.summary).toContain('La app se cerró mientras trabajabas');
+  });
+
+  it('una tarea que depende de otra aprobada empieza con su trabajo, no desde HEAD', async () => {
+    const { repo, manager, done, start, events } = setup();
+    git(repo, 'checkout', '-qb', 'tarea/t3-base');
+    writeFileSync(join(repo, 'base.ts'), 'export const base = 1;\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'T3');
+    git(repo, 'checkout', '-q', 'main');
+    start(null, null, ['tarea/t3-base']);
+    await done;
+    const folder = manager.taskFolder('T7');
+    expect(folder).not.toBeNull();
+    expect(readFileSync(join(folder ?? '', 'base.ts'), 'utf8')).toBe('export const base = 1;\n');
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'herramienta', target: 'tarea/t3-base' }),
+    );
+    // Lo de la base no cuenta como cambio del alumno: solo el saludo.
+    expect((await manager.patch('T7')).includes('base.ts')).toBe(false);
+  });
+
+  it('si la rama de la que depende ya está fusionada, no la junta otra vez', async () => {
+    const { repo, done, start, events } = setup();
+    git(repo, 'branch', 'tarea/t3-base');
+    start(null, null, ['tarea/t3-base']);
+    await done;
+    expect(events.some((e) => e.kind === 'herramienta' && e.target === 'tarea/t3-base')).toBe(
+      false,
+    );
+  });
+
+  it('si la rama de la que depende choca con HEAD, empieza sin ella y avisa', async () => {
+    const { repo, manager, done, start, events } = setup();
+    git(repo, 'checkout', '-qb', 'tarea/t3-base');
+    writeFileSync(join(repo, 'saludo.ts'), "export const saludo = 'adiós';\n");
+    git(repo, 'commit', '-qam', 'T3');
+    git(repo, 'checkout', '-q', 'main');
+    writeFileSync(join(repo, 'saludo.ts'), "export const saludo = 'buenas';\n");
+    git(repo, 'commit', '-qam', 'otro cambio');
+    start(null, null, ['tarea/t3-base']);
+    await done;
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'aviso', text: expect.stringContaining('sin conflictos') }),
+    );
+    const folder = manager.taskFolder('T7') ?? '';
+    expect(git(folder, 'status', '--porcelain')).not.toContain('UU');
   });
 
   it('una orden aprobada que no es simple no se ejecuta', async () => {
@@ -203,6 +277,7 @@ describe('alumno real en un repositorio desechable', () => {
       permission: { tool: 'Bash', command: 'npm ci && git push', reason: '', what: '' },
       instruction: null,
       feedback: null,
+      restart: false,
     });
     const result = await done;
     expect(result.summary).toContain('Falló');
@@ -248,6 +323,7 @@ describe('alumno real en un repositorio desechable', () => {
         prompt: 'x',
         effort: 'baja',
         tokenLimit: null,
+        baseBranches: [],
         resume: null,
       });
     });

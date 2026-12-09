@@ -2,15 +2,15 @@ import type { ClassroomState, Task } from './types';
 
 /**
  * Los avisos de los alumnos que salen en el chat del profesor como tarjetas
- * pequeñas: permisos pendientes, entregas para revisar, fallos y permisos
- * denegados. Los calcula la app a partir del estado del aula, sin pasar por el
+ * pequeñas: permisos pendientes, entregas para revisar, fallos, permisos
+ * denegados y tareas que se quedaron a medias al cerrar la app. Los calcula la app a partir del estado del aula, sin pasar por el
  * modelo, así que no gastan ni un token.
  *
  * Cada aviso tiene una clave que cambia en cada intento de la tarea: así un
  * aviso nuevo es una tarjeta nueva, y el mismo aviso nunca sale dos veces.
  */
 
-export type NoticeKind = 'permiso' | 'revision' | 'fallo' | 'denegado';
+export type NoticeKind = 'permiso' | 'revision' | 'fallo' | 'denegado' | 'interrumpida';
 
 export interface Notice {
   key: string;
@@ -30,6 +30,7 @@ export function activeNotices(state: ClassroomState): Notice[] {
 }
 
 function noticeKind(task: Task): NoticeKind | null {
+  if (task.status === 'en_marcha' && task.interruption === 'esperando') return 'interrumpida';
   if (task.status === 'en_marcha' && task.permission?.state === 'pendiente') return 'permiso';
   if (task.status === 'en_revision') return 'revision';
   if (task.status === 'idea' && task.failure !== null) return task.denied ? 'denegado' : 'fallo';
@@ -56,6 +57,10 @@ export function resolvedLabel(state: ClassroomState, notice: Notice): string {
     if (task.denied && task.status !== 'en_marcha') return 'permiso denegado';
     return 'permiso respondido';
   }
+  if (notice.kind === 'interrumpida') {
+    if (task.status === 'en_marcha' || task.status === 'en_revision') return 'reanudada';
+    if (task.status === 'idea') return 'dejada en ideas';
+  }
   if (task.status === 'terminada') return 'aprobada';
   if (task.changesRequested !== null) return 'devuelta con cambios';
   if (task.status === 'en_marcha' || task.status === 'lista' || task.status === 'bloqueada')
@@ -69,6 +74,7 @@ export const NOTICE_TITLES: Record<NoticeKind, string> = {
   revision: 'ha terminado: para revisar',
   fallo: 'no pudo terminar',
   denegado: 'se paró sin el permiso',
+  interrumpida: 'se quedó a medias al cerrar la app',
 };
 
 /** Palabras que deja leer al profesor de cada tarea: un resumen, nunca el registro entero. */
@@ -108,6 +114,9 @@ export function taskBrief(state: ClassroomState, task: Task): string {
   }
   if (task.permission?.state === 'pendiente') {
     parts.push(`Pide permiso: ${task.permission.what || task.permission.command}.`);
+  }
+  if (task.interruption === 'esperando') {
+    parts.push('Se quedó a medias al cerrar la app; espera a que Osel la reanude.');
   }
   if (task.denied) parts.push(`Se le denegó: ${task.denied}.`);
   if (task.failure) parts.push(`Falló: ${task.failure}`);
