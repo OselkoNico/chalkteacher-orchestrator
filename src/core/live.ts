@@ -8,6 +8,7 @@ import {
   type Task,
   type Usage,
 } from './types';
+import { ProviderLimitsSchema } from './limits';
 import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
 
 /**
@@ -49,6 +50,11 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
    * cierra a mitad, al volver se puede reanudar esa misma sesión.
    */
   z.object({ kind: z.literal('sesion'), sessionId: z.string().regex(/^[\w-]{8,80}$/) }),
+  /**
+   * Cuánto llevas de tus límites de 5 horas y semanal, según el propio CLI.
+   * Se queda en el proceso principal: no va a la tarea, va a la barra de límites.
+   */
+  z.object({ kind: z.literal('cuota'), limits: ProviderLimitsSchema }),
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;
 

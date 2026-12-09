@@ -18,6 +18,7 @@ import type { Effort } from '../../src/core/types';
 import { createClaudeParser } from './claude';
 import { createCodexParser } from './codex';
 import type { CliParser } from './parser';
+import type { ProviderLimits } from '../../src/core/limits';
 import { runCli, type RunOptions } from './runner';
 
 /**
@@ -86,6 +87,8 @@ export interface TeacherDeps {
   /** Carpeta de datos de la app, donde se deja el esquema para Codex. */
   dataDir: string;
   onActivity: (text: string) => void;
+  /** Lo que el CLI cuenta de tus límites de 5 horas y semanal. */
+  onLimits?: (limits: ProviderLimits) => void;
   /** La memoria del profesor para este repositorio (general y del proyecto). */
   memory?: (repo: string) => TeacherMemory;
   /** Para las pruebas: otro programa en lugar del CLI de verdad. */
@@ -135,6 +138,7 @@ export function createTeacher(deps: TeacherDeps) {
       parser,
       onEvent: (event: LiveEvent) => {
         if (event.kind === 'modelo') model = event.model;
+        if (event.kind === 'cuota') deps.onLimits?.(event.limits);
         const activity = describe(event);
         if (activity) deps.onActivity(activity);
       },
