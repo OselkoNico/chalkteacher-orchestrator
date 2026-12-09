@@ -1,5 +1,4 @@
 import { boardStatus } from '../core/engine';
-import type { CliStatus } from '../core/live';
 import type { ClassroomState, TaskStatus } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { LimitChips } from './Limits';
@@ -12,12 +11,10 @@ import styles from './StatusBar.module.css';
 export function StatusBar({
   state,
   paused,
-  clis,
   limits,
 }: {
   state: ClassroomState;
   paused: boolean;
-  clis: CliStatus | null;
   /** Tus límites de 5 horas y semanales (solo en la app). */
   limits?: LimitsView;
 }) {
@@ -38,12 +35,6 @@ export function StatusBar({
       </span>
       {limits?.available && (
         <LimitChips snapshot={limits.snapshot} now={limits.now} providers={state.providers} />
-      )}
-      {clis && (
-        <span title="Versión de los CLI instalados">
-          codex {clis.codex.version ?? 'no instalado'} · claude{' '}
-          {clis.claude.version ?? 'no instalado'}
-        </span>
       )}
     </footer>
   );

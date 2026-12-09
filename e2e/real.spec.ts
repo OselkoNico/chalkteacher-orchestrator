@@ -675,4 +675,7 @@ test('los límites de 5 horas se ven abajo y el semanal al pulsar; el detalle, e
   await expect(page.getByTestId('ajustes-limite-codex')).toContainText('16 %');
   await expect(page.getByTestId('ajustes-limite-codex')).toContainText('sin dato');
   await expect(page.getByTestId('consumo')).toContainText('Claude');
+  // Las versiones de los CLI, aquí y no en la barra de abajo.
+  await expect(page.getByTestId('versiones-cli')).toContainText('0.174.0');
+  await expect(page.getByTestId('barra-estado')).not.toContainText('0.174.0');
 });

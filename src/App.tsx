@@ -253,7 +253,7 @@ export function App() {
                   onClose={() => setView('profesor')}
                 />
               ) : school ? (
-                <SchoolSettings state={state} limits={limits} />
+                <SchoolSettings state={state} limits={limits} clis={classroom.real.clis} />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />
               ) : student ? (
@@ -343,12 +343,7 @@ export function App() {
         )}
       </div>
 
-      <StatusBar
-        state={state}
-        paused={classroom.paused}
-        clis={classroom.real.clis}
-        limits={limits}
-      />
+      <StatusBar state={state} paused={classroom.paused} limits={limits} />
     </div>
   );
 }

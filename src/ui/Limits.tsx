@@ -103,6 +103,10 @@ export function LimitChips({ snapshot, now, providers }: Props) {
                   <span className={styles.mini} aria-hidden="true">
                     <i style={{ width: `${Math.min(100, fiveHour.usedPercent)}%` }} />
                   </span>
+                  {/* Solo con la ventana grande: la hora de reinicio ahí mismo. */}
+                  <span className={styles.wide}>
+                    reinicia {formatReset(fiveHour.resetsAt, now)}
+                  </span>
                 </>
               ) : (
                 <span className={styles.none}>sin dato</span>
