@@ -74,6 +74,23 @@ export function testCommand(command: string): string | null {
   return null;
 }
 
+/**
+ * Una ejecución de pruebas con su resultado. Si la salida de las pruebas va a
+ * otra orden (`npm test | tail`), el código de salida es el de esa otra: el
+ * resultado no se sabe, aunque el CLI diga «bien».
+ */
+export function testRun(
+  command: string,
+  ok: boolean | null,
+): { command: string; ok: boolean | null } | null {
+  const tests = testCommand(command);
+  if (!tests) return null;
+  const piped = command
+    .split(/&&|\|\||;|\n/)
+    .some((segment) => testCommand(segment) !== null && /(?<!\|)\|(?!\|)/.test(segment));
+  return { command: tests, ok: piped ? null : ok };
+}
+
 /** Si la orden comprueba algo: pruebas, tipos, lint o compilar. */
 export function isCheckCommand(command: string): boolean {
   return (

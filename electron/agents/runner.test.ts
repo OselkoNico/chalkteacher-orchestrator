@@ -115,6 +115,7 @@ describe('el entorno del CLI', () => {
       PATH: '/usr/bin',
       CLAUDECODE: '1',
       CLAUDE_CODE_SESSION_ID: 'abc',
+      CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO: '1',
       CLAUDE_CODE_OAUTH_TOKEN: 'se-queda',
     });
     expect(env).toEqual({ PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'se-queda' });
