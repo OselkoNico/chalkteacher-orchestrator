@@ -67,6 +67,8 @@ describe('qué órdenes son pruebas', () => {
     'pnpm test -- --run',
     'npx vitest run src/a.test.ts',
     "/bin/zsh -lc 'npm test'",
+    "'npm test'",
+    'npm test 2>&1 | tail -15',
     'cd web && CI=1 npm test',
     'pytest -q',
     'python -m pytest tests',
@@ -88,6 +90,11 @@ describe('qué órdenes son pruebas', () => {
   it('se queda con la parte que prueba, sin el envoltorio', () => {
     expect(testCommand("/bin/zsh -lc 'cd web && npm test'")).toBe('npm test');
     expect(testCommand('npx vitest run')).toBe('vitest run');
+    // Codex ya sin el shell, solo con comillas, y las redirecciones fuera.
+    expect(testCommand("'npm test'")).toBe('npm test');
+    expect(testCommand('"npm test"')).toBe('npm test');
+    expect(testCommand('npm test 2>&1 | tail -15')).toBe('npm test');
+    expect(testCommand('npm test > salida.txt')).toBe('npm test');
   });
 
   it('tipos, lint y compilar también son comprobar, aunque no sean pruebas', () => {

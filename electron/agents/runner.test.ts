@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CliParser } from './parser';
-import { QUIT_REASON, runCli } from './runner';
+import { cliEnv, QUIT_REASON, runCli } from './runner';
 
 /**
  * Parar a un alumno para también lo que arrancó: un CLI de mentira lanza un
@@ -107,4 +107,16 @@ describe.skipIf(isWindows)('parar el árbol de procesos del alumno', () => {
     expect(run.child()).toBeGreaterThan(0);
     expect(await until(() => !alive(run.child()), 5000)).toBe(true);
   }, 10_000);
+});
+
+describe('el entorno del CLI', () => {
+  it('no hereda las marcas de una sesión de Claude Code (sesión anidada)', () => {
+    const env = cliEnv({
+      PATH: '/usr/bin',
+      CLAUDECODE: '1',
+      CLAUDE_CODE_SESSION_ID: 'abc',
+      CLAUDE_CODE_OAUTH_TOKEN: 'se-queda',
+    });
+    expect(env).toEqual({ PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'se-queda' });
+  });
 });
