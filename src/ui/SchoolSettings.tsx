@@ -10,14 +10,18 @@ interface Props {
   limits: LimitsView;
   /** Las versiones de los CLI instalados (solo en la app). */
   clis: CliStatus | null;
+  /** Tus editores de código instalados y el elegido (solo en la app). */
+  editors: { installed: string[]; chosen: string | null } | null;
+  onChooseEditor: (app: string) => void;
 }
 
 /**
  * Los ajustes de la escuela, que valen para todos los proyectos. De momento:
- * tus límites de cada IA con todo detalle y cuánto han gastado los alumnos
- * reales de esta aula, separado en tokens de la tarea, caché y coste.
+ * tus límites de cada IA con todo detalle, cuánto han gastado los alumnos
+ * reales de esta aula (tokens de la tarea, caché y coste) y con qué editor
+ * se abre el código.
  */
-export function SchoolSettings({ state, limits, clis }: Props) {
+export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }: Props) {
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -107,6 +111,41 @@ export function SchoolSettings({ state, limits, clis }: Props) {
             })}
           </tbody>
         </table>
+
+        <h4 className={styles.section}>Editor de código</h4>
+        <p className={styles.note}>
+          Con el que se abre el código al pulsar «Abrir en tu editor». Solo salen los que tienes
+          instalados.
+        </p>
+        {editors ? (
+          editors.installed.length ? (
+            <label className={styles.field}>
+              <span>Abrir con</span>
+              <select
+                data-testid="ajustes-editor"
+                value={
+                  editors.chosen && editors.installed.includes(editors.chosen) ? editors.chosen : ''
+                }
+                onChange={(event) => event.target.value && onChooseEditor(event.target.value)}
+              >
+                <option value="" disabled>
+                  Preguntar la primera vez
+                </option>
+                {editors.installed.map((app) => (
+                  <option key={app} value={app}>
+                    {app}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className={styles.note}>
+              No he encontrado ninguno: el código se abre con su programa de siempre.
+            </p>
+          )
+        ) : (
+          <p className={styles.note}>Solo en la app de escritorio.</p>
+        )}
 
         <h4 className={styles.section}>CLI instalados</h4>
         <p className={styles.note}>
