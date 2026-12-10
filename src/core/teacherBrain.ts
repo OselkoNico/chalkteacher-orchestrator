@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { briefsFor } from './notices';
 import { validateNewTask } from './engine';
+import { REQUEST_MAX } from './odd';
 import { RealProviderSchema, SessionIdSchema } from './live';
 import {
   BudgetSchema,
@@ -288,10 +289,12 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
-    'Una ficha completa tiene: title (corto), description (qué cambiar, dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
-    'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje. Si la tarea es diminuta, dilo: quizá no merece un alumno. Si es enorme, propón partirla y prepara la primera.',
+    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
+    'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: dale a Osel el cambio exacto (archivo, qué cambiar y por qué) con ficha=null, salvo que él quiera un alumno; entonces una sola ficha, budget bajo. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
+    'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
     'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
-    'Elige el alumno con criterio de coste: lo mecánico o pequeño, al más barato o con budget bajo; lo delicado, budget alto. Usa solo ids que aparezcan en el aula.',
+    'Elige el alumno con criterio de coste: lo mecánico, al más barato o con budget bajo; lo delicado o lo que llevará varias sesiones, budget alto (la app le da entonces una ficha en su carpeta para poder retomarla). Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Los avisos de los alumnos (permisos, entregas, fallos) los enseña la app en el chat sin pasar por ti. Si Osel te pregunta por una tarea o tiene que decidir, recibes en <tareas> un resumen corto de cada una: contesta con eso, sin pedir más ni leer su carpeta salvo que él lo pida.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
@@ -395,6 +398,8 @@ export function fichaToInput(
   state: ClassroomState,
   ficha: Ficha,
   now: number = Date.now(),
+  /** Los mensajes de Osel de esta ficha, literales (src/core/odd.ts). */
+  request: string | null = null,
 ): { ok: true; input: NewTaskInput } | { ok: false; errors: string[] } {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId) ?? null;
   const providerId =
@@ -405,6 +410,7 @@ export function fichaToInput(
   const input: NewTaskInput = {
     title: ficha.title.trim(),
     description: ficha.description.trim(),
+    request: request?.trim().slice(0, REQUEST_MAX) || null,
     doneWhen: ficha.doneWhen.trim(),
     limits: ficha.limits.trim(),
     budget: ficha.budget,
@@ -417,7 +423,7 @@ export function fichaToInput(
     scheduledAt: null,
   };
   const errors: string[] = [];
-  if (input.description === '') errors.push('Falta qué hay que hacer');
+  if (input.description === '' && !input.request) errors.push('Falta qué hay que hacer');
   if (ficha.destination === 'programada') {
     const at = ficha.scheduledAt ? new Date(ficha.scheduledAt).getTime() : NaN;
     if (Number.isNaN(at)) {

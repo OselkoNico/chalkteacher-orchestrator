@@ -111,9 +111,10 @@ export function changesPrompt(feedback: string): string {
 }
 
 /** Lo que se le dice al alumno al reanudarlo después de cerrarse la app a mitad de su tarea. */
-export function restartPrompt(): string {
+export function restartPrompt(notes: string | null = null): string {
   return [
     'La app se cerró mientras trabajabas y se te cortó a mitad. Lo que llevabas sigue en esta carpeta.',
+    ...(notes ? [`Lee primero tu ficha (${notes}): ahí apuntaste lo hecho y lo que falta.`] : []),
     'Mira cómo está (por ejemplo, con git status y git diff) y sigue con la tarea donde la dejaste. Las mismas reglas que antes.',
     'Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   ].join('\n');

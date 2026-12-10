@@ -127,6 +127,18 @@
   font-size: 13px;
 }
 
+.request {
+  margin: 0;
+  padding: 2px 0 2px 8px;
+  border-left: 2px solid var(--tiza-azul);
+  font-size: 12px;
+  font-style: italic;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 9em;
+  overflow-y: auto;
+}
+
 .description {
   margin: 0;
   font-size: 12px;
