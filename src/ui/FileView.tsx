@@ -170,7 +170,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
               className={styles.icon}
               onClick={() => openFile(file.path)}
               aria-label="Abrir en tu editor de código"
-              title="Abrir en tu editor de código (VS Code, Cursor, Zed…)"
+              title="Abrir en tu editor de código (Zed, VS Code, Cursor…)"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
