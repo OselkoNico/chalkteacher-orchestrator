@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyClassroom } from './demo';
+import { createClassroom } from './classroom';
 import { reducer, type Action } from './engine';
 import {
   checksSummary,
@@ -22,23 +22,19 @@ function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
 
 /** Capibara (Codex) real con T1 en marcha. */
 function working(): ClassroomState {
-  return run(
-    createEmptyClassroom(),
-    { type: 'setAgentReal', now: T0, agentId: 'codex-1', real: true },
-    {
-      type: 'createTask',
-      now: T0,
-      input: {
-        title: 'Cambiar el saludo',
-        providerId: 'codex',
-        assignedAgentId: 'codex-1',
-        dependsOn: [],
-        zone: 'portada',
-        start: 'ahora',
-        scheduledAt: null,
-      },
+  return run(createClassroom(), {
+    type: 'createTask',
+    now: T0,
+    input: {
+      title: 'Cambiar el saludo',
+      providerId: 'codex',
+      assignedAgentId: 'codex-1',
+      dependsOn: [],
+      zone: 'portada',
+      start: 'ahora',
+      scheduledAt: null,
     },
-  );
+  });
 }
 
 const tool = (t: 'Leer' | 'Editar' | 'Terminal' | 'Buscar', target: string, detail = '') =>

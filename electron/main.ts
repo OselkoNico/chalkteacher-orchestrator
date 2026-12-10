@@ -32,6 +32,7 @@ import {
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
+import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
@@ -264,7 +265,7 @@ function registerIpc(
         classroom.setSetting(classroomKey(leaving), JSON.stringify(current.data));
       try {
         const stored = classroom.getSetting(classroomKey(root));
-        saved = stored ? JSON.parse(stored) : null;
+        saved = stored ? dropDemoLeftovers(JSON.parse(stored)) : null;
       } catch {
         saved = null;
       }
@@ -419,12 +420,12 @@ function createWindow(): void {
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
-/** Las tareas reales que esperan tu permiso en el aula guardada (sin CLI que parar). */
+/** Las tareas que esperan tu permiso en el aula guardada (sin CLI que parar). */
 function waitingForYou(classroom: ClassroomStore): string[] {
   const parsed = ClassroomStateSchema.safeParse(classroom.load());
   if (!parsed.success) return [];
   return parsed.data.tasks
-    .filter((t) => t.real && t.status === 'en_marcha' && t.permission?.state === 'pendiente')
+    .filter((t) => t.status === 'en_marcha' && t.permission?.state === 'pendiente')
     .map((t) => t.id);
 }
 

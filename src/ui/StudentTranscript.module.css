@@ -104,24 +104,7 @@
   }
 }
 
-.mine {
-  align-self: flex-end;
-  max-width: 78%;
-  margin-top: 12px;
-  padding: 9px 13px;
-  border: 1px solid var(--linea-2);
-  border-radius: 14px 14px 4px;
-  background: var(--superficie-2);
-}
-
-.mine p {
-  margin: 0;
-  font-size: 14.5px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Simulado o real, arriba de la sesión. */
+/* Con qué CLI trabaja, arriba de la sesión. */
 .mode-bar {
   flex: none;
   display: flex;
@@ -130,38 +113,6 @@
   gap: 12px;
   padding: 10px max(20px, calc((100% - 700px) / 2));
   border-bottom: 1px solid var(--linea);
-}
-
-.seg {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--linea-2);
-  border-radius: 7px;
-}
-
-.seg button {
-  padding: 2px 11px;
-  border: 0;
-  border-radius: 5px;
-  font-size: 12px;
-  color: var(--texto-suave);
-}
-
-.seg button[aria-pressed='true'] {
-  background: var(--superficie-2);
-  color: var(--texto);
-}
-
-.seg button[aria-pressed='true']:last-child {
-  background: var(--tiza-amarilla);
-  color: var(--tinta-amarilla);
-}
-
-.seg button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .mode-info {

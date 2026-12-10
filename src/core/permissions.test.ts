@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyClassroom } from './demo';
+import { createClassroom } from './classroom';
 import { boardStatus, interruptRealTasks, reducer, type Action } from './engine';
 import type { RunResult } from './live';
 import { buildPrompt } from './live';
@@ -10,27 +10,23 @@ const T0 = 1_000_000;
 const run = (state: ClassroomState, ...actions: Action[]) => actions.reduce(reducer, state);
 
 function realTask(): ClassroomState {
-  return run(
-    createEmptyClassroom(),
-    { type: 'setAgentReal', now: T0, agentId: 'claude-1', real: true },
-    {
-      type: 'createTask',
-      now: T0,
-      input: {
-        title: 'Pasar las pruebas',
-        description: 'Instala y pasa las pruebas.',
-        doneWhen: '',
-        limits: '',
-        providerId: 'claude',
-        assignedAgentId: 'claude-1',
-        dependsOn: [],
-        zone: 'backend',
-        start: 'ahora',
-        scheduledAt: null,
-        budget: 'bajo',
-      },
+  return run(createClassroom(), {
+    type: 'createTask',
+    now: T0,
+    input: {
+      title: 'Pasar las pruebas',
+      description: 'Instala y pasa las pruebas.',
+      doneWhen: '',
+      limits: '',
+      providerId: 'claude',
+      assignedAgentId: 'claude-1',
+      dependsOn: [],
+      zone: 'backend',
+      start: 'ahora',
+      scheduledAt: null,
+      budget: 'bajo',
     },
-  );
+  });
 }
 
 const asks: RunResult = {
@@ -369,7 +365,7 @@ describe('niveles de permiso y reglas en el aula', () => {
   });
 
   it('los estados guardados antes de los niveles se leen con Smart y sin reglas', () => {
-    const old: Partial<ClassroomState> = createEmptyClassroom();
+    const old: Partial<ClassroomState> = createClassroom();
     delete old.permissions;
     expect(ClassroomStateSchema.parse(old).permissions).toMatchObject({
       level: 'smart',

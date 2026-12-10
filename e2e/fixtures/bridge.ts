@@ -1,0 +1,239 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * Un puente de escritorio de mentira para las pruebas de navegador: hace de
+ * proceso principal (CLI de los alumnos, profesor, git, SQLite) sin lanzar
+ * ningún CLI ni gastar tokens. Solo existe aquí: la app de verdad no tiene
+ * ningún modo simulado. Cada prueba elige su caso con claves de localStorage:
+ *
+ * - modo: «lento» (el primer turno no acaba y el aula se guarda en la pestaña),
+ *   «permiso» (el primer turno se para a pedir permiso para la orden de «orden»).
+ * - profe: «ninguno» (el proyecto aún no tiene profesor).
+ * - repo: «ninguno» (todavía no hay proyecto elegido).
+ * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
+ */
+export async function mockBridge(page: Page) {
+  await page.addInitScript(() => {
+    type Listener = (message: unknown) => void;
+    const events: Listener[] = [];
+    const done: Listener[] = [];
+    const calls: unknown[] = [];
+    (window as unknown as { __calls: unknown[] }).__calls = calls;
+    // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
+    const teacher: unknown[] = [];
+    (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
+    (window as unknown as { chalk: unknown }).chalk = {
+      // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
+      loadClassroom: () =>
+        Promise.resolve(
+          localStorage.getItem('modo') === 'lento'
+            ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
+            : null,
+        ),
+      saveClassroom: (state: unknown) => {
+        if (localStorage.getItem('modo') === 'lento')
+          sessionStorage.setItem('aula', JSON.stringify(state));
+        return Promise.resolve();
+      },
+      getRepo: () =>
+        Promise.resolve(localStorage.getItem('repo') === 'ninguno' ? null : '/Users/osel/proyecto'),
+      chooseRepo: (current: unknown) => {
+        teacher.push({ chooseRepo: current !== undefined });
+        return Promise.resolve({
+          path: '/Users/osel/otro',
+          error: null,
+          state: null,
+          teacherMoved: true,
+        });
+      },
+      cliStatus: () =>
+        Promise.resolve({
+          codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+          claude: { version: '2.1.337', model: null },
+        }),
+      repoFiles: () =>
+        Promise.resolve({
+          files: ['README.md', 'src/login.ts'],
+          total: 2,
+          changed: ['src/login.ts'],
+        }),
+      openFile: () => Promise.resolve(),
+      // Dos archivos: README.md sin cambios y src/login.ts cambiado desde el último commit.
+      readFile: (source: { path: string; taskId: string | null }) => {
+        teacher.push({ readFile: source });
+        const files: Record<string, { content: string; original: string }> = {
+          'README.md': { content: '# Proyecto\n', original: '# Proyecto\n' },
+          'src/login.ts': {
+            content: 'export function entrar() {\n  return true;\n}\n',
+            original: 'export function entrar() {\n  return false;\n}\n',
+          },
+        };
+        const file = files[source.path];
+        return Promise.resolve(
+          file
+            ? { kind: 'texto', ...file, version: 'a'.repeat(64), readOnly: null }
+            : { kind: 'no_editable', reason: 'No está.' },
+        );
+      },
+      writeFile: (request: unknown) => {
+        teacher.push({ writeFile: request });
+        return Promise.resolve({ ok: true, version: 'b'.repeat(64) });
+      },
+      startAgent: (request: { taskId: string }) => {
+        calls.push(request);
+        const { taskId } = request;
+        const say = (event: unknown) => events.forEach((l) => l({ taskId, event }));
+        // Como los CLI de verdad: lo primero que cuentan es su sesión.
+        say({ kind: 'sesion', sessionId: 'sesion-abc-123' });
+        // En modo lento el primer turno no termina nunca: la app se cierra a mitad.
+        if (localStorage.getItem('modo') === 'lento' && calls.length === 1) {
+          return Promise.resolve();
+        }
+        setTimeout(() => {
+          say({
+            kind: 'herramienta',
+            tool: 'Terminal',
+            target: 'cat src/login.ts',
+            detail: 'bien',
+          });
+          say({ kind: 'herramienta', tool: 'Editar', target: 'src/login.ts', detail: 'cambiado' });
+          // Las pruebas: la primera vez fallan y la segunda pasan.
+          const test = "/bin/zsh -lc 'npm test'";
+          say({ kind: 'herramienta', tool: 'Terminal', target: test, detail: 'falló (1)' });
+          say({ kind: 'herramienta', tool: 'Terminal', target: test, detail: 'bien' });
+          say({ kind: 'mensaje', text: 'He arreglado el login con Enter.' });
+          say({
+            kind: 'uso',
+            usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
+          });
+        }, 200);
+        setTimeout(() => {
+          done.forEach((l) =>
+            l({
+              taskId,
+              result: {
+                ok: true,
+                // En modo permiso, el primer turno se para a pedir «npm install zod»
+                // (o la orden que diga la prueba).
+                ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
+                  ? {
+                      sessionId: 'sesion-abc-123',
+                      permission: {
+                        tool: 'Bash',
+                        command: localStorage.getItem('orden') ?? 'npm install zod',
+                        reason: 'para las pruebas',
+                      },
+                    }
+                  : {}),
+                summary: 'He arreglado el login con Enter.',
+                error: null,
+                usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
+                files: [{ path: 'src/login.ts', added: 4, removed: 1 }],
+              },
+            }),
+          );
+        }, 600);
+        return Promise.resolve();
+      },
+      stopAgent: () => Promise.resolve(),
+      taskPatch: () => Promise.resolve('+ if (event.key === "Enter") entrar();'),
+      confirmTask: (taskId: string, message: string) => {
+        calls.push({ confirm: taskId, message });
+        return Promise.resolve({ ok: true, error: null });
+      },
+      // El profesor real de mentira: a la primera ya tiene la ficha lista.
+      getTeacherConfig: () =>
+        Promise.resolve(
+          localStorage.getItem('profe') === 'ninguno'
+            ? null
+            : { animal: 'buho', provider: 'claude', model: 'opus', effort: 'media' },
+        ),
+      setTeacherConfig: (config: unknown) => {
+        teacher.push({ config });
+        return Promise.resolve();
+      },
+      stopTeacher: () => Promise.resolve(),
+      // El Oso ya es profesor de otro proyecto.
+      teachersTaken: () => Promise.resolve(['oso']),
+      teacherModels: () =>
+        Promise.resolve({
+          claude: [
+            { value: 'opus', label: 'Opus (el último)' },
+            { value: 'sonnet', label: 'Sonnet (el último)' },
+          ],
+          codex: [
+            { value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },
+            { value: 'gpt-6.2-astra', label: 'GPT-6.2-Astra' },
+          ],
+        }),
+      getTeacherMemory: () => Promise.resolve({ general: '', proyecto: '' }),
+      setTeacherMemory: (memory: unknown) => {
+        teacher.push({ memory });
+        return Promise.resolve();
+      },
+      onTeacherActivity: () => () => undefined,
+      // Claude al 86 % de sus 5 horas (aviso) y Codex sin dato de 5 horas, solo el semanal.
+      getLimits: () =>
+        Promise.resolve({
+          claude: {
+            fiveHour: { usedPercent: 86, resetsAt: Date.now() + 2 * 3600_000 },
+            weekly: { usedPercent: 14, resetsAt: Date.now() + 3 * 86_400_000 },
+            seenAt: Date.now() - 5 * 60_000,
+          },
+          codex: {
+            fiveHour: null,
+            weekly: { usedPercent: 16, resetsAt: Date.now() + 86_400_000 },
+            seenAt: Date.now() - 2 * 3600_000,
+          },
+        }),
+      onLimits: () => () => undefined,
+      askTeacher: (request: { prompt: string; sessionId: string | null }) => {
+        teacher.push(request);
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                error: null,
+                sessionId: 'sesion-profe-1',
+                model: 'claude-opus-5-5',
+                usage: { inputTokens: 900, cachedTokens: 9000, outputTokens: 300, costUsd: 0.03 },
+                answer: {
+                  reply: 'He mirado `src/login.ts`. La ficha está **lista**.',
+                  ready: true,
+                  ficha: {
+                    title: 'Arreglar el login',
+                    description: 'Que el botón de entrar funcione con Enter en src/login.ts.',
+                    doneWhen: 'Las pruebas del login pasan.',
+                    zone: 'login',
+                    files: null,
+                    limits: '',
+                    budget: 'medio',
+                    providerId: 'codex',
+                    assignedAgentId: null,
+                    dependsOn: localStorage.getItem('espera')
+                      ? [localStorage.getItem('espera')]
+                      : null,
+                    destination: localStorage.getItem('destino') ?? 'pizarra',
+                    scheduledAt: null,
+                  },
+                },
+              }),
+            150,
+          ),
+        );
+      },
+      onAgentEvent: (listener: Listener) => {
+        events.push(listener);
+        return () => undefined;
+      },
+      onAgentDone: (listener: Listener) => {
+        done.push(listener);
+        return () => undefined;
+      },
+      onAgentAsk: () => () => undefined,
+      answerAgent: () => Promise.resolve(),
+      discardTask: () => Promise.resolve(),
+    };
+  });
+}

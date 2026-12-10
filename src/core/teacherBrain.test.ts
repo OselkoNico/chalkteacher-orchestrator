@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDemoClassroom } from './demo';
+import { sampleClassroom } from './fixtures/classroom';
 import {
   buildTeacherPrompt,
   emptyClassroom,
@@ -39,7 +39,7 @@ describe('profesor real', () => {
   });
 
   it('el encargo lleva el aula, la ficha y tu mensaje', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const prompt = buildTeacherPrompt(state, 'cámbialo a mucho esfuerzo', ficha);
     expect(prompt).toContain('<aula>');
     expect(prompt).toContain(state.agents[0]?.id ?? '');
@@ -48,7 +48,7 @@ describe('profesor real', () => {
   });
 
   it('convierte la ficha en una tarea válida para el motor', () => {
-    const result = fichaToInput(createDemoClassroom(0), ficha);
+    const result = fichaToInput(sampleClassroom(0), ficha);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.input.files).toEqual(['saludo.ts']);
@@ -58,14 +58,14 @@ describe('profesor real', () => {
   });
 
   it('un alumno inventado o sin descripción no se apunta', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const bad = fichaToInput(state, { ...ficha, description: '', assignedAgentId: 'nadie' });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.errors).toContain('Falta qué hay que hacer');
   });
 
   it('el alumno elegido manda sobre la IA', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const agent = state.agents.find((a) => a.providerId === 'claude');
     const result = fichaToInput(state, { ...ficha, assignedAgentId: agent?.id ?? null });
     expect(result.ok && result.input.providerId).toBe('claude');
@@ -114,7 +114,7 @@ describe('memoria del profesor', () => {
   });
 
   it('ningún profesor se llama como un alumno', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const names = hireableAnimals(state).map((a) => a.name);
     for (const agent of state.agents) expect(names).not.toContain(agent.name);
     expect(names).toContain('Búho');
@@ -122,7 +122,7 @@ describe('memoria del profesor', () => {
 });
 
 describe('destino de la ficha', () => {
-  const state = createDemoClassroom(0);
+  const state = sampleClassroom(0);
   const now = new Date('2026-12-06T12:00').getTime();
 
   it('pizarra arranca ya, el baúl la deja como idea', () => {
@@ -181,7 +181,7 @@ describe('destino de la ficha', () => {
 
 describe('trasladar al profesor', () => {
   it('no se va con tareas en marcha o por revisar, y dice cuáles', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const busy = state.tasks.filter((t) => t.status === 'en_marcha' || t.status === 'en_revision');
     expect(busy.length).toBeGreaterThan(0);
     const reason = transferBlocker(state);
@@ -190,7 +190,7 @@ describe('trasladar al profesor', () => {
   });
 
   it('un aula nueva conserva los pupitres pero sin tareas ni historial', () => {
-    const state = createDemoClassroom(0);
+    const state = sampleClassroom(0);
     const fresh = emptyClassroom(state);
     expect(fresh.agents.map((a) => a.id)).toEqual(state.agents.map((a) => a.id));
     expect(fresh.agents.every((a) => a.currentTaskId === null)).toBe(true);

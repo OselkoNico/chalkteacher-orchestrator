@@ -40,9 +40,9 @@ export function hiredGreeting(config: TeacherConfig): TeacherLine {
 }
 
 /**
- * El profesor real, en la ventana. Cada proyecto tiene el suyo: solo existe en
- * la app de escritorio y con un repositorio elegido; si no, el chat sigue con
- * el profesor simulado. El modelo solo propone la ficha: apuntarla en la
+ * El profesor, en la ventana. Cada proyecto tiene el suyo: existe en la app de
+ * escritorio y con un repositorio elegido; hasta entonces el chat solo explica
+ * qué falta. El modelo solo propone la ficha: apuntarla en la
  * pizarra lo hace este código cuando Osel la confirma, validándola otra vez.
  */
 export function useTeacher(
@@ -54,7 +54,7 @@ export function useTeacher(
   restartChat: (lines: TeacherLine[]) => void,
 ) {
   const bridge = desktopBridge();
-  /** El profesor de este proyecto. null: aún no hay (o estás en el navegador). */
+  /** El profesor de este proyecto. null: aún no hay (o no estás en la app de escritorio). */
   const [config, setConfigState] = useState<TeacherConfig | null>(null);
   /** El proyecto del que ya se ha leído el profesor (null: ninguno todavía). */
   const [knownFor, setKnownFor] = useState<string | null>(null);

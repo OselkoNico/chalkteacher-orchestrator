@@ -1,5 +1,5 @@
 import { boardStatus } from '../core/engine';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
@@ -33,16 +33,8 @@ export function Blackboard({
   /** Lleva a la revisión de una tarea entregada. */
   onReview?: (taskId: string) => void;
 }) {
-  const { state, addProvider } = classroom;
-  const [newProvider, setNewProvider] = useState('');
+  const { state } = classroom;
   const [showAllDone, setShowAllDone] = useState<string[]>([]);
-
-  function handleAddProvider(event: FormEvent) {
-    event.preventDefault();
-    if (newProvider.trim() === '') return;
-    addProvider(newProvider);
-    setNewProvider('');
-  }
 
   const count = (status: Task['status']) =>
     state.tasks.filter((t) => boardStatus(t) === status && !t.archived).length;
@@ -174,19 +166,6 @@ export function Blackboard({
           Hoy: {count('en_marcha')} en marcha, {count('en_revision')} para revisar y{' '}
           {count('bloqueada')} esperando.
         </p>
-
-        <form className={styles.addProvider} onSubmit={handleAddProvider}>
-          <label>
-            Añadir otra IA al aula{' '}
-            <input
-              value={newProvider}
-              onChange={(e) => setNewProvider(e.target.value)}
-              placeholder="p. ej. OpenCode"
-              maxLength={30}
-            />
-          </label>
-          <button type="submit">Añadir</button>
-        </form>
       </div>
     </div>
   );
@@ -324,8 +303,8 @@ function TaskCard({
           <button type="button" onClick={() => classroom.activateIdea(task.id)}>
             {task.failure ? 'Reintentar' : 'A la pizarra →'}
           </button>
-          {/* Una tarea real que no salió se puede tirar: se borran su carpeta y su rama. */}
-          {task.real && task.failure && (
+          {/* Una tarea que no salió se puede tirar: se borran su carpeta y su rama. */}
+          {task.failure && (
             <button type="button" onClick={() => classroom.discard(task.id)}>
               Descartar
             </button>
@@ -368,12 +347,7 @@ function TaskCard({
               Revisar →
             </button>
           )}
-          {/* Una entrega real se aprueba viendo su diff, en la revisión. */}
-          {!task.real && (
-            <button type="button" onClick={() => classroom.approve(task.id)}>
-              Aprobar
-            </button>
-          )}
+          {/* Una entrega se aprueba viendo su diff, en la revisión. */}
         </div>
       )}
       {task.status === 'terminada' && (

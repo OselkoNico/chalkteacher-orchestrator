@@ -3,7 +3,7 @@ import { LimitsSnapshotSchema, NO_LIMITS, type LimitsSnapshot } from './core/lim
 import { desktopBridge } from './desktop';
 
 export interface LimitsView {
-  /** Si la app puede leer límites (en el navegador, la demo, no). */
+  /** Si la app puede leer límites (solo en la app de escritorio). */
   available: boolean;
   snapshot: LimitsSnapshot;
   /** La hora con la que se decide si una ventana ya se reinició. */

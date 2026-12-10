@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { ClassroomStateSchema, TaskSchema, type ClassroomState } from '../src/core/types';
+import { dropDemoLeftovers } from '../src/core/legacy';
+import { ClassroomStateSchema, type ClassroomState } from '../src/core/types';
 
 /**
  * Guarda el aula en SQLite (el módulo node:sqlite que trae Node, sin
@@ -21,8 +22,6 @@ export interface ClassroomStore {
   settingsWithPrefix(prefix: string): { key: string; value: string }[];
   close(): void;
 }
-
-const RestSchema = ClassroomStateSchema.omit({ tasks: true });
 
 export function openStore(file: string): ClassroomStore {
   const db = new DatabaseSync(file);
@@ -58,16 +57,11 @@ export function openStore(file: string): ClassroomStore {
     load() {
       const row = readValue.get('estado');
       if (!row || typeof row['valor'] !== 'string') return null;
-      const rest = RestSchema.safeParse(JSON.parse(row['valor']));
-      if (!rest.success) return null;
-
-      const tasks = [];
-      for (const taskRow of readTasks.all()) {
-        const task = TaskSchema.safeParse(JSON.parse(String(taskRow['datos'])));
-        if (!task.success) return null;
-        tasks.push(task.data);
-      }
-      const state = ClassroomStateSchema.safeParse({ ...rest.data, tasks });
+      const rest: unknown = JSON.parse(row['valor']);
+      if (typeof rest !== 'object' || rest === null) return null;
+      const tasks: unknown[] = readTasks.all().map((t) => JSON.parse(String(t['datos'])));
+      // Un aula de cuando había modo demo se limpia antes de validarla.
+      const state = ClassroomStateSchema.safeParse(dropDemoLeftovers({ ...rest, tasks }));
       return state.success ? state.data : null;
     },
 
