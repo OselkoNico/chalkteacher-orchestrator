@@ -18,7 +18,6 @@ export function StatusBar({
   /** Tus límites de 5 horas y semanales (solo en la app). */
   limits?: LimitsView;
 }) {
-  const realCount = state.agents.filter((a) => a.real).length;
   const count = (status: TaskStatus) => state.tasks.filter((t) => boardStatus(t) === status).length;
   return (
     <footer className={styles.status} data-testid="barra-estado">
@@ -30,9 +29,7 @@ export function StatusBar({
         {count('en_revision')} para revisar
       </span>
       <span>{count('bloqueada')} esperando</span>
-      <span className={styles.right}>
-        {realCount > 0 ? `${realCount} alumnos reales` : 'Alumnos simulados'}
-      </span>
+      <span className={styles.right}>{state.agents.length} alumnos</span>
       {limits?.available && (
         <LimitChips snapshot={limits.snapshot} now={limits.now} providers={state.providers} />
       )}

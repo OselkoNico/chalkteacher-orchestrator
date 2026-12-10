@@ -238,9 +238,9 @@ export function lastModel(tasks: readonly Task[], agentId: string): string | nul
 }
 
 /**
- * El modelo exacto de un alumno. Si es real: el que contó su CLI en esa tarea;
- * si no, el de tu configuración del CLI (el que usará la próxima vez); si no
- * hay, el último que contó su CLI. Si es simulado, el inventado de la demo.
+ * El modelo exacto de un alumno: el que contó su CLI en esa tarea; si no, el
+ * de tu configuración del CLI (el que usará la próxima vez); si no hay, el
+ * último que contó su CLI.
  */
 export function agentModel(
   agent: Agent,
@@ -248,7 +248,6 @@ export function agentModel(
   taskModel: string | null = null,
   lastSeen: string | null = null,
 ): string {
-  if (!agent.real) return agent.model;
   const configured = isRealProvider(agent.providerId) ? clis?.[agent.providerId].model : null;
   return taskModel ?? configured ?? lastSeen ?? 'modelo por defecto (se verá al trabajar)';
 }

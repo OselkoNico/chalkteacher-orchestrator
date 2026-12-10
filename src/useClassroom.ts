@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { createDemoClassroom } from './core/demo';
+import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
-import { answerTeacher, type TaskDraft } from './core/teacherBot';
-import { answerStudent, studentTranscript } from './core/transcript';
+import { answerLocally } from './core/localCommands';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import type { PermissionLevel } from './core/policy';
 import { desktopBridge } from './desktop';
@@ -31,26 +30,13 @@ export interface ChatMessage {
   notices?: Notice[];
 }
 
-/** Lo que le escribes a un alumno en su sesión, y lo que contesta. */
-export interface StudentNote {
-  id: number;
-  /** Posición en su transcripción cuando lo escribiste: ahí se intercala. */
-  position: number;
-  text: string;
-  reply: string;
-  at: number;
-}
-
 /** Tiempo que espera tras un cambio antes de guardarlo en la app de escritorio. */
 export const SAVE_DELAY_MS = 400;
 
 type HookAction =
-  | Parameters<typeof reducer>[1]
-  | { type: 'reset'; now: number }
-  | { type: 'load'; now: number; state: ClassroomState };
+  Parameters<typeof reducer>[1] | { type: 'load'; now: number; state: ClassroomState };
 
 function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
-  if (action.type === 'reset') return createDemoClassroom(action.now);
   if (action.type === 'load') return interruptRealTasks(action.state, action.now);
   return reducer(state, action);
 }
@@ -60,7 +46,7 @@ function welcome(now: number): ChatMessage[] {
     {
       id: 1,
       from: 'profesor',
-      text: '¡Hola, Osel! Cuéntame qué quieres hacer, o usa las sugerencias de abajo.',
+      text: '¡Hola, Osel! Cuéntame qué quieres hacer en el proyecto.',
       at: now,
     },
   ];
@@ -71,15 +57,12 @@ function welcome(now: number): ChatMessage[] {
  * acciones del profesor y su chat a los componentes.
  */
 export function useClassroom() {
-  const [state, send] = useReducer(hookReducer, undefined, () => createDemoClassroom(Date.now()));
+  const [state, send] = useReducer(hookReducer, undefined, createClassroom);
   const [paused, setPaused] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
-  /** La tarea que se está preparando con el profesor, si hay una. */
-  const [draft, setDraft] = useState<TaskDraft | null>(null);
-  const [studentNotes, setStudentNotes] = useState<Record<string, StudentNote[]>>({});
 
-  // En la app de escritorio, el aula se recupera de SQLite al abrir y se guarda
-  // tras cada cambio. En el navegador no hay puente y no se guarda nada.
+  // El aula se recupera de SQLite al abrir y se guarda tras cada cambio. Sin la
+  // app de escritorio no hay puente: la ventana solo enseña cómo abrirla.
   const [loaded, setLoaded] = useState(() => desktopBridge() === undefined);
   useEffect(() => {
     const bridge = desktopBridge();
@@ -174,7 +157,6 @@ export function useClassroom() {
     const saved = ClassroomStateSchema.safeParse(picked.state);
     const now = Date.now();
     send({ type: 'load', now, state: saved.success ? saved.data : emptyClassroom(state) });
-    setDraft(null);
     teacher.forget();
     const name = picked.path.split('/').filter(Boolean).at(-1) ?? 'el proyecto nuevo';
     const who = teacher.config ? teacherTitle(teacher.config) : 'el profesor';
@@ -192,7 +174,9 @@ export function useClassroom() {
   const approve = useCallback(
     (taskId: string) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task?.real) {
+      if (!task) return;
+      // Un informe sin cambios no tiene nada que confirmar en git.
+      if (task.changes.length === 0) {
         send({ type: 'approve', now: Date.now(), taskId });
         return;
       }
@@ -213,10 +197,6 @@ export function useClassroom() {
     (taskId: string) => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return;
-      if (!task.real) {
-        send({ type: 'discard', now: Date.now(), taskId });
-        return;
-      }
       void real.discard(taskId, task.branch).then((ok) => {
         if (ok) send({ type: 'discard', now: Date.now(), taskId });
       });
@@ -265,97 +245,63 @@ export function useClassroom() {
     (taskIds: string[]) => send({ type: 'archive', now: Date.now(), taskIds }),
     [],
   );
-  const setAgentReal = useCallback(
-    (agentId: string, isReal: boolean) =>
-      send({ type: 'setAgentReal', now: Date.now(), agentId, real: isReal }),
-    [],
-  );
-  const addProvider = useCallback(
-    (name: string) => send({ type: 'addProvider', now: Date.now(), input: { name } }),
-    [],
-  );
   /** Qué animales salen como alumnos de una IA y en qué orden (solo estético). */
   const setStudentOrder = useCallback(
     (providerId: string, order: string[]) =>
       send({ type: 'setStudentOrder', now: Date.now(), providerId, order }),
     [],
   );
-  const reset = useCallback(() => {
-    const now = Date.now();
-    send({ type: 'reset', now });
-    setChat(welcome(now));
-    noticed.current.clear();
-    setDraft(null);
-    teacher.forget();
-    setStudentNotes({});
-  }, [teacher]);
-
   /**
-   * Manda un mensaje al profesor. Si la conversación termina en una orden, el
-   * motor la vuelve a validar antes de ejecutarla. Los avisos de los alumnos
-   * los pinta la app como tarjetas; al modelo no le llegan.
+   * Manda un mensaje al profesor. Lo que el código sabe hacer (resúmenes,
+   * aprobar o activar) no gasta tokens; la ficha se confirma o se cancela sin
+   * preguntar al modelo. Lo demás va al profesor real, y la orden en que
+   * termine la vuelve a validar el motor. Los avisos de los alumnos los pinta
+   * la app como tarjetas; al modelo no le llegan.
    */
   const sendToTeacher = useCallback(
     (text: string) => {
-      const now = Date.now();
-      // Con el profesor real, lo que el código sabe hacer no gasta tokens y la
-      // ficha se confirma o se cancela sin preguntar al modelo.
-      if (teacher.available && !isLocalCommand(text)) {
-        const plain = text.trim().toLowerCase();
-        if (teacher.ficha && /^(cancela|cancelar|olvídalo|olvidalo|déjalo|dejalo)\b/.test(plain)) {
-          teacher.cancel();
-          return;
-        }
-        if (teacher.ready && /^(sí|si|vale|ok|adelante|apúntala|apuntala)\b/.test(plain)) {
-          say([{ from: 'tu', text: text.trim() }]);
-          teacher.confirm();
-          return;
-        }
-        if (!teacher.thinking) void teacher.ask(text);
+      if (isLocalCommand(text)) {
+        const answer = answerLocally(state, text);
+        say([
+          { from: 'tu', text: text.trim() },
+          { from: 'profesor', text: answer.reply },
+        ]);
+        if (answer.command?.type === 'approve') approve(answer.command.taskId);
+        if (answer.command?.type === 'activateIdea') activateIdea(answer.command.taskId);
         return;
       }
-      const answer = answerTeacher(state, text, draft ?? undefined);
-      if (answer.command) send({ ...answer.command, now });
-      setDraft(answer.draft ?? null);
-      setChat((current) => {
-        const lastId = current.at(-1)?.id ?? 0;
-        const next: ChatMessage[] = [
-          ...current,
-          { id: lastId + 1, from: 'tu', text: text.trim(), at: now },
-          { id: lastId + 2, from: 'profesor', text: answer.reply, at: now },
-        ];
-        return next.slice(-MAX_CHAT_MESSAGES);
-      });
+      if (!teacher.available) {
+        say([
+          { from: 'tu', text: text.trim() },
+          {
+            from: 'profesor',
+            text: real.repo
+              ? 'Todavía no hay profesor en este proyecto: contrátalo en su despacho y hablamos.'
+              : 'Antes de nada, elige el proyecto con «Elegir proyecto…», en la barra de la izquierda. Ahí es donde trabajaremos.',
+          },
+        ]);
+        return;
+      }
+      const plain = text.trim().toLowerCase();
+      if (teacher.ficha && /^(cancela|cancelar|olvídalo|olvidalo|déjalo|dejalo)\b/.test(plain)) {
+        teacher.cancel();
+        return;
+      }
+      if (teacher.ready && /^(sí|si|vale|ok|adelante|apúntala|apuntala)\b/.test(plain)) {
+        say([{ from: 'tu', text: text.trim() }]);
+        teacher.confirm();
+        return;
+      }
+      if (!teacher.thinking) void teacher.ask(text);
     },
-    [state, draft, teacher, say],
-  );
-
-  /** Manda un mensaje a la sesión de un alumno. En la maqueta contesta solo. */
-  const sendToStudent = useCallback(
-    (agentId: string, text: string) => {
-      const note: Omit<StudentNote, 'id'> = {
-        position: studentTranscript(state, agentId).length,
-        text: text.trim(),
-        reply: answerStudent(state, agentId, text),
-        at: Date.now(),
-      };
-      setStudentNotes((all) => {
-        const notes = all[agentId] ?? [];
-        const next = [...notes, { ...note, id: (notes.at(-1)?.id ?? 0) + 1 }];
-        return { ...all, [agentId]: next.slice(-MAX_CHAT_MESSAGES) };
-      });
-    },
-    [state],
+    [state, teacher, say, approve, activateIdea, real.repo],
   );
 
   return {
     state,
-    studentNotes,
-    sendToStudent,
     paused,
     setPaused,
     chat,
-    draft,
     teacher,
     transferTeacher,
     transferError,
@@ -370,11 +316,8 @@ export function useClassroom() {
     answerPermission,
     policy,
     archive,
-    addProvider,
     setStudentOrder,
-    reset,
     real,
-    setAgentReal,
   };
 }
 

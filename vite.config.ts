@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { contentSecurityPolicy } from './vite.csp';
 
-// La demo solo escucha en tu propio ordenador (127.0.0.1), nunca en la red local.
+// El servidor de desarrollo solo escucha en tu propio ordenador (127.0.0.1), nunca en la red local.
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy()],
   server: { host: '127.0.0.1', port: 5174, strictPort: true },

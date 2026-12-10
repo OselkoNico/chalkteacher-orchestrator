@@ -1,5 +1,3 @@
-import type { ClassroomState } from './types';
-
 /**
  * Los animales de los alumnos, con su retrato (src/assets/avatares/<ia>/<id>.webp).
  * Cada IA tiene su catálogo: un alumno de Claude sale del de Claude y uno de
@@ -41,22 +39,6 @@ export function studentCatalog(providerId: string): readonly StudentAnimal[] {
   return providerId in STUDENT_CATALOG
     ? STUDENT_CATALOG[providerId as keyof typeof STUDENT_CATALOG]
     : ALL;
-}
-
-/** El primer animal del catálogo de esa IA que no tiene ya otro alumno. */
-export function nextStudentAnimal(state: ClassroomState, providerId: string): StudentAnimal {
-  const used = new Set(state.agents.map((a) => a.animal));
-  const own = studentCatalog(providerId);
-  // Primero los que eligió Osel, en su orden; luego el resto del catálogo.
-  const chosen = (state.studentOrder[providerId] ?? [])
-    .map((id) => own.find((a) => a.id === id))
-    .filter((a): a is StudentAnimal => a !== undefined);
-  const catalog = [...chosen, ...own.filter((a) => !chosen.includes(a))];
-  return (
-    catalog.find((a) => !used.has(a.id)) ??
-    ALL.find((a) => !used.has(a.id)) ??
-    catalog[state.agents.length % catalog.length] ?? { id: 'zorro', name: 'Zorro' }
-  );
 }
 
 /** Las aulas guardadas antes de los retratos tenían emojis: se traducen a su retrato. */

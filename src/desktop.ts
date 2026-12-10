@@ -1,8 +1,9 @@
 import type { DesktopBridge } from '../electron/ipc';
 
 /**
- * Puente con la app de escritorio. En el navegador no existe y la maqueta
- * funciona igual, sin guardar nada.
+ * Puente con la app de escritorio (electron/preload.ts). Fuera de ella no existe
+ * y la ventana solo explica cómo abrir la app. Las pruebas de navegador ponen
+ * uno de mentira (e2e/fixtures/bridge.ts).
  */
 declare global {
   interface Window {

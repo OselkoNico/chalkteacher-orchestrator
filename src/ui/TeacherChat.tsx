@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { isLongTask } from '../core/odd';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
-import type { TaskDraft } from '../core/teacherBot';
 import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
 import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
@@ -12,8 +11,8 @@ import styles from './TeacherChat.module.css';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 
-const SUGGESTIONS = ['Nueva tarea', '¿Cómo va?', '¿Qué archivos tocan?', 'Ayuda'];
-const REAL_SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?'];
+/** Lo que se contesta con código, sin gastar tokens. */
+const SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?'];
 
 const BUDGET_WORDS: Record<Ficha['budget'], string> = {
   bajo: 'poco',
@@ -21,25 +20,12 @@ const BUDGET_WORDS: Record<Ficha['budget'], string> = {
   alto: 'mucho',
 };
 
-const DRAFT_STEPS: Record<TaskDraft['step'], string> = {
-  titulo: 'título',
-  descripcion: 'qué hay que hacer',
-  terminado: 'cuándo está terminada',
-  reparto: 'quién y dónde',
-  archivos: 'qué archivos puede tocar',
-  limites: 'límites',
-  presupuesto: 'presupuesto',
-  confirmar: 'tu confirmación',
-};
-
 interface Props {
   chat: ChatMessage[];
-  draft: TaskDraft | null;
   onSend: (text: string) => void;
-  /** El profesor real, si estás en la app de escritorio. */
-  teacher?: Teacher;
+  teacher: Teacher;
   /** Alumnos del aula, para enseñar quién hará la ficha. */
-  who?: (ficha: Ficha) => string;
+  who: (ficha: Ficha) => string;
   /** Lo que hace falta para pintar y responder las tarjetas de avisos. */
   notices?: NoticeHandlers;
 }
@@ -49,9 +35,9 @@ interface Props {
  * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
  * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Props) {
-  const real = teacher?.available === true;
-  const config = teacher?.config ?? null;
+export function TeacherChat({ chat, onSend, teacher, who, notices }: Props) {
+  const ready = teacher.available;
+  const config = teacher.config;
   const title = teacherTitle(config);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -59,14 +45,13 @@ export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Prop
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [chat.length, teacher?.thinking]);
+  }, [chat.length, teacher.thinking]);
 
   return (
     <section className={styles.chat} aria-label="Chat con el profesor">
-      {teacher && !teacher.available && (
-        <p className={styles.agentBar} data-testid="profesor-simulado">
-          Elige el proyecto en la barra lateral para contratar a su profesor. Mientras, te atiende
-          el profesor simulado.
+      {!ready && (
+        <p className={styles.agentBar} data-testid="sin-profesor">
+          Elige el proyecto en la barra lateral para contratar a su profesor.
         </p>
       )}
       <ol
@@ -110,7 +95,7 @@ export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Prop
             </li>
           ),
         )}
-        {teacher?.thinking && (
+        {teacher.thinking && (
           <li className={styles.teacher} data-testid="profesor-pensando">
             <span className={styles.avatar}>
               <Avatar animal={config?.animal ?? 'buho'} size={28} />
@@ -126,40 +111,18 @@ export function TeacherChat({ chat, draft, onSend, teacher, who, notices }: Prop
 
       <Composer
         label="Mensaje para el profesor"
-        placeholder={
-          real
-            ? `Cuéntale al ${title} qué quieres hacer y preparáis la ficha juntos…`
-            : `Escribe al ${title}… («nueva tarea» para preparar una)`
-        }
+        placeholder={`Cuéntale al ${title} qué quieres hacer y preparáis la ficha juntos…`}
         onSend={onSend}
       >
-        {real && teacher?.ficha ? (
+        {ready && teacher.ficha ? (
           <FichaCard
             ficha={teacher.ficha}
             ready={teacher.ready}
-            who={who?.(teacher.ficha) ?? ''}
+            who={who(teacher.ficha)}
             request={teacher.request}
             onConfirm={teacher.confirm}
             onCancel={teacher.cancel}
           />
-        ) : real ? (
-          <div className={styles.suggestions}>
-            {REAL_SUGGESTIONS.map((suggestion) => (
-              <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        ) : draft ? (
-          <div className={styles.draft} data-testid="borrador-tarea">
-            <span>
-              Preparando tarea{draft.title ? ` «${draft.title}»` : ''} · falta:{' '}
-              {DRAFT_STEPS[draft.step]}
-            </span>
-            <button type="button" onClick={() => onSend('cancela')}>
-              Cancelar
-            </button>
-          </div>
         ) : (
           <div className={styles.suggestions}>
             {SUGGESTIONS.map((suggestion) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyClassroom } from './demo';
-import { boardStatus, interruptRealTasks, reducer, touchedFiles, type Action } from './engine';
+import { createClassroom } from './classroom';
+import { boardStatus, interruptRealTasks, reducer, type Action } from './engine';
 import { agentLabel, agentModel, buildPrompt, formatTokens, type RunResult } from './live';
 import type { ClassroomState } from './types';
 
@@ -12,26 +12,22 @@ function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
 
 /** Aula vacía con Capibara (Codex) como alumna real y una tarea para ella. */
 function realClassroom(): ClassroomState {
-  return run(
-    createEmptyClassroom(),
-    { type: 'setAgentReal', now: T0, agentId: 'codex-1', real: true },
-    {
-      type: 'createTask',
-      now: T0,
-      input: {
-        title: 'Cambiar el saludo',
-        description: 'Que salude a Osel.',
-        doneWhen: 'Las pruebas pasan.',
-        limits: 'No toques el CSS.',
-        providerId: 'codex',
-        assignedAgentId: 'codex-1',
-        dependsOn: [],
-        zone: 'portada',
-        start: 'ahora',
-        scheduledAt: null,
-      },
+  return run(createClassroom(), {
+    type: 'createTask',
+    now: T0,
+    input: {
+      title: 'Cambiar el saludo',
+      description: 'Que salude a Osel.',
+      doneWhen: 'Las pruebas pasan.',
+      limits: 'No toques el CSS.',
+      providerId: 'codex',
+      assignedAgentId: 'codex-1',
+      dependsOn: [],
+      zone: 'portada',
+      start: 'ahora',
+      scheduledAt: null,
     },
-  );
+  });
 }
 
 const ok: RunResult = {
@@ -45,24 +41,34 @@ const ok: RunResult = {
 };
 
 describe('alumnos reales en el motor', () => {
-  it('solo se hace real a un alumno libre de una IA que lo admite', () => {
-    let state = createEmptyClassroom();
-    state = run(state, { type: 'setAgentReal', now: T0, agentId: 'codex-1', real: true });
-    expect(state.agents.find((a) => a.id === 'codex-1')?.real).toBe(true);
-
-    state = run(state, {
-      type: 'addProvider',
-      now: T0,
-      input: { name: 'OpenCode' },
-    });
-    state = run(state, { type: 'setAgentReal', now: T0, agentId: 'opencode-1', real: true });
-    expect(state.agents.find((a) => a.id === 'opencode-1')?.real).toBe(false);
+  it('una tarea de una IA sin CLI no se adjudica a nadie', () => {
+    const base = createClassroom();
+    const state = run(
+      {
+        ...base,
+        providers: [...base.providers, { id: 'opencode', name: 'OpenCode', color: '#c9a0dc' }],
+      },
+      {
+        type: 'createTask',
+        now: T0,
+        input: {
+          title: 'Algo para OpenCode',
+          providerId: 'opencode',
+          assignedAgentId: null,
+          dependsOn: [],
+          zone: 'otra',
+          start: 'ahora',
+          scheduledAt: null,
+        },
+      },
+    );
+    expect(state.tasks[0]).toMatchObject({ status: 'lista', agentId: null });
   });
 
   it('su tarea no avanza con el reloj, sino con lo que cuenta el CLI', () => {
     let state = realClassroom();
     const t = () => state.tasks[0];
-    expect(t()).toMatchObject({ status: 'en_marcha', real: true, files: [], progress: 0 });
+    expect(t()).toMatchObject({ status: 'en_marcha', files: [], progress: 0 });
 
     state = run(state, { type: 'tick', now: T0 + 1000 }, { type: 'tick', now: T0 + 2000 });
     expect(t()?.progress).toBe(0);
@@ -85,7 +91,7 @@ describe('alumnos reales en el motor', () => {
     expect(t()).toMatchObject({ progress: 3, files: ['saludo.ts'], usage: ok.usage });
     const current = t();
     if (!current) throw new Error('Falta T1');
-    expect(touchedFiles(current)).toEqual(['saludo.ts']);
+    expect(current.files).toEqual(['saludo.ts']);
 
     // Un CLI no puede colar eventos raros.
     state = run(state, { type: 'realActivity', now: T0, taskId: 'T1', event: { kind: 'x' } });
@@ -283,12 +289,8 @@ describe('agente y modelo de cada alumno', () => {
     );
     // Lo que dijo el CLI en la tarea manda sobre la configuración.
     expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');
-    expect(agentModel({ ...zorro, real: true }, clis)).toMatch(/^modelo por defecto/);
-    expect(agentModel({ ...zorro, real: true }, clis, null, 'claude-opus-5-5')).toBe(
-      'claude-opus-5-5',
-    );
-    // Uno simulado conserva el modelo inventado de la demo.
-    expect(agentModel(zorro, clis)).toBe(zorro.model);
+    expect(agentModel(zorro, clis)).toMatch(/^modelo por defecto/);
+    expect(agentModel(zorro, clis, null, 'claude-opus-5-5')).toBe('claude-opus-5-5');
   });
 });
 
