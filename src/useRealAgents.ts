@@ -124,8 +124,6 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   const [levels, setLevelsState] = useState<LevelTable>(DEFAULT_LEVELS);
   /** Ningún alumno arranca hasta leer tu tabla: si no, usaría la de serie. */
   const [levelsLoaded, setLevelsLoaded] = useState(false);
-  const levelsRef = useRef(levels);
-  levelsRef.current = levels;
   useEffect(() => {
     bridge?.getLevels().then(
       (raw) => {
@@ -224,7 +222,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           branch: task.branch,
           prompt: buildPrompt(task),
           // Su nivel, traducido por tu tabla. Al seguir una sesión, lo mismo que al lanzarla.
-          ...launchPlan(task, levelsRef.current, task.providerId),
+          ...launchPlan(task, levels, task.providerId),
           tokenLimit: BUDGET_TOKENS[task.budget],
           baseBranches: approvedBases(state.tasks, task),
           notes: isLongTask(task) ? taskNotes(task) : null,
@@ -271,7 +269,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           });
         });
     }
-  }, [bridge, loaded, levelsLoaded, state, send]);
+  }, [bridge, loaded, levels, levelsLoaded, state, send]);
 
   // Los archivos del repositorio: al elegirlo y cada vez que termina o se aprueba una tarea.
   const finished = state.tasks.filter((t) => t.agentId !== null && t.status !== 'en_marcha').length;

@@ -56,7 +56,12 @@ export interface CliSpec {
 }
 
 export const DEFAULT_CLIS: Record<RealProvider, CliSpec> = {
-  codex: { command: 'codex', args: codexArgs, parser: createCodexParser },
+  codex: {
+    command: 'codex',
+    // Los ajustes del guardia solo los usa Claude Code: Codex no tiene hooks.
+    args: (effort, resume, _settings, model) => codexArgs(effort, resume, model),
+    parser: createCodexParser,
+  },
   claude: { command: 'claude', args: claudeArgs, parser: createClaudeParser },
 };
 

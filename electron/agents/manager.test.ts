@@ -225,7 +225,9 @@ describe('alumno real en un repositorio desechable', () => {
     const { done, start, events } = setup();
     start();
     await done;
-    expect(events[0]).toEqual({ kind: 'sesion', sessionId: 'hilo-1-de-prueba' });
+    // Antes que nada, con qué nivel se lanzó; luego lo primero que cuenta el CLI.
+    expect(events[0]).toEqual({ kind: 'nivel', plan: { model: null, effort: 'media' } });
+    expect(events[1]).toEqual({ kind: 'sesion', sessionId: 'hilo-1-de-prueba' });
   });
 
   it('tras cerrarse la app, «Reanudar» sigue su sesión diciéndole que se cortó', async () => {

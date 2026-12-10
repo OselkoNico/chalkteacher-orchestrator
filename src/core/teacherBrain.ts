@@ -468,7 +468,7 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
 }
 
 /**
- * «nivel medio · sonnet · esfuerzo medio»: con qué trabajará la ficha según
+ * «medio · sonnet · esfuerzo medio»: con qué trabajará la ficha según
  * tu tabla de niveles. Si da igual qué IA la coja, el nivel de cada una.
  */
 export function fichaPlan(
@@ -485,14 +485,18 @@ export function fichaPlan(
       : (['codex', 'claude'] as const).filter((p) => state.providers.some((sp) => sp.id === p));
   if (providers.length === 1 && providers[0]) {
     const provider = providers[0];
-    return planLabel(ficha.budget, resolveLevel(levels, provider, ficha.budget), cliModel(provider));
+    return planLabel(
+      ficha.budget,
+      resolveLevel(levels, provider, ficha.budget),
+      cliModel(provider),
+    );
   }
   const each = providers.map((provider) => {
     const plan = resolveLevel(levels, provider, ficha.budget);
     const name = state.providers.find((p) => p.id === provider)?.name ?? provider;
     return `${name}: ${plan.model ?? cliModel(provider) ?? 'modelo de tu CLI'}, esfuerzo ${EFFORT_WORDS[plan.effort]}`;
   });
-  return `nivel ${ficha.budget}${each.length ? ` · ${each.join(' · ')}` : ''}`;
+  return `${ficha.budget}${each.length ? ` · ${each.join(' · ')}` : ''}`;
 }
 
 /** «Profesor León». Sin profesor contratado todavía, el búho de siempre. */

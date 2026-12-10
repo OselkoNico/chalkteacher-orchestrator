@@ -19,7 +19,13 @@ import { EditorPicker } from './ui/EditorPicker';
 import { useLimits } from './useLimits';
 import { desktopBridge } from './desktop';
 import { agentLabel, lastModel, taskEffort } from './core/live';
-import { fichaPlan, fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
+import {
+  fichaPlan,
+  fichaWho,
+  hireableAnimals,
+  teacherTitle,
+  type Ficha,
+} from './core/teacherBrain';
 
 /**
  * Disposición: barra de arriba con los mandos de la
@@ -192,7 +198,7 @@ function Classroom() {
                   : picking
                     ? 'Qué animales salen y en qué orden, por IA'
                     : school
-                      ? 'Límites, consumo y tu editor, para todos los proyectos'
+                      ? 'Límites, consumo, niveles y tu editor, para todos los proyectos'
                       : student
                         ? [
                             agentLabel(
@@ -280,6 +286,8 @@ function Classroom() {
                   clis={classroom.real.clis}
                   editors={classroom.real.editors}
                   onChooseEditor={(app) => void classroom.real.chooseEditor(app)}
+                  levels={classroom.real.levels}
+                  onChangeLevels={classroom.real.saveLevels}
                 />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />

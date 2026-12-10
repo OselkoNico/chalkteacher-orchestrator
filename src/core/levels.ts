@@ -117,8 +117,8 @@ export function taskPlan(task: Pick<Task, 'plan' | 'budget' | 'providerId'>, tab
     : { model: null, effort: DEFAULT_ROW[task.budget].effort };
 }
 
-/** «nivel medio · sonnet · esfuerzo medio»: lo que enseña la ficha. */
+/** «medio · sonnet · esfuerzo medio»: lo que enseña la ficha en su fila «Nivel». */
 export function planLabel(level: Budget, plan: LevelPlan, cliModel: string | null = null): string {
   const model = plan.model ?? cliModel ?? 'modelo de tu CLI';
-  return `nivel ${LEVEL_WORDS[level].toLowerCase()} · ${model} · esfuerzo ${EFFORT_WORDS[plan.effort]}`;
+  return `${LEVEL_WORDS[level].toLowerCase()} · ${model} · esfuerzo ${EFFORT_WORDS[plan.effort]}`;
 }

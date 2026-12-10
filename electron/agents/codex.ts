@@ -24,7 +24,6 @@ const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'hi
 export function codexArgs(
   effort: Effort,
   resume: { sessionId: string; permission: PermissionRequest | null } | null = null,
-  _settings: string | null = null,
   model: string | null = null,
 ): string[] {
   // El modelo ya viene validado (ModelNameSchema: sin comillas ni espacios).

@@ -10,6 +10,13 @@ describe('Codex', () => {
     expect(args).toContain('model_reasoning_effort="high"');
     expect(args.at(-1)).toBe('-');
     expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
+    expect(args.join(' ')).not.toContain('model=');
+  });
+
+  it('con el modelo de su nivel, se lo pasa al CLI (también al seguir una sesión)', () => {
+    expect(codexArgs('baja', null, 'gpt-6.2-mini').join(' ')).toContain('-c model="gpt-6.2-mini"');
+    const resumed = codexArgs('baja', { sessionId: 'sesion-1', permission: null }, 'gpt-6.2-mini');
+    expect(resumed.join(' ')).toContain('-c model="gpt-6.2-mini"');
   });
 
   it('traduce mensajes, comandos y archivos y suma los tokens', () => {
