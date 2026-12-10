@@ -11,13 +11,12 @@ export interface NoticeHandlers {
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   /** Abre la entrega en Revisar, en el panel de la derecha. */
   onReview: (taskId: string) => void;
-  onApprove: (taskId: string) => void;
   onRetry: (taskId: string) => void;
   onDiscard: (taskId: string) => void;
   /** Reanuda una tarea que se cortó al cerrar la app, o la deja en ideas. */
   onResume: (taskId: string) => void;
   onAbandon: (taskId: string) => void;
-  /** Pregunta al profesor por la tarea (solo con el profesor real). */
+  /** Pregunta al profesor por la tarea (con el profesor contratado). */
   onAskTeacher?: ((taskId: string) => void) | undefined;
 }
 
@@ -122,11 +121,6 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
               >
                 Revisar →
               </button>
-              {!task.real && (
-                <button type="button" onClick={() => handlers.onApprove(task.id)}>
-                  Aprobar
-                </button>
-              )}
             </>
           )}
           {(notice.kind === 'fallo' || notice.kind === 'denegado') && (
@@ -138,11 +132,9 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
               >
                 Reintentar
               </button>
-              {task.real && (
-                <button type="button" onClick={() => handlers.onDiscard(task.id)}>
-                  Descartar
-                </button>
-              )}
+              <button type="button" onClick={() => handlers.onDiscard(task.id)}>
+                Descartar
+              </button>
             </>
           )}
           {handlers.onAskTeacher && (

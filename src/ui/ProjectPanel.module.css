@@ -162,10 +162,6 @@
   color: var(--tiza-amarilla);
 }
 
-.pending {
-  color: var(--texto-tenue);
-}
-
 .progress {
   width: 100%;
   height: 4px;

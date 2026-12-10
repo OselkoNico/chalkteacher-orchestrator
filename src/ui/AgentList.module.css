@@ -291,13 +291,6 @@
   height: 22px;
 }
 
-.provider[data-real='true'] {
-  background: var(--ia);
-  border-color: var(--ia);
-  color: var(--barra);
-  opacity: 1;
-}
-
 /* Consumo al pie de la barra. */
 .spend {
   display: block;

@@ -5,6 +5,23 @@
   grid-template-rows: 40px minmax(0, 1fr) 26px;
 }
 
+/* Fuera de la app de escritorio: solo cómo abrirla. */
+.no-desktop {
+  height: 100vh;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--texto-suave);
+}
+
+.no-desktop h1 {
+  margin: 0;
+  color: var(--texto);
+}
+
 /* Tres zonas, como en Orca y Hermes: barra, centro y panel. */
 .main {
   min-height: 0;

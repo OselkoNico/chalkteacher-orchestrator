@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDemoClassroom } from './demo';
+import { sampleClassroom } from './fixtures/classroom';
 import { reducer } from './engine';
 import { buildPrompt } from './live';
 import {
@@ -33,7 +33,7 @@ const ficha: Ficha = {
 };
 
 function taskFrom(request: string | null, budget: Ficha['budget'] = 'bajo') {
-  const state = createDemoClassroom(T0);
+  const state = sampleClassroom(T0);
   const result = fichaToInput(state, { ...ficha, budget }, T0, request);
   if (!result.ok) throw new Error(result.errors.join('; '));
   const next = reducer(state, { type: 'createTask', now: T0, input: result.input });
@@ -75,7 +75,7 @@ describe('ODD: tus palabras literales', () => {
   });
 
   it('con tus palabras basta aunque el profesor no repita nada en la descripción', () => {
-    const state = createDemoClassroom(T0);
+    const state = sampleClassroom(T0);
     expect(fichaToInput(state, { ...ficha, description: '' }, T0, 'Haz X').ok).toBe(true);
     expect(fichaToInput(state, { ...ficha, description: '' }, T0, null).ok).toBe(false);
   });

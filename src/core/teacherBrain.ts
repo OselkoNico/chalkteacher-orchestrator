@@ -314,7 +314,7 @@ export function classroomContext(state: ClassroomState): string {
   const agents = state.agents.map((agent) => {
     const task = state.tasks.find((t) => t.id === agent.currentTaskId);
     const busy = task ? `ocupado con ${task.id} en zona ${task.zone}` : 'libre';
-    return `- ${agent.id}: ${agent.name}, IA ${agent.providerId}, ${agent.real ? 'real' : 'simulado'}, ${busy}`;
+    return `- ${agent.id}: ${agent.name}, IA ${agent.providerId}, ${busy}`;
   });
   const open = state.tasks
     .filter((t) => !t.archived && t.status !== 'terminada')
@@ -466,7 +466,7 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
 }
 
-/** «Profesor León». Sin profesor contratado (la demo), el búho de siempre. */
+/** «Profesor León». Sin profesor contratado todavía, el búho de siempre. */
 export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
   return `Profesor ${animalName(config?.animal ?? 'buho')}`;
 }

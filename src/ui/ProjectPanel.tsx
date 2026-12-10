@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Avatar } from './Avatar';
-import { touchedFiles } from '../core/engine';
 import { agentLabel, formatTokens, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
 import { PermissionBox } from './PermissionBox';
@@ -104,13 +103,12 @@ export function ProjectPanel({
   const running = state.tasks.filter((t) => t.status === 'en_marcha' && mine(t));
   const review = state.tasks.filter((t) => t.status === 'en_revision' && mine(t));
   const asking = state.tasks.filter((t) => t.permission?.state === 'pendiente' && mine(t));
-  // Con un repositorio real, los archivos inventados de las tareas simuladas no existen:
-  // solo cuentan los de los alumnos reales.
+  // Solo cuentan los archivos de las tareas que ya ha cogido un alumno.
   const taskFiles = projectFiles(
     state,
-    state.tasks.filter((t) => mine(t) && (!real.repoFiles || t.real)),
+    state.tasks.filter((t) => mine(t) && t.agentId !== null),
   );
-  // Con un repositorio real, sus archivos de verdad, marcados si una tarea los toca.
+  // Con el repositorio elegido, sus archivos de verdad, marcados si una tarea los toca.
   const files = real.repoFiles
     ? mergeRepoFiles(real.repoFiles, taskFiles, selected !== undefined)
     : taskFiles;
@@ -307,8 +305,8 @@ export function ProjectPanel({
             {hidden > 0 && <p className={styles.empty}>Y {hidden} más que no caben en la lista.</p>}
             {real.available && real.repo && (
               <p className={styles.empty}>
-                Cada tarea real trabaja en su propia rama y carpeta; tu copia de trabajo no se toca.
-                Al aprobar, se confirma en esa rama y la fusionas tú.
+                Cada tarea trabaja en su propia rama y carpeta; tu copia de trabajo no se toca. Al
+                aprobar, se confirma en esa rama y la fusionas tú.
               </p>
             )}
           </section>
@@ -338,25 +336,19 @@ function TaskBlock({
   task,
   state,
   children,
-  bare = false,
 }: {
   task: Task;
   state: ClassroomState;
   children?: ReactNode;
-  /** Sin cabecera, cuando ya la pone quien lo envuelve. */
-  bare?: boolean;
 }) {
   const agent = state.agents.find((a) => a.id === task.agentId);
-  const touched = touchedFiles(task);
   const phase = taskPhase(task);
   return (
     <article className={styles.task} data-testid={`panel-${task.id}`}>
-      {!bare && (
-        <header className={styles.taskHead}>
-          {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
-          {task.title}
-        </header>
-      )}
+      <header className={styles.taskHead}>
+        {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
+        {task.title}
+      </header>
       {task.request && (
         <blockquote className={styles.request} title="Tus palabras, tal cual le llegan al alumno">
           {task.request}
@@ -368,9 +360,8 @@ function TaskBlock({
       {task.branch && <p className={styles.branch}>{task.branch}</p>}
       <ul className={styles.diff}>
         {task.files.map((path) => (
-          <li key={path} className={touched.includes(path) ? styles.touched : styles.pending}>
-            {touched.includes(path) ? '± ' : '· '}
-            {path}
+          <li key={path} className={styles.touched}>
+            ± {path}
           </li>
         ))}
       </ul>
@@ -410,7 +401,7 @@ function ReviewItem({
   const [feedback, setFeedback] = useState('');
   const agent = state.agents.find((a) => a.id === task.agentId);
   const provider = state.providers.find((p) => p.id === task.providerId);
-  const onlyReport = task.real && task.changes.length === 0;
+  const onlyReport = task.changes.length === 0;
   const guardFiles = touchesGuard(task.changes.map((c) => c.path));
   const [patch, setPatch] = useState<string | null>(null);
   const error = real.taskErrors[task.id];
@@ -425,70 +416,66 @@ function ReviewItem({
           {task.title}
           <span className={styles.tag}>en revisión</span>
         </summary>
-        {task.real ? (
-          <div className={styles.task}>
-            {agent && (
-              <p className={styles.usage}>
-                {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
-              </p>
-            )}
-            {onlyReport && (
-              <p className={styles.description}>
-                Informe sin cambios en archivos: no hay nada que confirmar.
-              </p>
-            )}
-            {checks && (
-              <p
-                className={styles.checks}
-                data-tone={checks.tone}
-                data-testid={`pruebas-${task.id}`}
-                title="Lo que ejecutó de verdad en su terminal, no lo que dice en su resumen"
-              >
-                {checks.text}
-              </p>
-            )}
-            {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
-            {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
-            {task.denied && (
-              <p className={styles.description}>
-                Se le denegó: {task.denied}. Siguió sin ello; mira si le ha faltado algo.
-              </p>
-            )}
-            {guardFiles.length > 0 && (
-              <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
-                Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa
-                antes de fusionar: es lo que frena a los alumnos.
-              </p>
-            )}
-            <ul className={styles.diff}>
-              {task.changes.map((change) => (
-                <li key={change.path} className={styles.change}>
-                  <span className={styles.path}>{change.path}</span>
-                  <span className={styles.plus}>+{change.added}</span>
-                  <span className={styles.minus}>−{change.removed}</span>
-                </li>
-              ))}
-            </ul>
-            {task.usage && (
-              <p className={styles.usage}>
-                {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} tokens de entrada (
-                {formatTokens(task.usage.cachedTokens)} en caché) ·{' '}
-                {formatTokens(task.usage.outputTokens)} de salida
-                {task.usage.costUsd !== null && ` · ~${task.usage.costUsd.toFixed(2)} $ estimado`}
-              </p>
-            )}
-            {patch !== null && <pre className={styles.patch}>{patch || 'Sin cambios.'}</pre>}
-          </div>
-        ) : (
-          <TaskBlock task={task} state={state} bare />
-        )}
+        <div className={styles.task}>
+          {agent && (
+            <p className={styles.usage}>
+              {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
+            </p>
+          )}
+          {onlyReport && (
+            <p className={styles.description}>
+              Informe sin cambios en archivos: no hay nada que confirmar.
+            </p>
+          )}
+          {checks && (
+            <p
+              className={styles.checks}
+              data-tone={checks.tone}
+              data-testid={`pruebas-${task.id}`}
+              title="Lo que ejecutó de verdad en su terminal, no lo que dice en su resumen"
+            >
+              {checks.text}
+            </p>
+          )}
+          {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
+          {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
+          {task.denied && (
+            <p className={styles.description}>
+              Se le denegó: {task.denied}. Siguió sin ello; mira si le ha faltado algo.
+            </p>
+          )}
+          {guardFiles.length > 0 && (
+            <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
+              Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa
+              antes de fusionar: es lo que frena a los alumnos.
+            </p>
+          )}
+          <ul className={styles.diff}>
+            {task.changes.map((change) => (
+              <li key={change.path} className={styles.change}>
+                <span className={styles.path}>{change.path}</span>
+                <span className={styles.plus}>+{change.added}</span>
+                <span className={styles.minus}>−{change.removed}</span>
+              </li>
+            ))}
+          </ul>
+          {task.usage && (
+            <p className={styles.usage}>
+              {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} tokens de entrada (
+              {formatTokens(task.usage.cachedTokens)} en caché) ·{' '}
+              {formatTokens(task.usage.outputTokens)} de salida
+              {task.usage.costUsd !== null && ` · ~${task.usage.costUsd.toFixed(2)} $ estimado`}
+            </p>
+          )}
+          {patch !== null && <pre className={styles.patch}>{patch || 'Sin cambios.'}</pre>}
+        </div>
       </details>
       {error && <p className={styles.error}>{error}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
-          {task.real && !onlyReport ? 'Aprobar y confirmar' : 'Aprobar'}
+          {onlyReport ? 'Aprobar' : 'Aprobar y confirmar'}
         </button>
-        {task.real && !onlyReport && (
+        {!onlyReport && (
           <button
             type="button"
             className={styles.more}
@@ -514,11 +501,7 @@ function ReviewItem({
           <button
             type="button"
             className={styles.more}
-            title={
-              task.real
-                ? 'Se borran su carpeta y su rama: lo que hizo se pierde'
-                : 'Deja de salir en la pizarra'
-            }
+            title="Se borran su carpeta y su rama: lo que hizo se pierde"
             onClick={() => onDiscard(task.id)}
           >
             Descartar
@@ -641,12 +624,12 @@ function mergeRepoFiles(
 function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
   const rows = new Map<string, FileRow>();
   for (const task of tasks) {
-    const touched = touchedFiles(task);
+    const touched = task.files;
     const agent = state.agents.find((a) => a.id === task.agentId);
-    // Una tarea real sin aprobar tiene su carpeta: ahí están sus cambios de verdad.
-    const ownFolder = task.real && (task.status === 'en_marcha' || task.status === 'en_revision');
+    // Una tarea sin aprobar tiene su carpeta: ahí están sus cambios de verdad.
+    const ownFolder = task.status === 'en_marcha' || task.status === 'en_revision';
     // Aprobada: la carpeta ya no está, pero sus cambios siguen en su rama hasta que la fusiones.
-    const ownBranch = task.real && task.status === 'terminada' && task.branch !== null;
+    const ownBranch = task.status === 'terminada' && task.branch !== null;
     const paths = new Set([...task.files, ...task.changes.map((c) => c.path)]);
     for (const path of paths) {
       const row = rows.get(path) ?? {
