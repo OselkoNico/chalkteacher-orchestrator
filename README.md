@@ -203,23 +203,20 @@ Ya hecho antes de esta lista: maqueta del aula con agentes falsos, guardado en S
 - ~~**Que ningún alumno pierda trabajo.** Al parar o descartar una tarea se para también todo lo que arrancó el CLI (servidores, tests); una tarea que depende de otra empieza con el trabajo aprobado de esa otra, no desde `HEAD`; el id de sesión del CLI se guarda en cuanto empieza y, si la app se cierra a mitad, al volver ofrece «Reanudar» en su misma carpeta; y avisa antes de salir si hay alumnos trabajando o esperando permiso.~~ PR 15. Falta probarlo con los CLI reales en el Mac.
 - ~~**Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA en la barra de abajo, y al pulsarlo el semanal, con la hora de reinicio y aviso al 80 % y al 95 %. Los datos salen de lo que cada CLI ya guarda en tu ordenador (el `rate_limit_event` de Claude Code y el `token_count` de las sesiones de Codex); si no hay dato, dice «sin dato» y nunca inventa un número. Leer el consumo no llama a ningún modelo. El consumo total de los alumnos pasa a los Ajustes de la escuela, y cada alumno muestra coste y tokens en vivo.~~ PR 16.
 - ~~**Reparto proporcional, para no gastar tokens en vano**, con las reglas de ODD de base. El profesor no delega lo pequeño y entendido (te da el cambio exacto) y solo parte una tarea con motivo, nunca por tamaño; el encargo al alumno cita literalmente lo que le dijiste al profesor, sin resumirlo; las tareas largas (esfuerzo alto o requisitos largos) llevan una ficha en su carpeta (`.chalkteacher/T<n>.md`, fuera del diff y de la rama) para poder retomarlas; y si la app ve cómo se ejecutan las pruebas, el alumno empieza por la prueba.~~ PR 17.
+- ~~**Entregas más claras.** La marca de «este archivo lo tiene otro alumno» dura hasta que apruebas o descartas su tarea, no solo mientras trabaja (en el panel del proyecto y en el aviso al alumno que lo vaya a tocar, también tras reiniciar la app); en «Revisar», una línea con las pruebas que el alumno ejecutó de verdad en su terminal y cómo salió la última vez (o que no ejecutó ninguna); y la fase de cada alumno (explorando, implementando, comprobando), deducida de sus herramientas sin gastar tokens.~~ PR 18.
 
 ### Pendiente, en orden
 
-1. **Entregas más claras.**
-   1. La marca de «este archivo lo está tocando otro alumno» dura hasta aprobar o descartar la tarea, no solo mientras trabaja.
-   2. En «Revisar», una línea con las pruebas que el alumno ejecutó de verdad.
-   3. La fase de cada alumno (explorando, implementando, comprobando) deducida de sus herramientas, sin gastar tokens.
-2. **Modelo y esfuerzo por nivel.** El profesor solo elige el nivel de la tarea (bajo, medio o alto) y una tabla que editas en Ajustes lo traduce, para cada IA, a un modelo y un esfuerzo (por ejemplo, en Claude: bajo, Sonnet con esfuerzo bajo; alto, Opus con esfuerzo alto). Lo traduce la app, sin gastar tokens, y la ficha te lo enseña antes de apuntarla.
-3. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
-4. **Historial de sesiones y memoria editable** con tope de tamaño.
-5. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
-6. **Chat o terminal por agente.** Puertas de decisión.
-7. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
-8. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
-9. **Automatizaciones y cron.**
-10. **Navegador integrado con selección de zonas.**
-11. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+1. **Modelo y esfuerzo por nivel.** El profesor solo elige el nivel de la tarea (bajo, medio o alto) y una tabla que editas en Ajustes lo traduce, para cada IA, a un modelo y un esfuerzo (por ejemplo, en Claude: bajo, Sonnet con esfuerzo bajo; alto, Opus con esfuerzo alto). Lo traduce la app, sin gastar tokens, y la ficha te lo enseña antes de apuntarla.
+2. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
+3. **Historial de sesiones y memoria editable** con tope de tamaño.
+4. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
+5. **Chat o terminal por agente.** Puertas de decisión.
+6. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
+7. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
+8. **Automatizaciones y cron.**
+9. **Navegador integrado con selección de zonas.**
+10. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
 
 Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil (primero avisos al móvil por ntfy, después una web privada con Pizarra y Revisar detrás de Tailscale), ejecución remota, plugins y varias claves por proveedor.
 

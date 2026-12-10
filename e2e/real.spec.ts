@@ -89,6 +89,10 @@ async function mockBridge(page: Page) {
             detail: 'bien',
           });
           say({ kind: 'herramienta', tool: 'Editar', target: 'src/login.ts', detail: 'cambiado' });
+          // Las pruebas: la primera vez fallan y la segunda pasan.
+          const test = "/bin/zsh -lc 'npm test'";
+          say({ kind: 'herramienta', tool: 'Terminal', target: test, detail: 'falló (1)' });
+          say({ kind: 'herramienta', tool: 'Terminal', target: test, detail: 'bien' });
           say({ kind: 'mensaje', text: 'He arreglado el login con Enter.' });
           say({
             kind: 'uso',
@@ -281,6 +285,14 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await expect(review).toContainText('src/login.ts');
   await expect(review).toContainText('+4');
   await expect(review).toContainText('20 mil tokens de entrada');
+  // Las pruebas que ejecutó de verdad, con el resultado de la última vez.
+  await expect(review.getByTestId('pruebas-T6')).toHaveText(
+    'Pruebas que ejecutó: ✓ npm test (2 veces, cuenta la última)',
+  );
+  // Entregada sin aprobar, su archivo sigue marcado como suyo en el proyecto.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await expect(page.getByTestId('marca-src/login.ts')).toContainText('T6');
+  await page.getByRole('tab', { name: /Revisar/ }).click();
   await review.getByRole('button', { name: 'Ver cambios' }).click();
   await expect(review).toContainText('entrar();');
 

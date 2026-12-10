@@ -250,6 +250,11 @@
   overflow-wrap: anywhere;
 }
 
+/* La fase del alumno: explorando, implementando o comprobando. */
+.phase {
+  color: var(--tiza-azul);
+}
+
 /* Cuatro estados: trabajando, para revisar, esperando y libre. */
 .dot {
   position: absolute;

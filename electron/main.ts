@@ -45,6 +45,7 @@ import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
+import { pendingFiles } from '../src/core/delivery';
 
 /**
  * Proceso principal de Chalkteacher. Medidas de seguridad, siguiendo la guía
@@ -478,6 +479,8 @@ if (!app.requestSingleInstanceLock()) {
         void limits?.refresh();
       },
       model: configuredModel,
+      // Lo entregado sin aprobar sigue marcado: otro alumno no lo pisa sin avisar.
+      pending: () => pendingFiles(classroom.load()?.tasks ?? []),
     });
     teacher = createTeacher({
       dataDir: app.getPath('userData'),

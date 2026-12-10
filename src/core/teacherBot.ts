@@ -348,11 +348,15 @@ function classSummary(state: ClassroomState): string {
 }
 
 function filesSummary(state: ClassroomState): string {
+  // Lo entregado sin aprobar sigue siendo de ese alumno hasta que lo apruebes o descartes.
   const lines = state.tasks
-    .filter((t) => t.status === 'en_marcha')
+    .filter((t) => (t.status === 'en_marcha' || t.status === 'en_revision') && !t.discarded)
     .map((task) => {
       const agent = state.agents.find((a) => a.id === task.agentId);
-      return `${agent?.name ?? '?'}: ${touchedFiles(task).join(', ')}`;
+      const files = touchedFiles(task).join(', ');
+      return task.status === 'en_revision'
+        ? `${agent?.name ?? '?'} (${task.id}, entregada sin aprobar): ${files}`
+        : `${agent?.name ?? '?'}: ${files}`;
     });
   return lines.length > 0 ? lines.join('\n') : 'Ahora mismo nadie está tocando archivos.';
 }

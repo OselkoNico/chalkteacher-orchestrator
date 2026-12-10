@@ -7,6 +7,7 @@ import { PermissionBox } from './PermissionBox';
 import { PermissionSettings, RuleProposals } from './PermissionSettings';
 import type { PolicyHandlers } from '../useClassroom';
 import { touchesGuard } from '../core/blacklist';
+import { checksSummary, PHASE_LABELS, taskPhase } from '../core/delivery';
 import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
@@ -39,8 +40,10 @@ interface Props {
 
 interface FileRow {
   path: string;
-  /** Alumno que lo está tocando ahora, si hay alguno. */
+  /** Alumno con cambios sin aprobar en él: trabajando o ya entregados. */
   touchingAgent: Agent | undefined;
+  /** Tarea de esos cambios y si ya la entregó (sigue marcada hasta aprobar o descartar). */
+  touchingTask: { id: string; delivered: boolean } | null;
   /** Ya cambiado en una tarea entregada o terminada. */
   changed: boolean;
   /** Tarea real con sus cambios: en su carpeta (sin aprobar) o en su rama (aprobada). */
@@ -263,8 +266,17 @@ export function ProjectPanel({
                         <span className={styles.path}>{file.path}</span>
                       )}
                       {file.touchingAgent ? (
-                        <span title={`Lo está tocando ${file.touchingAgent.name}`}>
+                        <span
+                          className={file.touchingTask?.delivered ? styles.pendingMark : undefined}
+                          data-testid={`marca-${file.path}`}
+                          title={
+                            file.touchingTask?.delivered
+                              ? `${file.touchingAgent.name} lo cambió en ${file.touchingTask.id}: sin aprobar todavía. Otro alumno que lo toque te avisará.`
+                              : `Lo está tocando ${file.touchingAgent.name}${file.touchingTask ? ` en ${file.touchingTask.id}` : ''}`
+                          }
+                        >
                           ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
+                          {file.touchingTask?.delivered && ` ${file.touchingTask.id}`}
                         </span>
                       ) : file.taskId ? (
                         <span
@@ -336,6 +348,7 @@ function TaskBlock({
 }) {
   const agent = state.agents.find((a) => a.id === task.agentId);
   const touched = touchedFiles(task);
+  const phase = taskPhase(task);
   return (
     <article className={styles.task} data-testid={`panel-${task.id}`}>
       {!bare && (
@@ -363,6 +376,11 @@ function TaskBlock({
       </ul>
       {task.status === 'en_marcha' && (
         <progress className={styles.progress} max={100} value={task.progress} />
+      )}
+      {phase && (
+        <p className={styles.phase} data-testid={`fase-${task.id}`}>
+          {agent?.name ?? 'El alumno'} está {PHASE_LABELS[phase]}
+        </p>
       )}
       {children}
     </article>
@@ -396,6 +414,8 @@ function ReviewItem({
   const guardFiles = touchesGuard(task.changes.map((c) => c.path));
   const [patch, setPatch] = useState<string | null>(null);
   const error = real.taskErrors[task.id];
+  // Con cambios en archivos, si probó o no es lo primero que conviene saber.
+  const checks = !onlyReport || task.checks.length > 0 ? checksSummary(task.checks) : null;
 
   return (
     <div className={styles.review} data-testid={`revision-${task.id}`}>
@@ -415,6 +435,16 @@ function ReviewItem({
             {onlyReport && (
               <p className={styles.description}>
                 Informe sin cambios en archivos: no hay nada que confirmar.
+              </p>
+            )}
+            {checks && (
+              <p
+                className={styles.checks}
+                data-tone={checks.tone}
+                data-testid={`pruebas-${task.id}`}
+                title="Lo que ejecutó de verdad en su terminal, no lo que dice en su resumen"
+              >
+                {checks.text}
               </p>
             )}
             {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
@@ -594,6 +624,7 @@ function mergeRepoFiles(
       marks.get(path) ?? {
         path,
         touchingAgent: undefined,
+        touchingTask: null,
         changed: false,
         taskId: null,
         branch: null,
@@ -621,13 +652,25 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
       const row = rows.get(path) ?? {
         path,
         touchingAgent: undefined,
+        touchingTask: null,
         changed: false,
         taskId: null,
         branch: null,
         owner: null,
         modified: false,
       };
-      if (task.status === 'en_marcha' && touched.includes(path)) row.touchingAgent = agent;
+      // La marca dura hasta aprobar o descartar: entregada sigue siendo suya.
+      const unapproved = task.status === 'en_marcha' || task.status === 'en_revision';
+      if (
+        unapproved &&
+        !task.discarded &&
+        touched.includes(path) &&
+        // Si dos lo tienen, manda el que trabaja ahora.
+        (row.touchingTask === null || row.touchingTask.delivered)
+      ) {
+        row.touchingAgent = agent;
+        row.touchingTask = { id: task.id, delivered: task.status === 'en_revision' };
+      }
       if (task.status === 'en_revision' || task.status === 'terminada') row.changed = true;
       if (ownFolder || (ownBranch && task.changes.some((c) => c.path === path))) {
         row.taskId = task.id;

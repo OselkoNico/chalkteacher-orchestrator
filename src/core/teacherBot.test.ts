@@ -242,6 +242,8 @@ describe('archivos tocados', () => {
     attempts: 1,
     changesRequested: null,
     interruption: null,
+    checks: [],
+    phase: null,
   };
 
   it('va tocando archivos según avanza', () => {

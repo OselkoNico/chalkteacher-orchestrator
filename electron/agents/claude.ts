@@ -103,6 +103,8 @@ export function createClaudeParser(cwd: string): CliParser {
   let denied: PermissionRequest | null = null;
   /** Tokens de cada mensaje (el mismo mensaje puede llegar en varias líneas). */
   const perMessage = new Map<string, Usage>();
+  /** Órdenes de terminal en curso, por id de herramienta, para saber cómo salieron. */
+  const commands = new Map<string, string>();
 
   return {
     watch(line) {
@@ -130,6 +132,8 @@ export function createClaudeParser(cwd: string): CliParser {
         const message = field(line, 'message');
         return [...liveUsage(message), ...assistantEvents(field(message, 'content'))];
       }
+      // Lo que devuelve cada herramienta: de las órdenes de terminal, si salieron bien.
+      if (type === 'user') return toolResults(field(field(line, 'message'), 'content'));
       if (type === 'system' && field(line, 'subtype') === 'init') {
         const started = sessionId(field(line, 'session_id'));
         const events: LiveEvent[] = [];
@@ -245,6 +249,25 @@ export function createClaudeParser(cwd: string): CliParser {
     return [{ kind: 'uso', usage: total }];
   }
 
+  /** Cómo salieron las órdenes de terminal: Claude Code marca is_error si fallan. */
+  function toolResults(content: unknown): LiveEvent[] {
+    if (!Array.isArray(content)) return [];
+    const events: LiveEvent[] = [];
+    for (const block of content) {
+      if (field(block, 'type') !== 'tool_result') continue;
+      const id = text(field(block, 'tool_use_id'), 120);
+      const command = commands.get(id);
+      if (command === undefined) continue;
+      commands.delete(id);
+      events.push({
+        kind: 'resultado',
+        command: command.slice(0, 500),
+        ok: field(block, 'is_error') !== true,
+      });
+    }
+    return events;
+  }
+
   function assistantEvents(content: unknown): LiveEvent[] {
     if (!Array.isArray(content)) return [];
     const events: LiveEvent[] = [];
@@ -263,6 +286,8 @@ export function createClaudeParser(cwd: string): CliParser {
         const input = field(block, 'input');
         if (known) {
           const target = text(field(input, known.key));
+          const id = text(field(block, 'id'), 120);
+          if (known.kind === 'Terminal' && id && commands.size < 200) commands.set(id, target);
           events.push(tool(known.kind, known.kind === 'Terminal' ? target : relative(target, cwd)));
         } else {
           events.push(tool('Otra', name, text(field(input, 'description'), 200)));
