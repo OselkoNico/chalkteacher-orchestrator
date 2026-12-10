@@ -27,6 +27,15 @@ import {
   type FileWriteResult,
 } from './core/files';
 
+const EditorListSchema = z.object({
+  installed: z.array(z.string().max(100)).max(40),
+  chosen: z.string().max(100).nullable(),
+});
+type EditorList = z.infer<typeof EditorListSchema>;
+const OpenFileResultSchema = z
+  .object({ chooseEditor: z.array(z.string().max(100)).max(40).nullable() })
+  .optional();
+
 /** Lo que ha contado un alumno real en una tarea, en orden. */
 export interface LiveEntry {
   id: number;
@@ -283,9 +292,47 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     [bridge],
   );
 
+  /** Tus editores de código instalados y el elegido (solo en la app). */
+  const [editors, setEditors] = useState<EditorList | null>(null);
+  /** Un archivo que espera a que elijas editor (la primera vez). */
+  const [editorAsk, setEditorAsk] = useState<{ path: string; editors: string[] } | null>(null);
+
+  const refreshEditors = useCallback(() => {
+    bridge?.getEditors().then(
+      (raw) => setEditors(EditorListSchema.parse(raw)),
+      () => setEditors(null),
+    );
+  }, [bridge]);
+  useEffect(refreshEditors, [refreshEditors]);
+
   const openFile = useCallback(
-    (path: string) => void bridge?.openFile(path).catch(() => undefined),
+    (path: string) =>
+      void bridge
+        ?.openFile(path)
+        .then((raw) => {
+          const result = OpenFileResultSchema.safeParse(raw);
+          const choose = result.success ? result.data?.chooseEditor : null;
+          if (choose?.length) setEditorAsk({ path, editors: choose });
+        })
+        .catch(() => undefined),
     [bridge],
+  );
+
+  /** Guarda tu editor y, si había un archivo esperando, lo abre con él. */
+  const chooseEditor = useCallback(
+    async (app: string | null) => {
+      const waiting = editorAsk;
+      setEditorAsk(null);
+      if (!bridge || !app) return;
+      try {
+        await bridge.setEditor(app);
+      } catch {
+        return;
+      }
+      refreshEditors();
+      if (waiting) openFile(waiting.path);
+    },
+    [bridge, editorAsk, openFile, refreshEditors],
   );
 
   /** Elige proyecto; si ya había uno, guarda su aula y devuelve la del nuevo. */
@@ -358,6 +405,9 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     chooseRepo,
     repoFiles,
     openFile,
+    editors,
+    editorAsk,
+    chooseEditor,
     readFile,
     writeFile,
     clis,

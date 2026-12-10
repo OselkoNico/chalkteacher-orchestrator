@@ -36,7 +36,7 @@ import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
-import { isMedia, openInCodeEditor } from './editor';
+import { detectEditors, editorPlan, isMedia, openInEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
@@ -326,16 +326,32 @@ function registerIpc(
     if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
     if (statSync(file).isDirectory()) {
       shell.showItemInFolder(file);
-      return;
+      return { chooseEditor: null };
     }
-    // El código va a tu editor (VS Code, Cursor, Zed…): abrirlo ahí no lo ejecuta.
-    if (!isMedia(file) && (await openInCodeEditor(file))) return;
+    // El código va a tu editor (el que elegiste): abrirlo ahí no lo ejecuta.
+    if (!isMedia(file)) {
+      const plan = editorPlan(classroom.getSetting('editor'), detectEditors());
+      // La primera vez (o si ya no está instalado), la ventana te pregunta cuál.
+      if (plan && 'ask' in plan) return { chooseEditor: plan.ask };
+      if (plan && (await openInEditor(file, plan.open))) return { chooseEditor: null };
+    }
     // Lo demás, con su programa, salvo lo que se pueda ejecutar: eso solo en el Finder.
     if (RUNNABLE.test(file)) shell.showItemInFolder(file);
     else {
       const error = await shell.openPath(file);
       if (error) shell.showItemInFolder(file);
     }
+    return { chooseEditor: null };
+  });
+  handle(IPC.editorsGet, () => ({
+    installed: detectEditors(),
+    chosen: classroom.getSetting('editor'),
+  }));
+  handle(IPC.editorSet, (input) => {
+    const app = z.string().min(1).max(100).parse(input);
+    // Solo uno de los que hay: nunca un nombre cualquiera que llegue de la ventana.
+    if (!detectEditors().includes(app)) throw new Error('Ese editor no está instalado.');
+    classroom.setSetting('editor', app);
   });
 
   handle(IPC.clis, () => cliStatus());
