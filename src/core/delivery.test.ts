@@ -128,6 +128,11 @@ describe('la línea de pruebas de una entrega', () => {
   it('sin pruebas lo dice, y si la última falló sale en rojo', () => {
     expect(checksSummary([]).tone).toBe('nada');
     expect(checksSummary([{ command: 'npm test', runs: 1, ok: false }]).tone).toBe('mal');
+    // Sin resultado conocido no se da por buena.
+    expect(checksSummary([{ command: 'npm test', runs: 1, ok: null }])).toEqual({
+      text: 'Pruebas que ejecutó: ? npm test',
+      tone: 'nada',
+    });
   });
 });
 

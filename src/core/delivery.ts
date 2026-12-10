@@ -165,7 +165,10 @@ export function checksSummary(checks: readonly Check[]): {
     return `${mark} ${c.command}${runs}`;
   });
   const failed = checks.some((c) => c.ok === false);
-  return { text: `Pruebas que ejecutó: ${parts.join(' · ')}`, tone: failed ? 'mal' : 'bien' };
+  // Con alguna sin resultado conocido (su salida iba a otra orden), no se da por buena.
+  const unknown = checks.some((c) => c.ok === null);
+  const text = `Pruebas que ejecutó: ${parts.join(' · ')}`;
+  return { text, tone: failed ? 'mal' : unknown ? 'nada' : 'bien' };
 }
 
 /**
