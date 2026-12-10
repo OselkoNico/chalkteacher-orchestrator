@@ -4,18 +4,18 @@ import { promisify } from 'node:util';
 
 /**
  * «Abrir con su programa» para código: busca un editor de código instalado
- * (VS Code primero) y abre el archivo ahí. Se lanza sin shell y la ruta es
+ * (Zed primero, que es el que usa Osel; VS Code después) y abre el archivo ahí. Se lanza sin shell y la ruta es
  * siempre absoluta (empieza por «/»), así que no se puede confundir con una opción. Abrir en
  * un editor nunca ejecuta el archivo, aunque sea un script.
  */
 
 /** Editores que se prueban en orden, por su nombre de app en macOS y su comando. */
 export const EDITORS = [
+  { app: 'Zed', command: 'zed' },
   { app: 'Visual Studio Code', command: 'code' },
   { app: 'Cursor', command: 'cursor' },
   { app: 'Windsurf', command: 'windsurf' },
   { app: 'VSCodium', command: 'codium' },
-  { app: 'Zed', command: 'zed' },
   { app: 'Sublime Text', command: 'subl' },
 ] as const;
 

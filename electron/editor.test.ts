@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isMedia, openInCodeEditor } from './editor';
 
 describe('abrir en el editor de código', () => {
-  it('en el Mac prueba VS Code primero y sigue con el siguiente si no está', async () => {
+  it('en el Mac prueba Zed primero, luego VS Code, y sigue con el siguiente si no está', async () => {
     const calls: string[][] = [];
     const used = await openInCodeEditor('/repo/src/a.ts', 'darwin', (command, args) => {
       calls.push([command, ...args]);
@@ -10,6 +10,7 @@ describe('abrir en el editor de código', () => {
     });
     expect(used).toBe('Cursor');
     expect(calls).toEqual([
+      ['open', '-a', 'Zed', '/repo/src/a.ts'],
       ['open', '-a', 'Visual Studio Code', '/repo/src/a.ts'],
       ['open', '-a', 'Cursor', '/repo/src/a.ts'],
     ]);
