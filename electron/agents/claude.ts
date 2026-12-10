@@ -96,6 +96,20 @@ const TOOLS: Record<string, { kind: 'Leer' | 'Editar' | 'Terminal' | 'Buscar'; k
   WebFetch: { kind: 'Buscar', key: 'url' },
 };
 
+/** Lo que dice Claude Code cuando una orden no se ejecuta porque se le negó. */
+const NOT_RUN =
+  /requested permissions|haven't granted|permission (?:to use|denied|was denied)|blocked by|hook|denied|prohibido|lista negra|no tienes permiso/i;
+
+/** El texto de un tool_result: una cadena o una lista de bloques de texto. */
+function resultText(content: unknown): string {
+  if (typeof content === 'string') return content.slice(0, 2000);
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((block) => text(field(block, 'text'), 2000))
+    .join('\n')
+    .slice(0, 2000);
+}
+
 export function createClaudeParser(cwd: string): CliParser {
   let result: { isError: boolean; text: string | null; usage: Usage } | null = null;
   let lastMessage: string | null = null;
@@ -177,7 +191,10 @@ export function createClaudeParser(cwd: string): CliParser {
         if (Array.isArray(denials) && denials.length > 0) {
           events.push({
             kind: 'aviso',
-            text: `Se le negaron ${denials.length} acciones que habrían necesitado permiso.`,
+            text:
+              denials.length === 1
+                ? 'Se le negó 1 acción que habría necesitado permiso.'
+                : `Se le negaron ${denials.length} acciones que habrían necesitado permiso.`,
           });
         }
         return events;
@@ -259,6 +276,9 @@ export function createClaudeParser(cwd: string): CliParser {
       const command = commands.get(id);
       if (command === undefined) continue;
       commands.delete(id);
+      // Negada (por permiso, el guardia o la lista negra): no llegó a ejecutarse.
+      if (field(block, 'is_error') === true && NOT_RUN.test(resultText(field(block, 'content'))))
+        continue;
       events.push({
         kind: 'resultado',
         command: command.slice(0, 500),

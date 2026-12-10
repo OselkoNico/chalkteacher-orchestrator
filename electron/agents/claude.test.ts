@@ -39,6 +39,30 @@ describe('Claude Code', () => {
       },
     });
     expect(events).toEqual([{ kind: 'resultado', command: 'npm test', ok: false }]);
+    // Una orden negada no llegó a ejecutarse: no cuenta como prueba fallida.
+    feed({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', id: 'toolu_3', name: 'Bash', input: { command: 'npm test 2>&1' } },
+        ],
+      },
+    });
+    expect(
+      feed({
+        type: 'user',
+        message: {
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_3',
+              is_error: true,
+              content: "Claude requested permissions to use Bash, but you haven't granted it yet.",
+            },
+          ],
+        },
+      }),
+    ).toEqual([]);
     // Cada orden se cuenta una sola vez.
     expect(
       feed({
@@ -93,7 +117,7 @@ describe('Claude Code', () => {
         kind: 'uso',
         usage: { inputTokens: 150, cachedTokens: 400, outputTokens: 30, costUsd: 0.12 },
       },
-      { kind: 'aviso', text: 'Se le negaron 1 acciones que habrían necesitado permiso.' },
+      { kind: 'aviso', text: 'Se le negó 1 acción que habría necesitado permiso.' },
     ]);
     expect(parser.finish(0)).toMatchObject({ ok: true, summary: 'He cambiado a.ts.', error: null });
   });

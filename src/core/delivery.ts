@@ -48,14 +48,17 @@ const OTHER_CHECKS =
  */
 export function commandParts(command: string): string[] {
   let script = command.trim();
-  // Codex envuelve sus órdenes: /bin/zsh -lc 'npm test'.
-  const wrapped = /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/.exec(script);
+  // Codex envuelve sus órdenes: /bin/zsh -lc 'npm test' (a veces ya sin el shell, solo con comillas).
+  const wrapped = /^(?:(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+)?(['"])([\s\S]*)\1$/.exec(script);
   if (wrapped?.[2]) script = wrapped[2];
   return script
     .split(/&&|\|\||;|\||\n/)
     .map((part) =>
       part
         .trim()
+        // Las redirecciones no cambian qué se ejecuta: «npm test 2>&1» es «npm test».
+        .replace(/\s*\d*>&\d+/g, '')
+        .replace(/\s*(?:\d|&)?>>?\s*\S+/g, '')
         .replace(/^(?:\w+=\S*\s+)+/, '')
         .replace(/^(?:npx|bunx|pnpx|pnpm\s+exec|yarn\s+exec|uv\s+run|poetry\s+run)\s+/, '')
         .trim(),
