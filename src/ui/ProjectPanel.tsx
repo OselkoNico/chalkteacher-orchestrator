@@ -344,6 +344,11 @@ function TaskBlock({
           {task.title}
         </header>
       )}
+      {task.request && (
+        <blockquote className={styles.request} title="Tus palabras, tal cual le llegan al alumno">
+          {task.request}
+        </blockquote>
+      )}
       {task.description && <p className={styles.description}>{task.description}</p>}
       {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
       {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}

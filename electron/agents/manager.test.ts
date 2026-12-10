@@ -60,6 +60,7 @@ function setup(mode = 'ok') {
     resume: StartAgentRequest['resume'] = null,
     tokenLimit: number | null = null,
     baseBranches: string[] = [],
+    notes: string | null = null,
   ) =>
     manager.start({
       taskId: 'T7',
@@ -69,6 +70,7 @@ function setup(mode = 'ok') {
       effort: 'media',
       tokenLimit,
       baseBranches,
+      notes,
       resume,
     });
   return { repo, manager, events, done, start };
@@ -110,6 +112,20 @@ describe('alumno real en un repositorio desechable', () => {
     );
     expect(git(repo, 'show', 'tarea/t7-saludo:saludo.ts')).toContain('hola, Osel');
     expect(git(repo, 'worktree', 'list')).not.toContain('T7');
+  });
+
+  it('una tarea larga deja su ficha en la carpeta, fuera del diff y de la rama', async () => {
+    const { repo, manager, done, start } = setup();
+    start(null, null, [], '# T7: cambia el saludo\n\n## Hecho\n');
+    const result = await done;
+    expect(result.files.map((f) => f.path)).toEqual(['saludo.ts']);
+    const folder = manager.taskFolder('T7') ?? '';
+    expect(readFileSync(join(folder, '.chalkteacher', 'T7.md'), 'utf8')).toContain('## Hecho');
+    expect(await manager.patch('T7')).not.toContain('.chalkteacher');
+    await manager.confirm('T7', 'T7: cambia el saludo');
+    expect(git(repo, 'show', '--name-only', '--format=', 'tarea/t7-saludo').trim()).toBe(
+      'saludo.ts',
+    );
   });
 
   it('si se para a pedir permiso, lo entrega como petición con su sesión', async () => {
@@ -324,6 +340,7 @@ describe('alumno real en un repositorio desechable', () => {
         effort: 'baja',
         tokenLimit: null,
         baseBranches: [],
+        notes: null,
         resume: null,
       });
     });

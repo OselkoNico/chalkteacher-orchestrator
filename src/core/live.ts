@@ -9,6 +9,7 @@ import {
   type Usage,
 } from './types';
 import { ProviderLimitsSchema } from './limits';
+import { isLongTask, notesPath, quoted, TESTS_RULE_FALLBACK } from './odd';
 import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
 
 /**
@@ -97,6 +98,11 @@ export const StartAgentRequestSchema = z.object({
    */
   baseBranches: z.array(BranchSchema).max(10).default([]),
   /**
+   * La ficha inicial de una tarea larga (src/core/odd.ts). La app la deja en
+   * su carpeta si aún no existe. null: tarea corta, sin ficha.
+   */
+  notes: z.string().max(12_000).nullable().default(null),
+  /**
    * Seguir una sesión anterior en vez de empezar de cero: con un permiso ya
    * concedido, o con los cambios que pediste al revisar (entonces no hay permiso).
    */
@@ -143,6 +149,10 @@ export const ConfirmMessageSchema = z.string().min(1).max(200);
  */
 export function buildPrompt(task: Task): string {
   const lines = [`Tarea ${task.id}: ${task.title}`];
+  // Tus palabras tal cual: el profesor no las resume, así nada exacto se pierde.
+  if (task.request) {
+    lines.push('', 'Lo que pidió la persona, literal:', quoted(task.request));
+  }
   if (task.description) lines.push('', task.description);
   if (task.doneWhen) lines.push('', `Está terminada cuando: ${task.doneWhen}`);
   if (task.limits) lines.push('', `Límites: ${task.limits}`);
@@ -159,7 +169,13 @@ export function buildPrompt(task: Task): string {
     'Reglas:',
     '- Trabaja solo dentro de esta carpeta. Ya estás en la rama de la tarea.',
     '- No hagas commit, push ni cambies de rama: la persona revisa y confirma.',
-    '- Si hay pruebas, ejecútalas antes de terminar.',
+    // La app la cambia por «prueba primero» si ve cómo se ejecutan las pruebas.
+    TESTS_RULE_FALLBACK,
+    ...(isLongTask(task)
+      ? [
+          `- Tarea larga: tu ficha está en ${notesPath(task.id)}. Léela al empezar o al retomar, y al cerrar cada paso apunta en ella qué hiciste y qué falta. No la borres; la app no la sube a la rama.`,
+        ]
+      : []),
     ...(task.providerId === 'claude' ? LIVE_PERMISSION_RULES : PERMISSION_RULES),
     '- Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   );

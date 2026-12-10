@@ -210,6 +210,7 @@ describe('archivos tocados', () => {
     id: 'T1',
     title: 'x',
     description: '',
+    request: null,
     doneWhen: '',
     limits: '',
     budget: 'medio',
