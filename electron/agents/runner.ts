@@ -93,7 +93,7 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
 
     const child = spawn(command, args, {
       cwd,
-      env: options.env ?? process.env,
+      env: options.env ?? cliEnv(process.env),
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -211,4 +211,25 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
 function lastLine(text: string): string {
   const lines = text.trim().split('\n');
   return (lines[lines.length - 1] ?? '').slice(0, 500);
+}
+
+/**
+ * Las variables con las que Claude Code marca una sesión suya. Si la app se
+ * abre desde una terminal de Claude Code, el CLI del alumno las heredaría y se
+ * creería una sesión anidada (y le negaría herramientas): se quitan.
+ */
+const NESTED_SESSION = [
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'CLAUDE_CODE_SESSION_ID',
+  'CLAUDE_CODE_SSE_PORT',
+];
+
+export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      // El control remoto de la app de Claude pone también CLAUDE_CODE_BRIDGE_*.
+      ([name]) => !NESTED_SESSION.includes(name) && !name.startsWith('CLAUDE_CODE_BRIDGE_'),
+    ),
+  );
 }

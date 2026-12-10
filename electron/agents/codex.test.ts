@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codexArgs, createCodexParser } from './codex';
+import { codexArgs, createCodexParser, shellScript } from './codex';
 
 const CWD = '/tmp/aula/T1';
 
@@ -123,5 +123,15 @@ describe('Codex y sus avisos de paso', () => {
     expect(parser.feed({ type: 'turn.failed', error: { message: 'Sin cuota' } })).toEqual([
       { kind: 'aviso', text: 'Sin cuota' },
     ]);
+  });
+});
+
+describe('órdenes de Codex', () => {
+  it('quita el envoltorio del shell con sus comillas, como lo cuenta Codex de verdad', () => {
+    expect(shellScript("/bin/zsh -lc 'npm test'")).toBe('npm test');
+    expect(shellScript('/bin/zsh -lc "git status --short && rg --files"')).toBe(
+      'git status --short && rg --files',
+    );
+    expect(shellScript('bash -lc npm test')).toBe('npm test');
   });
 });

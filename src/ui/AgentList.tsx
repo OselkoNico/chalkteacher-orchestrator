@@ -5,6 +5,7 @@ import { agentLabel, agentModel, lastModel, taskEffort, type CliStatus } from '.
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task, TaskStatus } from '../core/types';
 import { Avatar } from './Avatar';
+import { PHASE_LABELS, taskPhase } from '../core/delivery';
 import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
@@ -399,6 +400,8 @@ function StudentRow({
   const provider = state.providers.find((p) => p.id === agent.providerId);
   const task = state.tasks.find((t) => t.id === agent.currentTaskId);
   const status = agentStatus(state, agent);
+  // En qué anda, deducido de sus herramientas: sin gastar tokens.
+  const phase = task ? taskPhase(task) : null;
   const seen = lastModel(state.tasks, agent.id);
   const model = agentModel(agent, clis, task?.model ?? null, seen);
 
@@ -433,7 +436,15 @@ function StudentRow({
             </span>
           </span>
           <span className={styles.studentSub}>
-            <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
+            <span>
+              <span data-testid="estado-alumno">{AGENT_STATUS_LABELS[status]}</span>
+              {phase && (
+                <span className={styles.phase} data-testid="fase-alumno">
+                  {' '}
+                  · {PHASE_LABELS[phase]}
+                </span>
+              )}
+            </span>
             <span className={styles.detail}>{task ? `${task.id} ${task.title}` : model}</span>
           </span>
           {task?.real && <Spend providerId={agent.providerId} task={task} />}
