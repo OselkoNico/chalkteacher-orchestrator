@@ -2,7 +2,7 @@
   "name": "chalkteacher-orchestrator",
   "private": true,
   "version": "0.1.0",
-  "description": "Chalkteacher: orquestador de agentes de IA con metáfora de aula. App de escritorio con agentes simulados.",
+  "description": "Chalkteacher: orquestador de agentes de IA con metáfora de aula. App de escritorio con alumnos que trabajan con los CLI de Claude Code y Codex.",
   "type": "module",
   "engines": {
     "node": ">=22.12"

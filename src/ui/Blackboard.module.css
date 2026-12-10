@@ -189,8 +189,7 @@
   background: var(--tiza-amarilla);
 }
 
-.card button,
-.add-provider button {
+.card button {
   align-self: flex-start;
   padding: 1px 12px;
   border: 1.5px dashed rgb(241 239 227 / 60%);
@@ -199,8 +198,7 @@
   font-size: 14px;
 }
 
-.card button:hover,
-.add-provider button:hover {
+.card button:hover {
   border-style: solid;
   background: rgb(255 255 255 / 6%);
 }
@@ -218,26 +216,6 @@
   opacity: 0.85;
   transform: rotate(-1deg);
   transform-origin: left;
-}
-
-.add-provider {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 16px;
-  font-size: 15px;
-  opacity: 0.85;
-}
-
-.add-provider input {
-  margin-left: 6px;
-  border: 0;
-  border-bottom: 1.5px solid rgb(241 239 227 / 50%);
-  border-radius: 0;
-  background: transparent;
-  font-family: var(--letra-tiza);
-  font-size: 15px;
 }
 
 .card[data-clicable] {

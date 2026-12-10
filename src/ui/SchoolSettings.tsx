@@ -73,7 +73,7 @@ export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }:
           </div>
         )}
 
-        <h4 className={styles.section}>Consumo de los alumnos reales</h4>
+        <h4 className={styles.section}>Consumo de los alumnos</h4>
         <p className={styles.note}>
           En esta aula. «Tarea» son los tokens nuevos de entrada más los de salida; «caché», los que
           el modelo relee de su caché, que cuestan mucho menos. El coste es el que estima el CLI:
@@ -92,9 +92,7 @@ export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }:
           <tbody>
             {state.providers.map((provider) => {
               const totals = usageTotals(
-                state.tasks
-                  .filter((t) => t.real && t.providerId === provider.id)
-                  .map((t) => t.usage),
+                state.tasks.filter((t) => t.providerId === provider.id).map((t) => t.usage),
               );
               return (
                 <tr key={provider.id}>
@@ -149,8 +147,7 @@ export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }:
 
         <h4 className={styles.section}>CLI instalados</h4>
         <p className={styles.note}>
-          Los alumnos y el profesor reales usan los CLI oficiales de tu ordenador, con tu
-          suscripción.
+          Los alumnos y el profesor usan los CLI oficiales de tu ordenador, con tu suscripción.
         </p>
         {clis ? (
           <table className={styles.table} data-testid="versiones-cli">

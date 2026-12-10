@@ -2,8 +2,8 @@ import type { Classroom } from '../useClassroom';
 import styles from './TopBar.module.css';
 
 /**
- * Barra de arriba: la marca y los mandos de toda la clase. Pausar y reiniciar
- * viven aquí porque afectan a todos, no solo al profesor.
+ * Barra de arriba: la marca y los mandos de toda la clase. Pausar vive aquí
+ * porque afecta a todos, no solo al profesor.
  */
 export function TopBar({
   classroom,
@@ -15,7 +15,7 @@ export function TopBar({
   schoolOpen?: boolean;
   onSchool?: () => void;
 }) {
-  const { paused, setPaused, reset } = classroom;
+  const { paused, setPaused } = classroom;
   return (
     <header className={styles.top}>
       <h1 className={styles.brand}>
@@ -42,9 +42,6 @@ export function TopBar({
         >
           <span className={styles.led} aria-hidden="true" />
           {paused ? 'Clase en pausa · ▶ Reanudar' : 'Clase en marcha · ⏸ Pausar'}
-        </button>
-        <button type="button" className={styles.chip} onClick={reset} title="Reiniciar demo">
-          ↺ Reiniciar
         </button>
         {onSchool && (
           <button

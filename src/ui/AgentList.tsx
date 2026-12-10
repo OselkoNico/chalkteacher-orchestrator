@@ -19,7 +19,7 @@ interface Props {
   onSelect: (view: View) => void;
   /** Los alumnos reales: el modelo de cada CLI y el proyecto donde trabajan. */
   real?: RealAgents;
-  /** El profesor de este proyecto. Sin él (la demo), el búho de siempre. */
+  /** El profesor de este proyecto. Sin contratar todavía, el búho de siempre. */
   teacher?: { animal: TeacherAnimal } | null;
   /** Si se puede ajustar el profesor (en la app, con proyecto). */
   canConfigure?: boolean;
@@ -430,10 +430,7 @@ function StudentRow({
         <span className={styles.body}>
           <span className={styles.nameRow}>
             <span>{agent.name}</span>
-            <span className={styles.provider} data-real={agent.real}>
-              {provider?.name ?? agent.providerId}
-              {agent.real && ' · real'}
-            </span>
+            <span className={styles.provider}>{provider?.name ?? agent.providerId}</span>
           </span>
           <span className={styles.studentSub}>
             <span>
@@ -447,7 +444,7 @@ function StudentRow({
             </span>
             <span className={styles.detail}>{task ? `${task.id} ${task.title}` : model}</span>
           </span>
-          {task?.real && <Spend providerId={agent.providerId} task={task} />}
+          {task && <Spend providerId={agent.providerId} task={task} />}
         </span>
         {task && <Ring value={task.progress} />}
       </button>
