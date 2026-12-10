@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { describeCommand, judgeCommand } from './blacklist';
 
 /**
- * Permisos de los alumnos reales. No se pregunta por todo (lo que no le gusta
- * de Orca): leer, editar dentro de su carpeta, pasar las pruebas y mirar git
+ * Permisos de los alumnos reales. No se pregunta por todo:
+ * leer, editar dentro de su carpeta, pasar las pruebas y mirar git
  * lo hacen solos. Solo se para y pregunta lo que tiene riesgo: instalar
  * dependencias, usar la red o tocar algo fuera de su carpeta. Y hay un suelo
- * fijo (como en Hermes), la lista negra de blacklist.ts, que no se ofrece
+ * fijo, la lista negra de blacklist.ts, que no se ofrece
  * nunca, ni aunque lo pida.
  * La petición va a su sesión, a su ficha y al panel, nunca al chat del profesor.
  */

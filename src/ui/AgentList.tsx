@@ -32,7 +32,7 @@ interface Props {
 }
 
 /**
- * Barra lateral, como en Orca o Hermes: el profesor siempre el primero; debajo,
+ * Barra lateral: el profesor siempre el primero; debajo,
  * la pizarra en miniatura y los alumnos en el orden del array, que nunca se
  * reordena.
  */

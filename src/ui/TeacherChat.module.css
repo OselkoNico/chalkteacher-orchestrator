@@ -1,4 +1,4 @@
-/* Como en Hermes: el chat llena el centro y el texto va en una columna de lectura. */
+/* El chat llena el centro y el texto va en una columna de lectura. */
 .chat {
   height: 100%;
   min-height: 0;

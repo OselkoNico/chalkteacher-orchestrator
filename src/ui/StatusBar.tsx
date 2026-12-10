@@ -5,8 +5,8 @@ import { LimitChips } from './Limits';
 import styles from './StatusBar.module.css';
 
 /**
- * Barra de estado de abajo, como en Hermes o VS Code. Con la app, también tus
- * límites de 5 horas de cada IA (y el semanal al pulsar), como en Orca.
+ * Barra de estado de abajo. Con la app, también tus
+ * límites de 5 horas de cada IA (y el semanal al pulsar).
  */
 export function StatusBar({
   state,

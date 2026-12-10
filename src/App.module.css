@@ -22,7 +22,7 @@
   color: var(--texto);
 }
 
-/* Tres zonas, como en Orca y Hermes: barra, centro y panel. */
+/* Tres zonas: barra, centro y panel. */
 .main {
   min-height: 0;
   display: grid;

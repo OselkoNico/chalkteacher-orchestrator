@@ -35,7 +35,7 @@ interface Props {
 }
 
 /**
- * En la barra de abajo, como en Orca: cuánto llevas del límite de 5 horas de
+ * En la barra de abajo: cuánto llevas del límite de 5 horas de
  * cada IA. Al pulsar una se despliega también el semanal, con su reinicio.
  * Avisa al 80 % y al 95 %.
  */

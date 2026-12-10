@@ -5,7 +5,7 @@
   gap: 9px;
 }
 
-/* La caja de escribir flota sobre el fondo, como en Hermes o Linear. */
+/* La caja de escribir flota sobre el fondo. */
 .composer {
   display: flex;
   flex-direction: column;

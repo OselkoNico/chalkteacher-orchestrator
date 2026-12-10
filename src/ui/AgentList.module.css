@@ -255,7 +255,7 @@
   color: var(--tiza-azul);
 }
 
-/* Cuatro estados, como en Orca: trabajando, para revisar, esperando y libre. */
+/* Cuatro estados: trabajando, para revisar, esperando y libre. */
 .dot {
   position: absolute;
   right: -2px;

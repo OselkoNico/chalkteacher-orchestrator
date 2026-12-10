@@ -22,7 +22,7 @@ import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
 /**
- * Disposición al estilo de Orca y Hermes: barra de arriba con los mandos de la
+ * Disposición: barra de arriba con los mandos de la
  * clase, barra lateral con los agentes, el centro para la conversación (lo
  * principal), un panel estrecho del proyecto que se puede ocultar y una barra
  * de estado abajo. La pizarra ocupa todo el centro y pliega el panel.
