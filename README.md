@@ -1,234 +1,236 @@
 # Chalkteacher
 
-Orquestador de agentes de IA para escritorio, con la metáfora de un aula:
+A desktop orchestrator for AI coding agents, built around a classroom metaphor.
 
-La pantalla se reparte en tres zonas:
+The screen is split into three areas:
 
-- **Barra lateral.** El profesor (Profesor Búho, la mascota orquestadora) va siempre el primero, con la pizarra y los mandos de la clase. Debajo, los alumnos (Claude, Codex…), cada uno en su pupitre fijo, que nunca se reordena, con un punto que dice si trabaja o está libre.
-- **Centro, lo principal.** El chat con el profesor. Las tareas se preparan hablando con él: le cuentas qué quieres y prepara contigo la ficha (qué hay que hacer, cuándo está terminada y quién la hace). Al pulsar un alumno ves, en solo lectura, lo que está haciendo su CLI: lo que dice, las herramientas que usa y los archivos que edita. La pizarra, con una sección por IA, también se abre aquí.
-- **Panel del proyecto**, estrecho y ocultable: archivos tocados, tareas en marcha, revisiones con su botón «Aprobar» y el historial de toda la clase. En el chat solo hay conversación: los avisos van aquí y a la pizarra.
+- **Sidebar.** The teacher (Professor Owl, the orchestrator mascot) always sits at the top, together with the blackboard and the class controls. Below are the students (Claude, Codex…), each at a fixed desk that never gets reordered, with a dot showing whether they are working or free.
+- **Center, the main area.** The chat with the teacher. Tasks are planned by talking to them: you explain what you want and the teacher drafts the task card with you (what needs doing, when it counts as done and who does it). Clicking a student shows, read-only, what their CLI is doing: what it says, the tools it uses and the files it edits. The blackboard, with one section per AI, also opens here.
+- **Project panel**, narrow and collapsible: touched files, running tasks, reviews with their "Approve" button and the history of the whole class. The chat holds only conversation: notifications go here and to the blackboard.
 
-Todo es real: los alumnos trabajan con los CLI oficiales de Claude Code y Codex, y el profesor piensa con el que elijas. No hay modo demo.
+Everything is real: the students work through the official Claude Code and Codex CLIs, and the teacher thinks with whichever one you pick. There is no demo mode.
 
-## Cómo se ve
+> The app's interface is currently in Spanish. Button and screen names in this README are translated.
 
-| El aula                                                       | La pizarra                                                    | Ajustes de la escuela                                            |
-| ------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ![El aula, con el chat del profesor](docs/capturas/aula.webp) | ![La pizarra, una sección por IA](docs/capturas/pizarra.webp) | ![Ajustes: límites de uso y consumo](docs/capturas/ajustes.webp) |
+## Screenshots
 
-Las capturas enseñan siempre el estado actual: cada PR que cambia algo visible las sustituye en `docs/capturas/`, sin acumular versiones viejas.
+| The classroom                                                      | The blackboard                                                    | School settings                                                       |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| ![The classroom, with the teacher's chat](docs/capturas/aula.webp) | ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![Settings: usage limits and consumption](docs/capturas/ajustes.webp) |
 
-## Cómo arrancarla
+The screenshots always show the current state: every PR that changes something visible replaces them in `docs/capturas/`, without keeping old versions.
 
-Necesitas Node.js 24 LTS (con `nvm use` se coge del archivo `.nvmrc`).
+## Getting started
+
+You need Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`).
 
 ```bash
 npm ci
 npm run app
 ```
 
-Necesitas también los CLI de [Codex](https://github.com/openai/codex) y [Claude Code](https://docs.anthropic.com/claude-code) instalados y con la sesión iniciada. La app arranca con el aula vacía: eliges el proyecto en la barra lateral, contratas a su profesor y le cuentas qué quieres hacer.
+You also need the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs installed and signed in. The app starts with an empty classroom: pick the project in the sidebar, hire its teacher and tell them what you want to build.
 
-`npm run dev` abre solo la interfaz en el navegador; sin la app de escritorio no hay CLI que lanzar, así que únicamente explica cómo abrirla.
+`npm run dev` opens only the interface in the browser. Without the desktop app there is no CLI to launch, so it just explains how to open the app.
 
-## Cómo se reparte el trabajo
+## How work is distributed
 
-Dos tareas independientes avanzan **a la vez**; una que depende de otra queda **bloqueada** y no despierta a nadie hasta que apruebas la primera; una **idea** espera en el baúl hasta que la activas; y una **programada** pasa a la pizarra a su hora o cuando termina la tarea a la que espera. Cuando un alumno entrega, la tarea pasa a **En revisión** y espera a que la apruebes.
+Two independent tasks run **in parallel**; a task that depends on another stays **blocked** and wakes nobody until you approve the first one; an **idea** waits in the idea chest until you activate it; and a **scheduled** task moves to the blackboard at its time or when the task it waits for finishes. When a student delivers, the task moves to **In review** and waits for your approval.
 
-Estados de una tarea: idea, programada, lista, en marcha, bloqueada, en revisión y terminada.
+Task states: idea, scheduled, ready, in progress, blocked, in review and done.
 
-## Cómo está organizado
+## Project structure
 
 ```
 src/
-  core/            ← el motor, sin React. Aquí está toda la lógica.
-    types.ts       ← tipos y esquemas de Zod (validan lo que entra)
-    engine.ts      ← el reparto: quién coge qué y por qué algo espera
-    classroom.ts   ← el aula vacía con la que arranca la app
-    teacherBrain.ts ← el profesor: su encargo, sus fichas y lo que se valida
-    localCommands.ts ← lo que el chat contesta con código, sin gastar tokens
-    live.ts        ← lo que cuentan los alumnos y el encargo que reciben
-    legacy.ts      ← limpia las aulas guardadas cuando había modo demo
-    fixtures/      ← datos de prueba para los tests (nunca llegan a la app)
-    *.test.ts      ← pruebas del motor y del profesor (Vitest)
-  useClassroom.ts  ← une el motor con React, mueve el reloj y guarda el chat
-  useRealAgents.ts ← lanza el CLI de cada alumno y recoge lo que cuenta
-  ui/              ← componentes y estilos (CSS Modules)
+  core/            ← the engine, no React. All the logic lives here.
+    types.ts       ← types and Zod schemas (they validate all input)
+    engine.ts      ← task distribution: who takes what and why something waits
+    classroom.ts   ← the empty classroom the app starts with
+    teacherBrain.ts ← the teacher: their brief, their task cards and what gets validated
+    localCommands.ts ← what the chat answers with plain code, spending no tokens
+    live.ts        ← what students report and the brief they receive
+    legacy.ts      ← cleans up classrooms saved back when there was a demo mode
+    fixtures/      ← test data (never reaches the app)
+    *.test.ts      ← engine and teacher tests (Vitest)
+  useClassroom.ts  ← connects the engine to React, drives the clock and saves the chat
+  useRealAgents.ts ← launches each student's CLI and collects what it reports
+  ui/              ← components and styles (CSS Modules)
 electron/
-  main.ts          ← proceso principal: ventana, IPC y SQLite
-  agents/          ← los alumnos: CLI de Codex y Claude Code, git y worktrees
-e2e/               ← pruebas de navegador (Playwright)
-  fixtures/bridge.ts ← un puente de escritorio de mentira, solo para las pruebas
+  main.ts          ← main process: window, IPC and SQLite
+  agents/          ← the students: Codex and Claude Code CLIs, git and worktrees
+e2e/               ← browser tests (Playwright)
+  fixtures/bridge.ts ← a fake desktop bridge, for tests only
 ```
 
-**Los alumnos falsos solo existen en las pruebas**, para que corran sin gastar tokens: los tests de `electron/agents/` usan CLI de mentira (`electron/agents/fixtures/`), los del motor un aula de prueba (`src/core/fixtures/`) y los de navegador inyectan el puente de `e2e/fixtures/bridge.ts` antes de cargar la página. Ninguno se puede activar desde la app.
+**Fake students only exist in tests**, so the suite runs without spending tokens: the `electron/agents/` tests use fake CLIs (`electron/agents/fixtures/`), the engine tests use a test classroom (`src/core/fixtures/`) and the browser tests inject the bridge from `e2e/fixtures/bridge.ts` before loading the page. None of them can be enabled from the app.
 
-El motor es una función pura `reducer(estado, acción) → estado nuevo`. **El reparto lo hace este código, no un modelo**: así esperar no gasta llamadas ni tokens. Las reglas, recorriendo las tareas en orden de creación:
+The engine is a pure function `reducer(state, action) → new state`. **Tasks are distributed by this code, not by a model**, so waiting costs no calls and no tokens. The rules, walking through tasks in creation order:
 
-1. Si depende de una tarea que no está terminada → bloqueada.
-2. Si otra tarea en marcha usa la misma zona del proyecto → bloqueada (las tareas de la misma zona van en secuencia).
-3. Si tiene alumno asignado y está libre → la coge él. Si no tiene, la coge el primer alumno libre de su IA, en orden de pupitre.
+1. If it depends on a task that isn't done → blocked.
+2. If another running task uses the same area of the project → blocked (tasks in the same area run in sequence).
+3. If it has an assigned student who is free → that student takes it. Otherwise, the first free student of its AI takes it, in desk order.
 
-## App de escritorio
+## Desktop app
 
-`npm run app` abre Chalkteacher como app de Mac (Electron). El aula se guarda en SQLite, en la carpeta de datos de la app, y se recupera al reabrir. `npm run package` deja la app compilada en `out/`.
+`npm run app` opens Chalkteacher as a Mac app (Electron). The classroom is saved in SQLite, in the app's data folder, and restored on reopen. `npm run package` puts the built app in `out/`.
 
-Medidas de seguridad de la ventana: sandbox, aislamiento de contexto y sin Node; la interfaz se sirve por `app://aula`, no por `file://`; no se abren ventanas nuevas ni se navega fuera; no se conceden permisos; el IPC tiene una lista cerrada de canales (aula, repositorio, CLI y alumnos reales), que solo acepta la propia interfaz y que validan todo con Zod; y los fusibles de Electron desactivan `RunAsNode`, `NODE_OPTIONS` y el inspector, y exigen cargar la app desde su `asar` con comprobación de integridad.
+Window security measures: sandbox, context isolation and no Node; the interface is served over `app://aula`, not `file://`; no new windows are opened and no external navigation is allowed; no permissions are granted; IPC uses a closed list of channels (classroom, repository, CLI and real students) that only the app's own interface can call and that validate everything with Zod; and Electron fuses disable `RunAsNode`, `NODE_OPTIONS` and the inspector, and require loading the app from its `asar` with integrity checks.
 
-## Los alumnos
+## The students
 
-Los alumnos hacen sus tareas con el CLI oficial de su IA, en tu ordenador y con la sesión que ya tengas iniciada en ese CLI (tu suscripción). La app no lee, guarda ni toca credenciales: solo lanza el programa, como harías tú en la terminal.
+Students do their tasks with the official CLI of their AI, on your computer and with the session you already have signed in to that CLI (your subscription). The app never reads, stores or touches credentials: it only launches the program, just as you would in a terminal.
 
-| IA     | Cómo se lanza                                                                                                          | Qué puede hacer sin preguntar                                                               |
-| ------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Codex  | `codex exec --json --sandbox workspace-write -c model_reasoning_effort=… -`                                            | Escribir dentro de la carpeta de la tarea. Sin red. Lo demás falla o lo pide al terminar.   |
-| Claude | `claude -p --output-format stream-json --verbose --permission-mode acceptEdits --permission-prompts none --settings …` | Editar archivos, pasar las pruebas (`npm test`, `npm run`) y mirar git. Sin commit ni push. |
+| AI     | How it is launched                                                                                                     | What it can do without asking                                                             |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Codex  | `codex exec --json --sandbox workspace-write -c model_reasoning_effort=… -`                                            | Write inside the task folder. No network. Anything else fails or is requested at the end. |
+| Claude | `claude -p --output-format stream-json --verbose --permission-mode acceptEdits --permission-prompts none --settings …` | Edit files, run the tests (`npm test`, `npm run`) and look at git. No commits, no pushes. |
 
-Cómo funciona una tarea:
+How a task works:
 
-1. Eliges el repositorio con **Elegir proyecto…**, en la barra lateral.
-2. Cuando el profesor le da una tarea, la app crea un **worktree** (una copia del repositorio en otra carpeta, dentro de los datos de la app) con la rama de la tarea. Tu copia de trabajo no se toca y dos alumnos nunca se pisan.
-3. El encargo va por la entrada estándar, nunca como argumento, y el CLI se lanza sin shell. Lo que cuenta se ve en vivo en su sesión.
-4. Al terminar, la app junta los cambios reales (`git diff`) y los tokens que dice el CLI. La tarea pasa a **Revisar**, donde ves el resumen, los archivos con `+/−`, el diff completo y el consumo.
-5. **Aprobar y confirmar** hace el commit en la rama de la tarea y quita su carpeta. La rama se queda para que la fusiones tú.
-6. **Pedir cambios** devuelve la tarea al mismo alumno: sigue en su carpeta y en su misma sesión del CLI (`--resume` / `exec resume`) con lo que le pides. Si está ocupado, espera a que se libere. **Descartar** borra su carpeta y su rama sin tocar tu código.
+1. Pick the repository with **Choose project…** in the sidebar.
+2. When the teacher hands out a task, the app creates a **worktree** (a copy of the repository in another folder, inside the app's data) on the task's branch. Your working copy is never touched and two students never step on each other.
+3. The brief goes through standard input, never as an argument, and the CLI is launched without a shell. Its output is shown live in its session.
+4. When it finishes, the app collects the actual changes (`git diff`) and the tokens reported by the CLI. The task moves to **Review**, where you see the summary, the files with `+/−`, the full diff and the token usage.
+5. **Approve and commit** commits on the task's branch and removes its folder. The branch stays so you can merge it yourself.
+6. **Request changes** sends the task back to the same student: they keep working in the same folder and the same CLI session (`--resume` / `exec resume`) with your feedback. If they are busy, the task waits until they are free. **Discard** deletes their folder and branch without touching your code.
 
-### Avisos en el chat del profesor
+### Notifications in the teacher's chat
 
-Los permisos pendientes, las entregas para revisar, los fallos y los permisos denegados salen también en el chat del profesor como tarjetas pequeñas (`src/core/notices.ts`, `src/ui/NoticeCard.tsx`). Las pinta la app con el estado del aula: el modelo no las ve y no gastan tokens. Las de permiso llevan los mismos botones que **Revisar** (Aprobar, Denegar y Otra instrucción). Al responder, cada aviso se pliega en una línea; los que llegan seguidos, sin conversación entre medias, se juntan en la misma tarjeta. Desde otra vista, el retrato del profesor enseña cuántos avisos esperan.
+Pending permissions, deliveries to review, failures and denied permissions also show up in the teacher's chat as small cards (`src/core/notices.ts`, `src/ui/NoticeCard.tsx`). The app renders them from the classroom state: the model never sees them and they cost no tokens. Permission cards have the same buttons as **Review** (Approve, Deny and Other instruction). Once answered, each notification collapses into a single line; notifications that arrive back to back, with no conversation in between, are grouped into the same card. From any other view, the teacher's portrait shows how many notifications are waiting.
 
-El profesor solo recibe un resumen corto de cada tarea (unas 200 palabras, con los archivos y el informe del alumno recortado) cuando le preguntas por ella o tienes que decidir («¿cómo va?», «¿qué opinas de T3?»). Nunca el registro entero del alumno.
+The teacher only receives a short summary of each task (about 200 words, with the files and a trimmed student report) when you ask about it or have to decide ("how's it going?", "what do you think of T3?"). Never the student's full log.
 
-Si falla (sin sesión, sin cuota, se para a mano o pasa de 30 minutos), la tarea vuelve a ideas con el motivo y se puede reintentar. Si cierras la app con una tarea real en marcha, al reabrir vuelve a ideas en vez de relanzarse sola.
+If a task fails (no session, no quota, stopped by hand or over 30 minutes), it goes back to ideas with the reason and can be retried. If you close the app with a real task running, it goes back to ideas on reopen instead of relaunching on its own.
 
-**Ojo:** sin `--bare`, Claude Code carga los hooks y servidores MCP que tenga el repositorio. Usa Chalkteacher solo en repositorios tuyos.
+**Heads up:** without `--bare`, Claude Code loads any hooks and MCP servers the repository has. Only use Chalkteacher on your own repositories.
 
-Un aula guardada por una versión con modo demo se limpia al abrirla (`src/core/legacy.ts`): se quitan las tareas simuladas y las del aula de ejemplo, y las tuyas que aún no habían empezado van al baúl de ideas, para que ningún CLI arranque sin que lo actives.
+A classroom saved by a version with demo mode is cleaned up when opened (`src/core/legacy.ts`): simulated tasks and those from the sample classroom are removed, and your own tasks that hadn't started yet go to the idea chest, so no CLI starts without you activating it.
 
-### Permisos y lista negra
+### Permissions and blacklist
 
-Lo decide la app con reglas fijas (`src/core/blacklist.ts`), no el modelo. Tres respuestas:
+The app decides with fixed rules (`src/core/blacklist.ts`), not the model. There are three possible answers:
 
-- **Prohibido, siempre** (ni se ofrece aprobarlo): `sudo`, `git push`/`commit`/`reset --hard`/cambiar o borrar ramas, publicar paquetes, instalar para todo el ordenador, borrar, mover o escribir fuera de su carpeta, tocar `.zshrc` u otros archivos tuyos, secretos (`.env`, `~/.ssh`, claves, el llavero, la sesión de las IAs), `.git` por dentro y los ganchos que se ejecutan al confirmar (`.husky`), conectarse a otras máquinas, cambiar la configuración del Mac y ejecutar algo descargado (`curl … | sh`). Se mira dentro de `&&`, `$(…)`, `bash -c "…"` y de los scripts de `package.json` (`npm run deploy` no esconde un `git push`).
-- **Pregunta**: instalar cualquier cosa, descargar de internet, leer fuera de su carpeta, borrar carpetas enteras, arrancar un servidor o dejar procesos en segundo plano (para no chocar con tus puertos), cambiar un archivo que otra tarea en marcha ya está cambiando y pasarse del presupuesto de tokens de su tarea.
-- **Libre**: lo demás, dentro de su carpeta.
+- **Always forbidden** (approval isn't even offered): `sudo`, `git push`/`commit`/`reset --hard`/switching or deleting branches, publishing packages, global installs, deleting, moving or writing outside its folder, touching `.zshrc` or other personal files, secrets (`.env`, `~/.ssh`, keys, the keychain, the AI CLIs' sessions), the inside of `.git` and the hooks that run on commit (`.husky`), connecting to other machines, changing Mac settings and running downloaded code (`curl … | sh`). The check looks inside `&&`, `$(…)`, `bash -c "…"` and `package.json` scripts (`npm run deploy` can't hide a `git push`).
+- **Ask**: installing anything, downloading from the internet, reading outside its folder, deleting whole folders, starting a server or leaving background processes (so they don't clash with your ports), changing a file another running task is already changing, and going over the task's token budget.
+- **Allowed**: everything else, inside its folder.
 
-La petición dice **qué quiere hacer en claro** («Instalar zod con npm»), **para qué** (en palabras del alumno) y, debajo, la orden exacta. Sale en su sesión, en su ficha de la pizarra y en el panel; **nunca en el chat del profesor**.
+The request states **what it wants to do in plain words** ("Install zod with npm"), **why** (in the student's words) and, below, the exact command. It shows up in the student's session, on its card on the blackboard and in the panel; **never in the teacher's chat**.
 
-Cómo se aplica:
+How it is enforced:
 
-| IA     | Cómo se frena                                                                                                                                                                                                                                                                                                       |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude | Antes de cada herramienta, Claude Code llama al **guardia** de la app (`electron/agents/guard.ts`, un hook `PreToolUse` que solo escucha en 127.0.0.1 con una clave por tarea). Lo prohibido se niega; lo que pregunta **espera tu respuesta en vivo**, sin parar al alumno. Si el guardia no contesta, se bloquea. |
-| Codex  | Su sandbox (sin red, solo escribe en su carpeta) y un **vigilante** que lee cada orden al empezar y para el CLI en el acto si es de la lista negra. Codex no se puede pausar a mitad: pide con la línea `PERMISO` al terminar su turno.                                                                             |
+| AI     | How it is stopped                                                                                                                                                                                                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude | Before every tool call, Claude Code calls the app's **guard** (`electron/agents/guard.ts`, a `PreToolUse` hook that only listens on 127.0.0.1 with a per-task key). Forbidden actions are denied; actions that need asking **wait for your answer live**, without stopping the student. If the guard doesn't answer, the action is blocked. |
+| Codex  | Its sandbox (no network, writes only to its folder) plus a **watcher** that reads each command as it starts and kills the CLI on the spot if it is blacklisted. Codex can't be paused mid-turn: it asks with a `PERMISO` line at the end of its turn.                                                                                       |
 
-- Lo que apruebas al final de un turno **lo ejecuta la app**, exactamente esa orden y sin shell; luego el alumno sigue su sesión sin red. Aprobar `npm ci` ya no le abre la red para todo el turno.
-- El vigilante también va detrás de Claude: si algo prohibido aparece y el guardia no lo negó, para el CLI.
-- El commit al aprobar va con `--no-verify`, para que no se ejecuten ganchos que haya cambiado un alumno.
-- **Trabajando en el propio Chalkteacher**: los alumnos cambian una copia en su carpeta, no la app que los vigila. Si una entrega toca la lista negra o los permisos, la revisión lo avisa en rojo.
-- Presupuesto por turno, sin contar caché: 150 mil tokens («poco»), 500 mil («normal») y 1,5 M («mucho»). Con Claude se controla en vivo; Codex solo cuenta los tokens al final de cada turno.
+- Whatever you approve at the end of a turn **is run by the app**, exactly that command and without a shell; then the student continues its session without network. Approving `npm ci` no longer opens the network for the whole turn.
+- The watcher also runs behind Claude: if something forbidden shows up and the guard didn't deny it, it kills the CLI.
+- The commit on approval uses `--no-verify`, so no hooks a student may have changed get run.
+- **Working on Chalkteacher itself**: students change a copy in their own folder, not the app that is watching them. If a delivery touches the blacklist or the permissions, the review flags it in red.
+- Budget per turn, excluding cache: 150k tokens ("low"), 500k ("normal") and 1.5M ("high"). With Claude it is enforced live; Codex only reports tokens at the end of each turn.
 
-#### Niveles y reglas
+#### Levels and rules
 
-Encima de la lista negra (que manda siempre), cada proyecto tiene un **nivel de permisos**, en la pestaña Proyecto (`src/core/policy.ts`):
+On top of the blacklist (which always wins), each project has a **permission level**, in the Project tab (`src/core/policy.ts`):
 
-| Nivel               | Qué aprueba solo                                                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Estricto            | Nada: te pregunta todo lo que tenga riesgo, aunque tengas reglas.                                                                  |
-| Smart (por defecto) | Lo de poco riesgo (instalar lo que el proyecto ya pide: `npm ci`, `pnpm install` a secas; `git fetch`) y lo que cubren tus reglas. |
-| Confiado            | Casi todo. Sigue preguntando borrar carpetas, órdenes encadenadas, cambiar un archivo de otra tarea y pasarse del presupuesto.     |
+| Level           | What it approves on its own                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Strict          | Nothing: it asks about everything risky, even if you have rules.                                                                        |
+| Smart (default) | Low-risk actions (installing what the project already requires: plain `npm ci`, `pnpm install`; `git fetch`) and what your rules cover. |
+| Trusting        | Almost everything. It still asks before deleting folders, chained commands, changing another task's file and going over budget.         |
 
-- **Reglas propuestas**: si apruebas lo mismo dos veces (por ejemplo, instalar paquetes con npm, o leer en una misma carpeta de fuera), en Revisar sale «Te propongo una regla» con **Crear regla** o **Seguir preguntando** (y ya no se vuelve a proponer). Las reglas se ven y se quitan en Proyecto.
-- Qué cubre una regla: instalar con un gestor (`instalar:npm`), una máquina de internet (`red:github.com`), un subcomando de git, una carpeta para leer (y las de dentro; nunca `/` ni tu carpeta personal entera) o una orden exacta (borrar, servidores).
-- Una regla nunca cubre una orden compuesta (`&&`, `;`, tuberías, `$(…)`, redirecciones, variables, `bash -c`), para que no se cuele nada pegado detrás. Pisar a otra tarea y el presupuesto no admiten reglas.
-- Lo que se aprueba solo queda en el historial con el motivo («nivel Smart» o «tu regla …»).
+- **Suggested rules**: if you approve the same thing twice (for example, installing packages with npm, or reading in the same outside folder), Review shows "I suggest a rule" with **Create rule** or **Keep asking** (and it won't be suggested again). Rules are listed and removed in the Project tab.
+- What a rule can cover: installing with a package manager (`instalar:npm`), an internet host (`red:github.com`), a git subcommand, a folder to read (and its subfolders; never `/` or your whole home folder) or an exact command (deleting, servers).
+- A rule never covers a compound command (`&&`, `;`, pipes, `$(…)`, redirections, variables, `bash -c`), so nothing can sneak in after it. Stepping on another task and the budget can't be covered by rules.
+- Anything approved automatically is logged in the history with the reason ("Smart level" or "your rule …").
 
-### Probarlo en tu Mac
+### Trying it on your Mac
 
 ```bash
 npm ci
-codex --version && claude --version   # los dos instalados y con la sesión iniciada
-mkdir -p ~/tmp/aula-prueba && cd ~/tmp/aula-prueba && git init && echo "export const saludo = 'hola';" > saludo.ts && git add -A && git commit -m inicio
+codex --version && claude --version   # both installed and signed in
+mkdir -p ~/tmp/classroom-test && cd ~/tmp/classroom-test && git init && echo "export const greeting = 'hi';" > greeting.ts && git add -A && git commit -m init
 cd - && npm run app
 ```
 
-Elige `~/tmp/aula-prueba` como repositorio, contrata al profesor y pídele una tarea para Codex, por ejemplo «que saludo.ts diga hola, Osel». Para probar Claude Code, pídele otra para Claude.
+Choose `~/tmp/classroom-test` as the repository, hire the teacher and ask for a task for Codex, for example "make greeting.ts say hello, Osel". To try Claude Code, ask for another one for Claude.
 
-## El profesor
+## The teacher
 
-En la app de escritorio eres **el director de la escuela** y **cada proyecto tiene su profesor**. Al elegir un proyecto sin profesor, lo contratas: eliges su animal (todos dibujados a tiza; nunca uno de los alumnos), la IA con la que piensa (Claude Code o Codex), el modelo de la lista de esa IA y el esfuerzo. Por defecto se propone Claude con Opus y esfuerzo medio, porque el profesor planifica y los alumnos ejecutan con modelos más baratos. Su animal, su IA, su modelo y su esfuerzo se cambian con la **rueda de ajustes** de su recuadro en la barra lateral (solo se ofrecen los animales libres: ni alumnos ni profesores de otros proyectos; cambiar de animal empieza el chat de nuevo y la memoria se queda); sin profesor, el recuadro es un cartel de «Se busca profesor».
+In the desktop app you are **the school principal** and **each project has its own teacher**. When you pick a project without a teacher, you hire one: you choose their animal (all drawn in chalk; never one of the students'), the AI they think with (Claude Code or Codex), the model from that AI's list and the effort level. The default suggestion is Claude with Opus and medium effort, because the teacher plans while the students execute with cheaper models. Their animal, AI, model and effort can be changed from the **settings wheel** on their card in the sidebar (only free animals are offered: neither students' nor other projects' teachers'; changing the animal restarts the chat and keeps the memory). Without a teacher, the card becomes a "Teacher wanted" poster.
 
-El proyecto va en el mismo recuadro, bajo una línea. **Trasladar al profesor** (al pasar el ratón: «Cambiar de proyecto») lo lleva a otra carpeta: solo si no hay tareas en marcha ni por revisar (si las hay, dice cuáles). La pizarra y la memoria del proyecto que deja se guardan y vuelven cuando regresas; en el nuevo se carga su memoria y el chat empieza de nuevo. Si el proyecto nuevo ya tiene profesor, te encuentras con ese.
+The project sits on the same card, under a divider. **Transferring the teacher** (on hover: "Change project") moves them to another folder, but only if there are no running tasks or tasks waiting for review (if there are, it lists them). The blackboard and memory of the project they leave are saved and come back when you return; in the new project its memory is loaded and the chat starts fresh. If the new project already has a teacher, you meet that one instead.
 
-La lista de modelos sale de lo que ya saben los CLI: en Codex, `~/.codex/models_cache.json` (los que enseña su selector); en Claude Code, sus alias (`opus`, `sonnet`, `haiku`) y los extra de tu cuenta en `~/.claude.json`. Solo se leen nombres, nunca credenciales.
+The model list comes from what the CLIs already know: for Codex, `~/.codex/models_cache.json` (the ones its picker shows); for Claude Code, its aliases (`opus`, `sonnet`, `haiku`) plus any extra ones for your account in `~/.claude.json`. Only names are read, never credentials.
 
-**Memoria del profesor.** Dos capas pequeñas, con tope porque se pagan en cada sesión: cómo trabajas tú (vale para todos los proyectos, 1.500 caracteres) y lo que sabe de este proyecto (2.500). Las guarda la app en SQLite, no la IA: cambiar de IA o de modelo no las pierde. Entran como foto fija al empezar cada conversación (así la caché del prompt sigue valiendo). El profesor apunta solo lo que le pides recordar o dejas claro; si no cabe, avisa y no borra nada. Se ordenan a mano en los mismos ajustes. Los alumnos no la reciben.
+**Teacher memory.** Two small layers, size-capped because they are paid for in every session: how you work (shared across all projects, 1,500 characters) and what the teacher knows about this project (2,500). The app stores them in SQLite, not the AI: switching AI or model doesn't lose them. They go in as a fixed snapshot at the start of each conversation (so the prompt cache stays valid). The teacher only writes down what you ask them to remember or make clear; if it doesn't fit, they say so and delete nothing. You can reorder them by hand in the same settings. Students don't receive it.
 
-Con un repositorio elegido, el profesor lo lee y prepara contigo la ficha de cada tarea (qué hacer, archivos o zona, límites, esfuerzo, criterio de terminado y quién la hace). Cada ficha lleva destino: la **pizarra** (empieza en cuanto haya alguien libre), el **baúl de ideas** o **programada** con fecha y hora. El profesor te lo pregunta o lo propone, y la ficha solo se guarda cuando pulsas su botón («Apuntar en la pizarra», «Guardar en el baúl de ideas» o «Programar…») o dices «sí».
+With a repository selected, the teacher reads it and drafts each task card with you (what to do, files or area, limits, effort, definition of done and who does it). Each card has a destination: the **blackboard** (starts as soon as someone is free), the **idea chest** or **scheduled** for a date and time. The teacher asks you or suggests one, and the card is only saved when you click its button ("Put it on the blackboard", "Save to the idea chest" or "Schedule…") or say "yes".
 
-| IA     | Cómo se lanza                                                                                                                                                    |
+| AI     | How it is launched                                                                                                                                               |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude | `claude -p --model … --effort … --tools Read,Glob,Grep --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --system-prompt … --json-schema …` |
 | Codex  | `codex exec --sandbox read-only -m … -c model_reasoning_effort=… --output-schema … -`                                                                            |
 
-- **Solo lectura**: no edita, no ejecuta órdenes con efectos y no carga MCP. Nunca necesita pedir permiso, así que el chat no se llena de avisos.
-- **Ahorro de tokens**: «¿cómo va?», «aprueba T1», «activa T4» y «¿qué archivos tocan?» los contesta el código, sin modelo. Cada ficha sigue la misma sesión del CLI (`--resume`), así no relee el repositorio en cada mensaje. La confirmación la hace la app, no el modelo. Cada respuesta enseña el modelo y los tokens gastados.
-- **Validado**: contesta en JSON con un esquema fijo; la app lo valida con Zod y el motor vuelve a validar la tarea antes de apuntarla.
+- **Read-only**: it doesn't edit, doesn't run commands with side effects and doesn't load MCP. It never needs to ask for permission, so the chat doesn't fill up with prompts.
+- **Token savings**: "how's it going?", "approve T1", "activate T4" and "which files do they touch?" are answered by code, with no model. Each task card keeps the same CLI session (`--resume`), so it doesn't reread the repository on every message. Confirmation is done by the app, not the model. Every reply shows the model and the tokens spent.
+- **Validated**: it replies in JSON with a fixed schema; the app validates it with Zod and the engine validates the task again before adding it.
 
-## Comandos
+## Commands
 
-| Comando            | Qué hace                                                          |
-| ------------------ | ----------------------------------------------------------------- |
-| `npm run dev`      | Solo la interfaz en el navegador (explica cómo abrir la app)      |
-| `npm test`         | Pruebas del motor y del proceso principal, sin gastar tokens      |
-| `npm run test:e2e` | Pruebas de navegador con el puente de mentira, sin gastar tokens  |
-| `npm run app`      | Abre la app de escritorio                                         |
-| `npm run test:app` | Compila la app y prueba el guardado en SQLite al cerrar y reabrir |
-| `npm run check`    | Tipos, lint, formato y pruebas, como en la CI                     |
+| Command            | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `npm run dev`      | Interface only, in the browser (explains how to open the app)       |
+| `npm test`         | Engine and main process tests, spending no tokens                   |
+| `npm run test:e2e` | Browser tests with the fake bridge, spending no tokens              |
+| `npm run app`      | Opens the desktop app                                               |
+| `npm run test:app` | Builds the app and tests SQLite persistence across close and reopen |
+| `npm run check`    | Types, lint, formatting and tests, same as CI                       |
 
-## Seguridad
+## Security
 
-- TypeScript estricto y validación con Zod de todo lo que entra al motor.
-- Sin HTML crudo (`dangerouslySetInnerHTML` está prohibido por ESLint).
-- La versión compilada lleva una CSP que no deja cargar nada de fuera ni conectarse a ningún sitio.
-- El servidor de desarrollo solo escucha en `127.0.0.1`.
-- Dependencias con versión exacta, `npm audit` en la CI, Dependabot y acciones de GitHub fijadas por commit.
+- Strict TypeScript and Zod validation of everything that enters the engine.
+- No raw HTML (`dangerouslySetInnerHTML` is banned by ESLint).
+- The production build ships a CSP that blocks loading anything external or connecting anywhere.
+- The dev server only listens on `127.0.0.1`.
+- Exact dependency versions, `npm audit` in CI, Dependabot and GitHub Actions pinned by commit.
 
-## Hoja de ruta
+## Roadmap
 
-Se hace en este orden. Cuando un punto se termina, se tacha (~~así~~) y se apunta la PR que lo cerró, para ver de un vistazo qué queda.
+Done in this order. When an item is finished, it is struck through (~~like this~~) along with the PR that closed it, so what's left is visible at a glance.
 
-Ya hecho antes de esta lista: maqueta del aula con agentes falsos, guardado en SQLite, alumnos reales de Codex y Claude Code con worktrees, diffs y consumo, profesor real que lee el repositorio y prepara las fichas contigo, y archivos en el centro con diff y vista dividida.
+Already done before this list: classroom mockup with fake agents, SQLite persistence, real Codex and Claude Code students with worktrees, diffs and token usage, a real teacher that reads the repository and drafts task cards with you, and files in the center view with diff and split view.
 
-### Terminado
+### Done
 
-- ~~**Permisos.** Lista negra que nada puede saltarse, permiso antes de instalar con aprobar o denegar fuera del chat del profesor, niveles Estricto, Smart y Confiado, y reglas propuestas a partir de lo que apruebas.~~ PR 9 a 12. Falta solo probarlo con los CLI reales en el Mac.
-- ~~**Avisos de los alumnos en el chat del profesor, como tarjetas.** Pintadas por la app sin pasar por el modelo, se pliegan al responder y se agrupan. El profesor solo lee un resumen corto por tarea. «Pedir cambios» devuelve la tarea al mismo alumno con su carpeta y su sesión; «Descartar» borra su carpeta.~~ PR 13.
-- ~~**Que ningún alumno pierda trabajo.** Al parar o descartar una tarea se para también todo lo que arrancó el CLI (servidores, tests); una tarea que depende de otra empieza con el trabajo aprobado de esa otra, no desde `HEAD`; el id de sesión del CLI se guarda en cuanto empieza y, si la app se cierra a mitad, al volver ofrece «Reanudar» en su misma carpeta; y avisa antes de salir si hay alumnos trabajando o esperando permiso.~~ PR 15. Falta probarlo con los CLI reales en el Mac.
-- ~~**Consumo y límites por IA.** A la vista: el uso del límite de 5 horas de cada IA en la barra de abajo, y al pulsarlo el semanal, con la hora de reinicio y aviso al 80 % y al 95 %. Los datos salen de lo que cada CLI ya guarda en tu ordenador (el `rate_limit_event` de Claude Code y el `token_count` de las sesiones de Codex); si no hay dato, dice «sin dato» y nunca inventa un número. Leer el consumo no llama a ningún modelo. El consumo total de los alumnos pasa a los Ajustes de la escuela, y cada alumno muestra coste y tokens en vivo.~~ PR 16.
-- ~~**Reparto proporcional, para no gastar tokens en vano**, con las reglas de ODD de base. El profesor no delega lo pequeño y entendido (te da el cambio exacto) y solo parte una tarea con motivo, nunca por tamaño; el encargo al alumno cita literalmente lo que le dijiste al profesor, sin resumirlo; las tareas largas (esfuerzo alto o requisitos largos) llevan una ficha en su carpeta (`.chalkteacher/T<n>.md`, fuera del diff y de la rama) para poder retomarlas; y si la app ve cómo se ejecutan las pruebas, el alumno empieza por la prueba.~~ PR 17.
-- ~~**Entregas más claras.** La marca de «este archivo lo tiene otro alumno» dura hasta que apruebas o descartas su tarea, no solo mientras trabaja (en el panel del proyecto y en el aviso al alumno que lo vaya a tocar, también tras reiniciar la app); en «Revisar», una línea con las pruebas que el alumno ejecutó de verdad en su terminal y cómo salió la última vez (o que no ejecutó ninguna); y la fase de cada alumno (explorando, implementando, comprobando), deducida de sus herramientas sin gastar tokens.~~ PR 18.
-- ~~**Fuera el modo demo.** La app arranca siempre en real, con el aula vacía: sin profesor ni alumnos simulados, sin el interruptor Simulado/Real, sin el botón Reiniciar ni «Añadir otra IA» (creaba alumnos falsos). Los alumnos falsos quedan solo en las pruebas, y las aulas guardadas con la demo se limpian al abrirlas.~~ Rama `chore/quitar-modo-demo`.
+- ~~**Permissions.** A blacklist nothing can bypass, permission before installing with approve or deny outside the teacher's chat, Strict, Smart and Trusting levels, and rules suggested from what you approve.~~ PRs 9 to 12. Only testing with the real CLIs on the Mac remains.
+- ~~**Student notifications in the teacher's chat, as cards.** Rendered by the app without going through the model, collapsed once answered and grouped. The teacher only reads a short summary per task. "Request changes" sends the task back to the same student with their folder and session; "Discard" deletes their folder.~~ PR 13.
+- ~~**No student ever loses work.** Stopping or discarding a task also stops everything the CLI started (servers, tests); a task that depends on another starts from that task's approved work, not from `HEAD`; the CLI session id is saved as soon as it starts and, if the app closes midway, it offers "Resume" in the same folder on return; and it warns before quitting if students are working or waiting for permission.~~ PR 15. Testing with the real CLIs on the Mac remains.
+- ~~**Usage and limits per AI.** Always visible: each AI's 5-hour limit usage in the bottom bar, and the weekly one on click, with reset time and warnings at 80% and 95%. The data comes from what each CLI already stores on your computer (Claude Code's `rate_limit_event` and the `token_count` in Codex sessions); with no data it says "no data" and never makes up a number. Reading usage never calls a model. Total student usage moves to School settings, and each student shows cost and tokens live.~~ PR 16.
+- ~~**Proportional delegation, so no tokens are wasted**, built on ODD rules. The teacher doesn't delegate small, well-understood changes (it gives you the exact change) and only splits a task for a reason, never because of size; the student's brief quotes what you told the teacher verbatim, without summarizing; long tasks (high effort or long requirements) get a notes file in their folder (`.chalkteacher/T<n>.md`, kept out of the diff and the branch) so they can be resumed; and if the app can tell how tests are run, the student starts with the test.~~ PR 17.
+- ~~**Clearer deliveries.** The "another student has this file" marker lasts until you approve or discard their task, not just while they work (in the project panel and in the warning to any student about to touch it, even after restarting the app); in Review, a line with the tests the student actually ran in their terminal and how the last run went (or that they ran none); and each student's phase (exploring, implementing, verifying), inferred from their tools without spending tokens.~~ PR 18.
+- ~~**Demo mode removed.** The app always starts for real, with an empty classroom: no simulated teacher or students, no Simulated/Real switch, no Reset button and no "Add another AI" (it created fake students). Fake students now live only in tests, and classrooms saved with the demo are cleaned up when opened.~~ Branch `chore/quitar-modo-demo`.
 
-### Pendiente, en orden
+### Up next, in order
 
-1. **Modelo y esfuerzo por nivel.** El profesor solo elige el nivel de la tarea (bajo, medio o alto) y una tabla que editas en Ajustes lo traduce, para cada IA, a un modelo y un esfuerzo (por ejemplo, en Claude: bajo, Sonnet con esfuerzo bajo; alto, Opus con esfuerzo alto). Lo traduce la app, sin gastar tokens, y la ficha te lo enseña antes de apuntarla.
-2. **Una ventana que no se atasca.** Medir con 4 o 5 alumnos a la vez y, si hace falta, aplicar sus eventos por lotes. Numerar los eventos y, si la ventana se recarga, pedir el estado de las tareas en marcha sin duplicar nada.
-3. **Historial de sesiones y memoria editable** con tope de tamaño.
-4. **Aulas por proyecto.** Máximo 3 profesores en la barra lateral. «De vacaciones» pone el proyecto en pausa; «jubilar» elimina al profesor con todo lo suyo, siempre con una confirmación que solo tu clic puede dar. Memoria del profesor en dos capas, y aviso al cambiar su IA.
-5. **Chat o terminal por agente.** Puertas de decisión.
-6. **Checkpoints para deshacer.** Comentarios por línea en los diffs que viajan con «Pedir cambios» al mismo alumno, como una lista corta.
-7. **Ver puertos, actualizar los CLI de IA y mantener el ordenador despierto.**
-8. **Automatizaciones y cron.**
-9. **Navegador integrado con selección de zonas.**
-10. **Skills con carga progresiva**, compresión de contexto del profesor, personalidad en Ajustes, dictado por voz, saludo al «director» al abrir y conectar un repositorio de GitHub.
+1. **Model and effort by level.** The teacher only picks the task level (low, medium or high) and a table you edit in Settings maps it, for each AI, to a model and an effort (for example, in Claude: low, Sonnet with low effort; high, Opus with high effort). The app does the mapping, spending no tokens, and the task card shows it before it is added.
+2. **A window that never freezes.** Measure with 4 or 5 students at once and, if needed, apply their events in batches. Number events and, if the window reloads, request the state of running tasks without duplicating anything.
+3. **Session history and editable memory** with a size cap.
+4. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
+5. **Chat or terminal per agent.** Decision gates.
+6. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
+7. **See ports, update the AI CLIs and keep the computer awake.**
+8. **Automations and cron.**
+9. **Built-in browser with area selection.**
+10. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 
-Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan herramientas, GitHub, Linear y Jira, bots de Slack y Telegram, app móvil (primero avisos al móvil por ntfy, después una web privada con Pizarra y Revisar detrás de Tailscale), ejecución remota, plugins y varias claves por proveedor.
+Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, Linear and Jira, Slack and Telegram bots, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
-Mientras tanto: apuntar las decisiones de arquitectura importantes como notas cortas en `docs/adr/`.
+Meanwhile: record important architecture decisions as short notes in `docs/adr/`.
 
-Descartado: pasar a Rust, paneles que el agente dibuja por su cuenta, que un modelo reparta las tareas y los modos sin permisos tipo YOLO.
+Ruled out: moving to Rust, panels the agent draws on its own, letting a model distribute tasks, and permissionless YOLO-style modes.
 
-## Licencia
+## License
 
-© 2026 Osel (OselkoNico). Todos los derechos reservados. El código está publicado para que se pueda ver, pero no se permite copiarlo, modificarlo ni distribuirlo sin permiso.
+© 2026 Osel (OselkoNico). All rights reserved. The code is published so it can be viewed, but copying, modifying or distributing it without permission is not allowed.
