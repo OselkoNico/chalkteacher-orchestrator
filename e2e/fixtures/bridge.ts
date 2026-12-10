@@ -57,7 +57,24 @@ export async function mockBridge(page: Page) {
           total: 2,
           changed: ['src/login.ts'],
         }),
-      openFile: () => Promise.resolve(),
+      // Sin editor elegido, abrir código pregunta con cuál; luego abre siempre ese.
+      openFile: (path: string) => {
+        teacher.push({ openFile: path, editor: localStorage.getItem('editor') });
+        return Promise.resolve({
+          chooseEditor: localStorage.getItem('editor')
+            ? null
+            : ['Zed', 'Visual Studio Code', 'Editor de texto del Mac'],
+        });
+      },
+      getEditors: () =>
+        Promise.resolve({
+          installed: ['Zed', 'Visual Studio Code', 'Editor de texto del Mac'],
+          chosen: localStorage.getItem('editor'),
+        }),
+      setEditor: (app: string) => {
+        localStorage.setItem('editor', app);
+        return Promise.resolve();
+      },
       // Dos archivos: README.md sin cambios y src/login.ts cambiado desde el último commit.
       readFile: (source: { path: string; taskId: string | null }) => {
         teacher.push({ readFile: source });

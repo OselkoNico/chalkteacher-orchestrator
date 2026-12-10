@@ -37,6 +37,8 @@ export const IPC = {
   fileOpen: 'archivo:abrir',
   fileRead: 'archivo:leer',
   fileWrite: 'archivo:guardar',
+  editorsGet: 'editor:lista',
+  editorSet: 'editor:elegir',
   teacherAsk: 'profesor:preguntar',
   teacherStop: 'profesor:parar',
   teacherConfigGet: 'profesor:config',
@@ -99,8 +101,16 @@ export interface DesktopBridge {
   readFile(source: FileSource): Promise<FileReadResult>;
   /** Lo guarda, solo si en disco sigue igual que cuando se leyó. */
   writeFile(request: FileWriteRequest): Promise<FileWriteResult>;
-  /** Abre un archivo del repositorio con su programa, o lo enseña en el Finder. */
-  openFile(path: string): Promise<void>;
+  /**
+   * Abre un archivo del repositorio con su programa, o lo enseña en el Finder.
+   * Si es código y aún no has elegido editor, no abre nada y devuelve los
+   * instalados para que elijas.
+   */
+  openFile(path: string): Promise<{ chooseEditor: string[] | null } | undefined>;
+  /** Los editores de código instalados y el que elegiste (null si aún ninguno). */
+  getEditors(): Promise<{ installed: string[]; chosen: string | null }>;
+  /** Guarda tu editor; solo admite uno de los instalados. */
+  setEditor(app: string): Promise<void>;
   /** Un turno del profesor real: el CLI elegido lee el repositorio y contesta con la ficha. */
   askTeacher(request: {
     config: TeacherConfig;
