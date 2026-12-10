@@ -479,7 +479,7 @@ export function fichaPlan(
 ): string {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
   const id = agent?.providerId ?? ficha.providerId;
-  const providers =
+  const providers: ('codex' | 'claude')[] =
     id === 'codex' || id === 'claude'
       ? [id]
       : (['codex', 'claude'] as const).filter((p) => state.providers.some((sp) => sp.id === p));
