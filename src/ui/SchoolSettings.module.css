@@ -99,3 +99,19 @@
   margin-right: 7px;
   border-radius: 50%;
 }
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.field select {
+  min-width: 220px;
+  padding: 5px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  background: var(--superficie-2);
+}

@@ -49,7 +49,24 @@ async function mockBridge(page: Page) {
           total: 2,
           changed: ['src/login.ts'],
         }),
-      openFile: () => Promise.resolve(),
+      // Sin editor elegido, abrir código pregunta con cuál; luego abre siempre ese.
+      openFile: (path: string) => {
+        teacher.push({ openFile: path, editor: localStorage.getItem('editor') });
+        return Promise.resolve({
+          chooseEditor: localStorage.getItem('editor')
+            ? null
+            : ['Zed', 'Visual Studio Code', 'Editor de texto del Mac'],
+        });
+      },
+      getEditors: () =>
+        Promise.resolve({
+          installed: ['Zed', 'Visual Studio Code', 'Editor de texto del Mac'],
+          chosen: localStorage.getItem('editor'),
+        }),
+      setEditor: (app: string) => {
+        localStorage.setItem('editor', app);
+        return Promise.resolve();
+      },
       // Dos archivos: README.md sin cambios y src/login.ts cambiado desde el último commit.
       readFile: (source: { path: string; taskId: string | null }) => {
         teacher.push({ readFile: source });
@@ -698,4 +715,43 @@ test('los límites de 5 horas se ven abajo y el semanal al pulsar; el detalle, e
   // Las versiones de los CLI, aquí y no en la barra de abajo.
   await expect(page.getByTestId('versiones-cli')).toContainText('0.174.0');
   await expect(page.getByTestId('barra-estado')).not.toContainText('0.174.0');
+});
+
+test('la primera vez eliges tu editor entre los instalados, y se queda en Ajustes de la escuela', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByRole('button', { name: 'README.md' }).click();
+  const view = page.getByTestId('vista-archivo');
+  await view.getByRole('button', { name: 'Abrir en tu editor de código' }).click();
+
+  // Pregunta con cuál, sin haber abierto nada todavía.
+  const picker = page.getByTestId('elegir-editor');
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('radio')).toHaveCount(3);
+  await picker.getByLabel('Visual Studio Code').check();
+  await picker.getByRole('button', { name: 'Abrir con Visual Studio Code' }).click();
+  await expect(picker).toBeHidden();
+  const opened = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __teacher: { openFile?: string; editor?: string | null }[] }
+      ).__teacher.filter((t) => t.openFile),
+    );
+  await expect.poll(async () => (await opened()).at(-1)?.editor).toBe('Visual Studio Code');
+
+  // La segunda vez ya no pregunta.
+  await view.getByRole('button', { name: 'Abrir en tu editor de código' }).click();
+  await expect.poll(async () => (await opened()).length).toBe(3);
+  await expect(picker).toHaveCount(0);
+
+  // Y se cambia en Ajustes de la escuela.
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  const select = page.getByTestId('ajustes-editor');
+  await expect(select).toHaveValue('Visual Studio Code');
+  await select.selectOption('Zed');
+  await expect(select).toHaveValue('Zed');
+  expect(await page.evaluate(() => localStorage.getItem('editor'))).toBe('Zed');
 });

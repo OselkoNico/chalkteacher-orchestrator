@@ -15,6 +15,7 @@ import { Resizer, useColumnWidths } from './ui/Resizer';
 import { FileView, type OpenedFile } from './ui/FileView';
 import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
+import { EditorPicker } from './ui/EditorPicker';
 import { useLimits } from './useLimits';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
@@ -171,7 +172,7 @@ export function App() {
                   : picking
                     ? 'Qué animales salen y en qué orden, por IA'
                     : school
-                      ? 'Límites de uso y consumo, para todos los proyectos'
+                      ? 'Límites, consumo y tu editor, para todos los proyectos'
                       : student
                         ? [
                             agentLabel(
@@ -253,7 +254,13 @@ export function App() {
                   onClose={() => setView('profesor')}
                 />
               ) : school ? (
-                <SchoolSettings state={state} limits={limits} clis={classroom.real.clis} />
+                <SchoolSettings
+                  state={state}
+                  limits={limits}
+                  clis={classroom.real.clis}
+                  editors={classroom.real.editors}
+                  onChooseEditor={(app) => void classroom.real.chooseEditor(app)}
+                />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />
               ) : student ? (
@@ -344,6 +351,13 @@ export function App() {
       </div>
 
       <StatusBar state={state} paused={classroom.paused} limits={limits} />
+      {classroom.real.editorAsk && (
+        <EditorPicker
+          editors={classroom.real.editorAsk.editors}
+          path={classroom.real.editorAsk.path}
+          onChoose={(app) => void classroom.real.chooseEditor(app)}
+        />
+      )}
     </div>
   );
 }

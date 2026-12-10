@@ -52,7 +52,7 @@ export function TopBar({
             className={schoolOpen ? `${styles.chip} ${styles.on}` : styles.chip}
             aria-pressed={schoolOpen}
             onClick={onSchool}
-            title="Ajustes de la escuela: límites de uso y consumo de los alumnos"
+            title="Ajustes de la escuela: límites de uso, consumo de los alumnos y tu editor"
             data-testid="abrir-ajustes-escuela"
           >
             ⚙ Ajustes
