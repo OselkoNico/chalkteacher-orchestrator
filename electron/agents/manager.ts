@@ -45,7 +45,13 @@ import { withTestsFirst } from '../../src/core/odd';
 export interface CliSpec {
   command: string;
   /** settings: los ajustes con el hook del guardia (solo los usa Claude Code). */
-  args: (effort: Effort, resume: StartAgentRequest['resume'], settings: string | null) => string[];
+  args: (
+    effort: Effort,
+    resume: StartAgentRequest['resume'],
+    settings: string | null,
+    /** El modelo de su nivel; null: el de tu configuración del CLI. */
+    model: string | null,
+  ) => string[];
   parser: (cwd: string) => CliParser;
 }
 
@@ -147,7 +153,13 @@ export function createAgentManager(deps: ManagerDeps) {
     // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var).
     const cwd = await realpath(dir).catch(() => dir);
     const spec = clis[request.providerId];
-    const model = await deps.model?.(request.providerId).catch(() => null);
+    // Su nivel decide modelo y esfuerzo (tu tabla de Ajustes); sin modelo, el de tu CLI.
+    deps.onEvent(taskId, {
+      kind: 'nivel',
+      plan: { model: request.model, effort: request.effort },
+    });
+    const model =
+      request.model ?? (await deps.model?.(request.providerId).catch(() => null)) ?? null;
     if (model) deps.onEvent(taskId, { kind: 'modelo', model });
 
     // ODD: la ficha de una tarea larga, para poder retomarla. Sin ella también trabaja.
@@ -248,7 +260,7 @@ export function createAgentManager(deps: ManagerDeps) {
     try {
       outcome = await runCli({
         command: spec.command,
-        args: spec.args(request.effort, request.resume, watch?.settings ?? null),
+        args: spec.args(request.effort, request.resume, watch?.settings ?? null, request.model),
         cwd: dir,
         prompt,
         parser: spec.parser(cwd),

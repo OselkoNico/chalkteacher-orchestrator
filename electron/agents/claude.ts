@@ -53,6 +53,7 @@ export function claudeArgs(
     instruction?: string | null;
   } | null = null,
   settings: string | null = null,
+  model: string | null = null,
 ): string[] {
   const allowed = [...ALLOWED];
   // Una orden aprobada ya la ha ejecutado la app: solo se le conceden otras herramientas.
@@ -74,6 +75,7 @@ export function claudeArgs(
     'none',
     '--effort',
     EFFORT[effort],
+    ...(model ? ['--model', model] : []),
     '--allowedTools',
     allowed.join(','),
     '--disallowedTools',

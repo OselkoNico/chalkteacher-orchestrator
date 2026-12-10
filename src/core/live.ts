@@ -9,6 +9,7 @@ import {
   type Usage,
 } from './types';
 import { ProviderLimitsSchema } from './limits';
+import { EFFORT_WORDS, LevelPlanSchema, ModelNameSchema } from './levels';
 import { isLongTask, notesPath, quoted, TESTS_RULE_FALLBACK } from './odd';
 import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
 
@@ -51,6 +52,8 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('nota'), text: z.string().max(2000) }),
   /** El modelo con el que trabaja el CLI en esta tarea (p. ej. gpt-6.2-sol o claude-opus-5-5). */
   z.object({ kind: z.literal('modelo'), model: z.string().min(1).max(80) }),
+  /** Modelo y esfuerzo con los que se lanzó, según tu tabla de niveles. */
+  z.object({ kind: z.literal('nivel'), plan: LevelPlanSchema }),
   /**
    * La sesión del CLI, en cuanto empieza. Se guarda ya en la tarea: si la app se
    * cierra a mitad, al volver se puede reanudar esa misma sesión.
@@ -91,6 +94,8 @@ export const StartAgentRequestSchema = z.object({
   branch: BranchSchema,
   prompt: z.string().min(1).max(8000),
   effort: EffortSchema,
+  /** Modelo que le toca por su nivel (tu tabla de Ajustes). null: el de tu CLI. */
+  model: ModelNameSchema.nullable().default(null),
   /**
    * Tokens (sin contar los de caché) que puede gastar en este turno antes de
    * pararse a pedir permiso para seguir. null: sin tope.
@@ -217,9 +222,12 @@ export function budgetTokens(usage: Usage): number {
 /** Herramienta con la que se pide seguir pasándose del presupuesto. */
 export const BUDGET_TOOL = 'Presupuesto';
 
-/** El esfuerzo con el que trabaja una tarea: el que pediste al crearla («poco», «normal», «mucho»). */
+/**
+ * El esfuerzo con el que trabaja una tarea: el que le dio tu tabla de niveles
+ * al lanzarla; si aún no arrancó, el que va de serie con su nivel.
+ */
 export function taskEffort(task: Task): Effort {
-  return BUDGET_EFFORT[task.budget];
+  return task.plan?.effort ?? BUDGET_EFFORT[task.budget];
 }
 
 const BUDGET_EFFORT: Record<Task['budget'], Effort> = {
@@ -264,7 +272,7 @@ export function agentLabel(
   const model = agentModel(agent, clis, taskModel, lastSeen);
   const name = providerName ?? agent.providerId;
   const who = model.toLowerCase().startsWith(name.toLowerCase()) ? model : `${name} · ${model}`;
-  return effort ? `${who} · esfuerzo ${effort}` : who;
+  return effort ? `${who} · esfuerzo ${EFFORT_WORDS[effort]}` : who;
 }
 
 /** «12,3 mil» o «1,2 M» tokens, para que quepa en la barra. */

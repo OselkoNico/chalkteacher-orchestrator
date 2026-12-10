@@ -19,7 +19,7 @@ import { EditorPicker } from './ui/EditorPicker';
 import { useLimits } from './useLimits';
 import { desktopBridge } from './desktop';
 import { agentLabel, lastModel, taskEffort } from './core/live';
-import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
+import { fichaPlan, fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
 /**
  * Disposición: barra de arriba con los mandos de la
@@ -320,6 +320,14 @@ function Classroom() {
                   }}
                   teacher={teacher}
                   who={(ficha: Ficha) => fichaWho(state, ficha)}
+                  plan={(ficha: Ficha) =>
+                    fichaPlan(
+                      state,
+                      ficha,
+                      classroom.real.levels,
+                      (id) => classroom.real.clis?.[id].model ?? null,
+                    )
+                  }
                 />
               )}
             </div>

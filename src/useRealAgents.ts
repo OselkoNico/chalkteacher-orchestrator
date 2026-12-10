@@ -10,13 +10,20 @@ import {
   buildPrompt,
   CliStatusSchema,
   isRealProvider,
-  taskEffort,
   type CliStatus,
   type LiveEvent,
+  type RealProvider,
 } from './core/live';
 import type { ClassroomState, Task } from './core/types';
 import { autoDecision } from './core/policy';
 import { isLongTask, taskNotes } from './core/odd';
+import {
+  DEFAULT_LEVELS,
+  LevelTableSchema,
+  resolveLevel,
+  type LevelPlan,
+  type LevelTable,
+} from './core/levels';
 import { desktopBridge } from './desktop';
 import {
   FileReadResultSchema,
@@ -112,6 +119,32 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   const nextId = useRef(1);
   /** Tu nivel de permisos y tus reglas de ahora, para decidir al momento en vivo. */
   const policy = useRef(state.permissions);
+
+  /** Tu tabla de niveles (de serie fuera de la app). */
+  const [levels, setLevelsState] = useState<LevelTable>(DEFAULT_LEVELS);
+  /** Ningún alumno arranca hasta leer tu tabla: si no, usaría la de serie. */
+  const [levelsLoaded, setLevelsLoaded] = useState(false);
+  const levelsRef = useRef(levels);
+  levelsRef.current = levels;
+  useEffect(() => {
+    bridge?.getLevels().then(
+      (raw) => {
+        setLevelsState(LevelTableSchema.safeParse(raw).data ?? DEFAULT_LEVELS);
+        setLevelsLoaded(true);
+      },
+      () => setLevelsLoaded(true),
+    );
+  }, [bridge]);
+  const saveLevels = useCallback(
+    (table: LevelTable) => {
+      const parsed = LevelTableSchema.safeParse(table);
+      if (!parsed.success) return;
+      setLevelsState(parsed.data);
+      void bridge?.setLevels(parsed.data).catch(() => undefined);
+    },
+    [bridge],
+  );
+
   useEffect(() => {
     policy.current = state.permissions;
   }, [state.permissions]);
@@ -163,7 +196,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   // una tarea sale de «lanzadas» cuando el estado ya dice que no está en marcha, no
   // cuando llega el aviso de fin (podría colarse un repintado antiguo y relanzarla).
   useEffect(() => {
-    if (!bridge || !loaded) return;
+    if (!bridge || !loaded || !levelsLoaded) return;
     // Una tarea sale de «lanzadas» cuando deja de estar en marcha o cuando su CLI se
     // ha parado a pedir permiso: al aprobarlo, vuelve a lanzarse siguiendo su sesión.
     for (const [id, turn] of started.current) {
@@ -190,7 +223,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           providerId: task.providerId,
           branch: task.branch,
           prompt: buildPrompt(task),
-          effort: taskEffort(task),
+          // Su nivel, traducido por tu tabla. Al seguir una sesión, lo mismo que al lanzarla.
+          ...launchPlan(task, levelsRef.current, task.providerId),
           tokenLimit: BUDGET_TOKENS[task.budget],
           baseBranches: approvedBases(state.tasks, task),
           notes: isLongTask(task) ? taskNotes(task) : null,
@@ -237,7 +271,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           });
         });
     }
-  }, [bridge, loaded, state, send]);
+  }, [bridge, loaded, levelsLoaded, state, send]);
 
   // Los archivos del repositorio: al elegirlo y cada vez que termina o se aprueba una tarea.
   const finished = state.tasks.filter((t) => t.agentId !== null && t.status !== 'en_marcha').length;
@@ -405,6 +439,8 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     chooseRepo,
     repoFiles,
     openFile,
+    levels,
+    saveLevels,
     editors,
     editorAsk,
     chooseEditor,
@@ -424,3 +460,18 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
 }
 
 export type RealAgents = ReturnType<typeof useRealAgents>;
+
+/**
+ * Modelo y esfuerzo con los que se lanza una tarea: los de su nivel según tu
+ * tabla. Si sigue una sesión ya empezada (permiso, cambios, reanudar), los
+ * mismos que usó al empezar aunque hayas cambiado la tabla.
+ */
+export function launchPlan(
+  task: Pick<Task, 'plan' | 'budget' | 'sessionId'>,
+  table: LevelTable,
+  provider: RealProvider,
+): LevelPlan {
+  return task.sessionId !== null && task.plan
+    ? task.plan
+    : resolveLevel(table, provider, task.budget);
+}

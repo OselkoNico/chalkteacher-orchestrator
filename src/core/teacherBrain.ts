@@ -3,6 +3,7 @@ import { briefsFor } from './notices';
 import { validateNewTask } from './engine';
 import { REQUEST_MAX } from './odd';
 import { RealProviderSchema, SessionIdSchema } from './live';
+import { EFFORT_WORDS, planLabel, resolveLevel, type LevelTable } from './levels';
 import {
   BudgetSchema,
   EffortSchema,
@@ -289,7 +290,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
-    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (bajo/medio/alto: el esfuerzo del alumno), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
     'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: dale a Osel el cambio exacto (archivo, qué cambiar y por qué) con ficha=null, salvo que él quiera un alumno; entonces una sola ficha, budget bajo. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
     'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
@@ -464,6 +465,34 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   if (agent) return `${agent.name}`;
   const provider = state.providers.find((p) => p.id === ficha.providerId);
   return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
+}
+
+/**
+ * «nivel medio · sonnet · esfuerzo medio»: con qué trabajará la ficha según
+ * tu tabla de niveles. Si da igual qué IA la coja, el nivel de cada una.
+ */
+export function fichaPlan(
+  state: ClassroomState,
+  ficha: Ficha,
+  levels: LevelTable,
+  cliModel: (provider: 'codex' | 'claude') => string | null = () => null,
+): string {
+  const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
+  const id = agent?.providerId ?? ficha.providerId;
+  const providers =
+    id === 'codex' || id === 'claude'
+      ? [id]
+      : (['codex', 'claude'] as const).filter((p) => state.providers.some((sp) => sp.id === p));
+  if (providers.length === 1 && providers[0]) {
+    const provider = providers[0];
+    return planLabel(ficha.budget, resolveLevel(levels, provider, ficha.budget), cliModel(provider));
+  }
+  const each = providers.map((provider) => {
+    const plan = resolveLevel(levels, provider, ficha.budget);
+    const name = state.providers.find((p) => p.id === provider)?.name ?? provider;
+    return `${name}: ${plan.model ?? cliModel(provider) ?? 'modelo de tu CLI'}, esfuerzo ${EFFORT_WORDS[plan.effort]}`;
+  });
+  return `nivel ${ficha.budget}${each.length ? ` · ${each.join(' · ')}` : ''}`;
 }
 
 /** «Profesor León». Sin profesor contratado todavía, el búho de siempre. */

@@ -19,6 +19,7 @@ import type {
   TeacherResult,
 } from '../src/core/teacherBrain';
 import type { ClassroomState } from '../src/core/types';
+import type { LevelTable } from '../src/core/levels';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
 export const IPC = {
@@ -39,6 +40,8 @@ export const IPC = {
   fileWrite: 'archivo:guardar',
   editorsGet: 'editor:lista',
   editorSet: 'editor:elegir',
+  levelsGet: 'niveles:obtener',
+  levelsSet: 'niveles:guardar',
   teacherAsk: 'profesor:preguntar',
   teacherStop: 'profesor:parar',
   teacherConfigGet: 'profesor:config',
@@ -111,6 +114,10 @@ export interface DesktopBridge {
   getEditors(): Promise<{ installed: string[]; chosen: string | null }>;
   /** Guarda tu editor; solo admite uno de los instalados. */
   setEditor(app: string): Promise<void>;
+  /** Tu tabla de niveles: qué modelo y esfuerzo usa cada IA en cada nivel. */
+  getLevels(): Promise<LevelTable>;
+  /** La guarda; vale para todos los proyectos. */
+  setLevels(table: LevelTable): Promise<void>;
   /** Un turno del profesor real: el CLI elegido lee el repositorio y contesta con la ficha. */
   askTeacher(request: {
     config: TeacherConfig;
