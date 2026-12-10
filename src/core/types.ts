@@ -33,7 +33,10 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   terminada: 'Terminada',
 };
 
-/** Cuánto esfuerzo pone el alumno en una tarea («poco», «normal», «mucho»). Con un alumno real es el esfuerzo de su CLI. */
+/**
+ * Nivel de una tarea: lo único que elige el profesor. Tu tabla de Ajustes
+ * (src/core/levels.ts) lo traduce a modelo y esfuerzo para cada IA.
+ */
 export const BudgetSchema = z.enum(['bajo', 'medio', 'alto']);
 export type Budget = z.infer<typeof BudgetSchema>;
 
@@ -120,6 +123,17 @@ export const TaskSchema = z.object({
   summary: z.string().max(16_000).nullable().default(null),
   /** Modelo con el que la hizo el alumno, según su CLI. */
   model: z.string().max(80).nullable().default(null),
+  /**
+   * Modelo y esfuerzo que le dio tu tabla de niveles al lanzarla. Se guarda
+   * para que siga igual al reanudarla aunque cambies la tabla. null: aún no arrancó.
+   */
+  plan: z
+    .object({
+      model: z.string().max(80).nullable(),
+      effort: EffortSchema,
+    })
+    .nullable()
+    .default(null),
   /** Terminada y quitada de la pizarra; se guarda en el historial. */
   archived: z.boolean().default(false),
   /** Sesión del CLI en la que trabajó, para seguirla tras un permiso. */

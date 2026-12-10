@@ -98,6 +98,26 @@ describe('alumnos reales en el motor', () => {
     expect(t()?.progress).toBe(3);
   });
 
+  it('apunta con qué nivel se lanzó y lo olvida al empezar de cero', () => {
+    const plan = { model: 'opus', effort: 'alta' as const };
+    const launched = run(realClassroom(), {
+      type: 'realActivity',
+      now: T0,
+      taskId: 'T1',
+      event: { kind: 'nivel', plan },
+    });
+    expect(launched.tasks[0]?.plan).toEqual(plan);
+    const failed = run(launched, {
+      type: 'realFinished',
+      now: T0,
+      taskId: 'T1',
+      result: { ...ok, ok: false, error: 'falló', files: [], sessionId: null },
+    });
+    const again = run(failed, { type: 'activateIdea', now: T0, taskId: 'T1' });
+    expect(again.tasks[0]?.status).toBe('en_marcha');
+    expect(again.tasks[0]?.plan).toBeNull();
+  });
+
   it('al terminar bien se entrega con sus cambios reales', () => {
     const state = run(realClassroom(), { type: 'realFinished', now: T0, taskId: 'T1', result: ok });
     expect(state.tasks[0]).toMatchObject({
@@ -285,7 +305,7 @@ describe('agente y modelo de cada alumno', () => {
     if (!tortuga || !zorro) throw new Error('Faltan alumnos');
     expect(agentLabel(tortuga, 'Codex', clis)).toBe('Codex · gpt-6.2-sol');
     expect(agentLabel(tortuga, 'Codex', clis, null, null, 'media')).toBe(
-      'Codex · gpt-6.2-sol · esfuerzo media',
+      'Codex · gpt-6.2-sol · esfuerzo medio',
     );
     // Lo que dijo el CLI en la tarea manda sobre la configuración.
     expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');
