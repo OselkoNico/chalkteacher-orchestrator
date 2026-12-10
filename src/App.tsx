@@ -17,6 +17,7 @@ import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
 import { useLimits } from './useLimits';
+import { desktopBridge } from './desktop';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import { fichaWho, hireableAnimals, teacherTitle, type Ficha } from './core/teacherBrain';
 
@@ -33,6 +34,25 @@ const BOARD_TITLES = {
 } as const;
 
 export function App() {
+  // Sin la app de escritorio no hay CLI que lanzar ni repositorio que leer.
+  if (!desktopBridge()) return <NoDesktop />;
+  return <Classroom />;
+}
+
+/** Lo que se ve si abres la interfaz en un navegador, fuera de la app. */
+function NoDesktop() {
+  return (
+    <main className={styles.noDesktop} data-testid="sin-escritorio">
+      <h1>Chalkteacher</h1>
+      <p>
+        Chalkteacher es una app de escritorio: los alumnos trabajan con los CLI de Claude Code y
+        Codex en tu ordenador. Ábrela con <code>npm run app</code>.
+      </p>
+    </main>
+  );
+}
+
+function Classroom() {
   const classroom = useClassroom();
   const { state } = classroom;
   const limits = useLimits();
@@ -86,7 +106,7 @@ export function App() {
     }
   }
 
-  // Si el alumno elegido desaparece (al reiniciar la demo), se vuelve al profesor.
+  // Si el alumno elegido desaparece (al cambiar de proyecto), se vuelve al profesor.
   const student = state.agents.find((a) => a.id === view);
   const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
   const boardView = boardViews.find((v) => v === view);
@@ -187,7 +207,7 @@ export function App() {
                           ].join(' · ')
                         : onBoard
                           ? BOARD_TITLES[boardView].meta
-                          : teacherMeta(teacher)}
+                          : teacherMeta(teacher, classroom.real.repo)}
               </span>
               {file && !showFile && !onBoard && (
                 <button
@@ -267,10 +287,7 @@ export function App() {
                 <StudentTranscript
                   state={state}
                   agent={student}
-                  notes={classroom.studentNotes[student.id] ?? []}
-                  onSend={(text) => classroom.sendToStudent(student.id, text)}
                   real={classroom.real}
-                  onSetReal={(isReal) => classroom.setAgentReal(student.id, isReal)}
                   onAnswerPermission={classroom.answerPermission}
                   onResume={classroom.resumeInterrupted}
                   onAbandon={classroom.abandonInterrupted}
@@ -280,7 +297,6 @@ export function App() {
               ) : (
                 <TeacherChat
                   chat={classroom.chat}
-                  draft={classroom.draft}
                   onSend={classroom.sendToTeacher}
                   notices={{
                     state,
@@ -290,7 +306,6 @@ export function App() {
                       setShowPanel(true);
                       setFocus({ taskId, at: Date.now() });
                     },
-                    onApprove: classroom.approve,
                     onRetry: classroom.activateIdea,
                     onDiscard: classroom.discard,
                     onResume: classroom.resumeInterrupted,
@@ -303,9 +318,8 @@ export function App() {
                             )
                         : undefined,
                   }}
-                  {...(classroom.real.available
-                    ? { teacher, who: (ficha: Ficha) => fichaWho(state, ficha) }
-                    : {})}
+                  teacher={teacher}
+                  who={(ficha: Ficha) => fichaWho(state, ficha)}
                 />
               )}
             </div>
@@ -373,10 +387,11 @@ function readSplit(): boolean {
   }
 }
 
-/** Con qué piensa el profesor, o que es el simulado de la demo. */
-function teacherMeta(teacher: Teacher): string {
+/** Con qué piensa el profesor, o qué falta para que lo haya. */
+function teacherMeta(teacher: Teacher, repo: string | null): string {
   const { config } = teacher;
-  if (!config || !teacher.available) return 'Orquestador (simulado)';
+  if (!repo) return 'Elige un proyecto para empezar';
+  if (!config) return 'Sin contratar todavía';
   const ai = config.provider === 'claude' ? 'Claude Code' : 'Codex';
   const model = teacher.models[config.provider].find((m) => m.value === config.model);
   const effort = { baja: 'bajo', media: 'medio', alta: 'alto' }[config.effort];

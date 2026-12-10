@@ -75,8 +75,7 @@ export function approvedBases(tasks: readonly Task[], task: Task): string[] {
   const bases: string[] = [];
   for (const id of task.dependsOn) {
     const dep = tasks.find((t) => t.id === id);
-    if (!dep?.real || dep.status !== 'terminada' || dep.changes.length === 0 || !dep.branch)
-      continue;
+    if (!dep || dep.status !== 'terminada' || dep.changes.length === 0 || !dep.branch) continue;
     if (BranchSchema.safeParse(dep.branch).success) bases.push(dep.branch);
   }
   return bases.slice(0, 10);
@@ -88,7 +87,7 @@ const MAX_LIVE_ENTRIES = 500;
 /**
  * Une el aula con los alumnos reales del proceso principal: lanza el CLI
  * cuando el motor le da una tarea a un alumno real, recoge lo que cuenta y
- * avisa al motor cuando termina. En el navegador no hay alumnos reales.
+ * avisa al motor cuando termina. Sin la app de escritorio no hay puente ni alumnos.
  */
 export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loaded: boolean) {
   const bridge = desktopBridge();
@@ -178,7 +177,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
       }
     }
     for (const task of state.tasks) {
-      if (!task.real || task.status !== 'en_marcha' || started.current.has(task.id)) continue;
+      if (task.status !== 'en_marcha' || started.current.has(task.id)) continue;
       if (task.permission?.state === 'pendiente') continue;
       // Se cortó al cerrar la app: espera a que pulses «Reanudar».
       if (task.interruption === 'esperando') continue;
@@ -241,7 +240,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
   }, [bridge, loaded, state, send]);
 
   // Los archivos del repositorio: al elegirlo y cada vez que termina o se aprueba una tarea.
-  const finished = state.tasks.filter((t) => t.real && t.status !== 'en_marcha').length;
+  const finished = state.tasks.filter((t) => t.agentId !== null && t.status !== 'en_marcha').length;
   useEffect(() => {
     if (!bridge || !repo) return;
     let live = true;

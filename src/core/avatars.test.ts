@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STUDENT_CATALOG, nextStudentAnimal } from './avatars';
-import { createDemoClassroom } from './demo';
+import { STUDENT_CATALOG } from './avatars';
+import { sampleClassroom } from './fixtures/classroom';
 import { reducer } from './engine';
 import { TEACHER_ANIMALS } from './teacherBrain';
 import { ClassroomStateSchema } from './types';
@@ -24,7 +24,7 @@ describe('retratos', () => {
   });
 
   it('las aulas guardadas con emojis pasan a sus retratos', () => {
-    const old = { ...createDemoClassroom(T0) } as Record<string, unknown>;
+    const old = { ...sampleClassroom(T0) } as Record<string, unknown>;
     delete old['studentOrder'];
     const agents = (old['agents'] as { animal: string }[]).map((a, i) => ({
       ...a,
@@ -38,7 +38,7 @@ describe('retratos', () => {
 
 describe('elegir alumnos', () => {
   it('cambia el retrato y el nombre de cada pupitre, en su orden, y nada más', () => {
-    const before = createDemoClassroom(T0);
+    const before = sampleClassroom(T0);
     const after = reducer(before, {
       type: 'setStudentOrder',
       now: T0,
@@ -50,31 +50,17 @@ describe('elegir alumnos', () => {
       ['gato', 'Gato'],
       ['foca', 'Foca'],
     ]);
-    // Sus tareas y su modelo siguen igual.
+    // Sus tareas y sus pupitres siguen igual.
     expect(after.tasks).toEqual(before.tasks);
-    expect(codex.map((a) => a.model)).toEqual(
-      before.agents.filter((a) => a.providerId === 'codex').map((a) => a.model),
-    );
+    expect(codex.map((a) => a.id)).toEqual(['codex-1', 'codex-2']);
     expect(after.studentOrder['codex']).toEqual(['gato', 'foca', 'lemur']);
   });
 
   it('no acepta animales de otra IA, repetidos ni menos que pupitres', () => {
-    const s = createDemoClassroom(T0);
+    const s = sampleClassroom(T0);
     for (const order of [['zorro', 'gato'], ['gato', 'gato'], ['gato']]) {
       const after = reducer(s, { type: 'setStudentOrder', now: T0, providerId: 'codex', order });
       expect(after.studentOrder['codex']).toBeUndefined();
     }
-  });
-
-  it('un alumno nuevo sale del orden elegido para su IA', () => {
-    let s = createDemoClassroom(T0);
-    s = reducer(s, {
-      type: 'setStudentOrder',
-      now: T0,
-      providerId: 'claude',
-      order: ['zorro', 'ajolote'],
-    });
-    expect(nextStudentAnimal(s, 'claude').id).toBe('ajolote');
-    expect(nextStudentAnimal(s, 'codex').id).toBe('camaleon');
   });
 });

@@ -172,16 +172,14 @@ export function checksSummary(checks: readonly Check[]): {
 }
 
 /**
- * La fase que se enseña de una tarea en marcha. Un alumno real la va contando
- * con sus herramientas; uno simulado la saca de su progreso. Esperando tu
+ * La fase que se enseña de una tarea en marcha: el alumno la va contando con
+ * sus herramientas. Esperando tu
  * permiso o a que pulses «Reanudar» no está en ninguna fase: está parado.
  */
 export function taskPhase(task: Task): Phase | null {
   if (task.status !== 'en_marcha') return null;
   if (task.permission?.state === 'pendiente' || task.interruption === 'esperando') return null;
-  if (task.real) return task.phase ?? 'explorando';
-  if (task.progress < 30) return 'explorando';
-  return task.progress < 85 ? 'implementando' : 'comprobando';
+  return task.phase ?? 'explorando';
 }
 
 /**
@@ -193,7 +191,6 @@ export function pendingFiles(tasks: readonly Task[]): { taskId: string; files: s
   return tasks
     .filter(
       (t) =>
-        t.real &&
         !t.discarded &&
         (t.status === 'en_marcha' || t.status === 'en_revision') &&
         t.changes.length > 0,
