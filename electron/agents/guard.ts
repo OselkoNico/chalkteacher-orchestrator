@@ -31,7 +31,7 @@ export interface GuardDeps {
   onBlocked: (taskId: string, text: string) => void;
   /** Cuánto espera tu respuesta antes de negarlo. */
   askTimeoutMs?: number;
-  /** Si otra tarea en marcha está tocando ese archivo, cuál. */
+  /** Si otra tarea tiene cambios sin aprobar en ese archivo (trabajando o entregada), cuál. */
   busy?: (taskId: string, path: string) => string | null;
 }
 
@@ -98,7 +98,7 @@ export function createGuard(deps: GuardDeps) {
     const call = readCall(input);
     if (!call) return deny('No entiendo esta herramienta: por seguridad, no.');
     let verdict = judgeCall(call, run.cwd);
-    // Pisar a otro alumno: el archivo lo está cambiando otra tarea en marcha.
+    // Pisar a otro alumno: el archivo tiene cambios de otra tarea aún sin aprobar.
     const other =
       verdict.kind === 'libre' && EDITS.has(call.tool)
         ? deps.busy?.(run.taskId, call.target)
@@ -106,7 +106,7 @@ export function createGuard(deps: GuardDeps) {
     if (other) {
       verdict = {
         kind: 'preguntar',
-        reason: `${other} también está cambiando este archivo`,
+        reason: `${other} también tiene cambios sin aprobar en este archivo`,
         part: call.target,
       };
     }

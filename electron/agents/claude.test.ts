@@ -17,6 +17,37 @@ describe('Claude Code', () => {
     expect(args).not.toContain('--dangerously-skip-permissions');
   });
 
+  it('cuenta si una orden de terminal salió bien o falló', () => {
+    const parser = createClaudeParser(CWD);
+    const feed = (line: unknown) => parser.feed(line);
+    feed({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'npm test' } },
+          { type: 'tool_use', id: 'toolu_2', name: 'Read', input: { file_path: `${CWD}/a.ts` } },
+        ],
+      },
+    });
+    const events = feed({
+      type: 'user',
+      message: {
+        content: [
+          { type: 'tool_result', tool_use_id: 'toolu_2', content: 'código' },
+          { type: 'tool_result', tool_use_id: 'toolu_1', content: 'Exit code 1', is_error: true },
+        ],
+      },
+    });
+    expect(events).toEqual([{ kind: 'resultado', command: 'npm test', ok: false }]);
+    // Cada orden se cuenta una sola vez.
+    expect(
+      feed({
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1' }] },
+      }),
+    ).toEqual([]);
+  });
+
   it('traduce texto y herramientas y lee el consumo del resultado', () => {
     const parser = createClaudeParser(CWD);
     const events = [

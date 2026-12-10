@@ -38,6 +38,11 @@ export const LiveEventSchema = z.discriminatedUnion('kind', [
     target: z.string().max(500),
     detail: z.string().max(200),
   }),
+  /**
+   * Cómo salió una orden de terminal, cuando el CLI lo cuenta aparte (Claude
+   * Code, al devolver la herramienta). Codex lo dice en la propia herramienta.
+   */
+  z.object({ kind: z.literal('resultado'), command: z.string().max(500), ok: z.boolean() }),
   /** Tokens gastados hasta ahora en la tarea (total, no la diferencia). */
   z.object({ kind: z.literal('uso'), usage: UsageSchema }),
   /** Un problema de verdad: sale en rojo. */

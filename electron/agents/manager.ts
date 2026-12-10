@@ -68,6 +68,12 @@ export interface ManagerDeps {
   guard?: Guard;
   /** Cuánto espera el vigilante a que el guardia haya negado algo antes de parar a Claude. */
   guardGraceMs?: number;
+  /**
+   * Los archivos de las tareas con cambios sin aprobar y sin CLI trabajando
+   * (entregadas para revisar o paradas esperando tu permiso). Siguen siendo
+   * suyos hasta que apruebes o descartes, aunque se reinicie la app.
+   */
+  pending?: () => { taskId: string; files: readonly string[] }[];
 }
 
 /** Una tarea real no debería pasar de media hora: si pasa, algo va mal. */
@@ -79,13 +85,21 @@ export function createAgentManager(deps: ManagerDeps) {
   /** Carpeta y archivos que ha cambiado cada tarea en marcha, para no pisarse. */
   const touching = new Map<string, { cwd: string; files: Set<string> }>();
 
-  /** Otra tarea en marcha que ya ha cambiado ese archivo (ruta absoluta o relativa). */
+  /**
+   * Otra tarea con cambios sin aprobar en ese archivo (ruta absoluta o
+   * relativa): trabajando ahora o ya entregada. La marca dura hasta que la
+   * apruebas o la descartas, no solo mientras su CLI trabaja.
+   */
   function busy(taskId: string, path: string): string | null {
     const own = touching.get(taskId);
     if (!own) return null;
     const rel = path.startsWith(`${own.cwd}/`) ? path.slice(own.cwd.length + 1) : path;
     for (const [other, info] of touching) {
       if (other !== taskId && info.files.has(rel)) return other;
+    }
+    for (const other of deps.pending?.() ?? []) {
+      if (other.taskId !== taskId && !touching.has(other.taskId) && other.files.includes(rel))
+        return other.taskId;
     }
     return null;
   }
@@ -198,7 +212,7 @@ export function createAgentManager(deps: ManagerDeps) {
         if (other && !watch) {
           deps.onEvent(taskId, {
             kind: 'aviso',
-            text: `Cambia ${target.replace(`${cwd}/`, '')}, que también está cambiando ${other}: revisadlo al fusionar.`,
+            text: `Cambia ${target.replace(`${cwd}/`, '')}, que también tiene cambios sin aprobar de ${other}: revisadlo al fusionar.`,
           });
         }
         mine.files.add(target.startsWith(`${cwd}/`) ? target.slice(cwd.length + 1) : target);
