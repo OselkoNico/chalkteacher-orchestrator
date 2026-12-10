@@ -63,6 +63,30 @@ describe('Claude Code', () => {
         },
       }),
     ).toEqual([]);
+    // Un fallo de verdad («Exit code N») cuenta, aunque su salida hable de hooks.
+    feed({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', id: 'toolu_4', name: 'Bash', input: { command: 'npm test' } },
+        ],
+      },
+    });
+    expect(
+      feed({
+        type: 'user',
+        message: {
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_4',
+              is_error: true,
+              content: 'Exit code 1\nFAIL useHook.test.ts: hook denied',
+            },
+          ],
+        },
+      }),
+    ).toEqual([{ kind: 'resultado', command: 'npm test', ok: false }]);
     // Cada orden se cuenta una sola vez.
     expect(
       feed({

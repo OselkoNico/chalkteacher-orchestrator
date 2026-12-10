@@ -9,6 +9,7 @@ import {
   recordCheck,
   taskPhase,
   testCommand,
+  testRun,
 } from './delivery';
 import type { LiveEvent, RunResult } from './live';
 import type { ClassroomState } from './types';
@@ -101,6 +102,15 @@ describe('qué órdenes son pruebas', () => {
     expect(isCheckCommand('npm run lint')).toBe(true);
     expect(isCheckCommand('tsc -b')).toBe(true);
     expect(isCheckCommand('npm install')).toBe(false);
+  });
+});
+
+describe('el resultado de una ejecución de pruebas', () => {
+  it('con la salida a otra orden (| tail) el resultado no se sabe', () => {
+    expect(testRun('npm test 2>&1 | tail -15', true)).toEqual({ command: 'npm test', ok: null });
+    expect(testRun('npm test', false)).toEqual({ command: 'npm test', ok: false });
+    expect(testRun('npm test || echo falló', true)).toEqual({ command: 'npm test', ok: true });
+    expect(testRun('ls | head', true)).toBeNull();
   });
 });
 

@@ -100,6 +100,15 @@ const TOOLS: Record<string, { kind: 'Leer' | 'Editar' | 'Terminal' | 'Buscar'; k
 const NOT_RUN =
   /requested permissions|haven't granted|permission (?:to use|denied|was denied)|blocked by|hook|denied|prohibido|lista negra|no tienes permiso/i;
 
+/**
+ * Si una orden con error no llegó a ejecutarse. Claude Code marca los fallos
+ * reales con «Exit code N»: esos se ejecutaron, diga lo que diga su salida
+ * (que puede hablar de «hooks» de React, por ejemplo).
+ */
+function notRun(result: string): boolean {
+  return !/^\s*Exit code \d+/.test(result) && NOT_RUN.test(result);
+}
+
 /** El texto de un tool_result: una cadena o una lista de bloques de texto. */
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content.slice(0, 2000);
@@ -277,7 +286,7 @@ export function createClaudeParser(cwd: string): CliParser {
       if (command === undefined) continue;
       commands.delete(id);
       // Negada (por permiso, el guardia o la lista negra): no llegó a ejecutarse.
-      if (field(block, 'is_error') === true && NOT_RUN.test(resultText(field(block, 'content'))))
+      if (field(block, 'is_error') === true && notRun(resultText(field(block, 'content'))))
         continue;
       events.push({
         kind: 'resultado',

@@ -226,5 +226,10 @@ const NESTED_SESSION = [
 ];
 
 export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !NESTED_SESSION.includes(name)));
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      // El control remoto de la app de Claude pone también CLAUDE_CODE_BRIDGE_*.
+      ([name]) => !NESTED_SESSION.includes(name) && !name.startsWith('CLAUDE_CODE_BRIDGE_'),
+    ),
+  );
 }

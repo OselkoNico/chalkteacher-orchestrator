@@ -1,6 +1,6 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './live';
 import { nextStudentAnimal, studentCatalog } from './avatars';
-import { commandOutcome, nextPhase, recordCheck, testCommand } from './delivery';
+import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
 import { neverAllowed, PermissionRequestSchema } from './permissions';
 import {
   acceptProposal,
@@ -501,8 +501,8 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
   // La fase y las pruebas salen de sus herramientas: sin preguntar al modelo.
   task.phase = nextPhase(task.phase, event.data);
   const outcome = commandOutcome(event.data);
-  const tests = outcome ? testCommand(outcome.command) : null;
-  if (outcome && tests) task.checks = recordCheck(task.checks, tests, outcome.ok);
+  const run = outcome ? testRun(outcome.command, outcome.ok) : null;
+  if (run) task.checks = recordCheck(task.checks, run.command, run.ok);
   if (event.data.kind === 'herramienta') {
     // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
     task.progress = Math.min(90, task.progress + 3);
