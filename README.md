@@ -228,3 +228,7 @@ Más adelante: computer use, hibernar alumnos inactivos, scripts que encadenan h
 Mientras tanto: apuntar las decisiones de arquitectura importantes como notas cortas en `docs/adr/`.
 
 Descartado: pasar a Rust, paneles que el agente dibuja por su cuenta, que un modelo reparta las tareas y los modos sin permisos tipo YOLO.
+
+## Licencia
+
+© 2026 Osel (OselkoNico). Todos los derechos reservados. El código está publicado para que se pueda ver, pero no se permite copiarlo, modificarlo ni distribuirlo sin permiso.
