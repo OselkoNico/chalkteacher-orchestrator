@@ -66,7 +66,7 @@ export const ProviderSchema = z.object({
 });
 export type Provider = z.infer<typeof ProviderSchema>;
 
-/** Un alumno: un agente de una IA concreta, simulado o real (su CLI oficial). */
+/** Un alumno: un agente de una IA concreta que trabaja con el CLI oficial de esa IA. */
 export const AgentSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -74,15 +74,9 @@ export const AgentSchema = z.object({
   animal: z.string().transform(legacyAnimal),
   color: z.string(),
   providerId: z.string(),
-  model: z.string(),
-  effort: EffortSchema,
-  /** Puntos de progreso que avanza en cada tic. Solo existe en los agentes falsos. */
-  speed: z.number().int().min(1).max(100),
   currentTaskId: z.string().nullable(),
   /** Cuántas veces lo ha despertado la app. Esperar no debe sumar nada aquí. */
   wakeCount: z.number().int().min(0),
-  /** Si es real, sus tareas las hace el CLI de su IA en tu repositorio. */
-  real: z.boolean().default(false),
 });
 export type Agent = z.infer<typeof AgentSchema>;
 
@@ -110,7 +104,7 @@ export const TaskSchema = z.object({
   dependsOn: z.array(z.string()),
   /** Zona del proyecto que toca. Dos tareas de la misma zona nunca van a la vez. */
   zone: z.string(),
-  /** Archivos del proyecto que va a tocar. En la maqueta son inventados. */
+  /** Archivos que ha tocado el alumno, según cuenta su CLI; al entregar, los que cambió. */
   files: z.array(z.string()),
   scheduledAt: z.number().nullable(),
   progress: z.number().min(0).max(100),
@@ -118,15 +112,13 @@ export const TaskSchema = z.object({
   /** Por qué está bloqueada, en palabras para la persona. */
   waitingReason: z.string().nullable(),
   createdAt: z.number(),
-  /** La hizo (o la está haciendo) un alumno real. */
-  real: z.boolean().default(false),
-  /** Tokens gastados, si la hizo un alumno real. */
+  /** Tokens gastados por el alumno, según su CLI. */
   usage: UsageSchema.nullable().default(null),
   /** Cambios reales en su rama al entregarla. */
   changes: z.array(FileChangeSchema).max(500).default([]),
-  /** Resumen final del alumno real. */
+  /** Resumen final del alumno. */
   summary: z.string().max(16_000).nullable().default(null),
-  /** Modelo con el que la hizo el alumno real, según su CLI. */
+  /** Modelo con el que la hizo el alumno, según su CLI. */
   model: z.string().max(80).nullable().default(null),
   /** Terminada y quitada de la pizarra; se guarda en el historial. */
   archived: z.boolean().default(false),
@@ -156,7 +148,7 @@ export const TaskSchema = z.object({
   interruption: z.enum(['esperando', 'reanudando']).nullable().default(null),
   /** Las pruebas que ejecutó de verdad en esta entrega y cómo salió la última vez de cada una. */
   checks: z.array(CheckSchema).max(MAX_CHECKS).default([]),
-  /** En qué anda el alumno real ahora (explorando, implementando, comprobando), según sus herramientas. */
+  /** En qué anda el alumno ahora (explorando, implementando, comprobando), según sus herramientas. */
   phase: PhaseSchema.nullable().default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
@@ -224,12 +216,3 @@ export const NewTaskInputSchema = z
     path: ['scheduledAt'],
   });
 export type NewTaskInput = z.infer<typeof NewTaskInputSchema>;
-
-export const NewProviderInputSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'El nombre necesita al menos 2 letras')
-    .max(30)
-    .regex(/^[\p{L}\p{N} .-]+$/u, 'Solo letras, números, espacios, puntos y guiones'),
-});

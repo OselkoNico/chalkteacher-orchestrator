@@ -1,114 +1,78 @@
 import { expect, test } from '@playwright/test';
+import { mockBridge } from './fixtures/bridge';
 
 test.describe('aula', () => {
-  test('el profesor va primero y los alumnos en su orden fijo', async ({ page }) => {
+  test('fuera de la app de escritorio solo explica cómo abrirla', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('sin-escritorio')).toContainText('npm run app');
+    await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
+  });
+
+  test('el profesor va primero y los alumnos en su orden fijo, libres al empezar', async ({
+    page,
+  }) => {
+    await mockBridge(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Profesor Búho/ })).toBeVisible();
 
     const seats = page.getByTestId('pupitres').getByRole('listitem');
     await expect(seats).toHaveCount(3);
-    const orderBefore = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
-    expect(orderBefore).toEqual(['alumno-claude-1', 'alumno-codex-1', 'alumno-codex-2']);
-
-    // Dos tareas independientes en marcha a la vez.
-    await expect(page.getByTestId('alumno-claude-1').getByTestId('estado-alumno')).toHaveText(
-      'Trabajando',
-    );
-    await expect(page.getByTestId('alumno-codex-1').getByTestId('estado-alumno')).toHaveText(
-      'Trabajando',
-    );
-
-    // Claude entrega T2 y su pupitre sigue en el mismo sitio.
-    await expect(page.getByTestId('alumno-claude-1').getByTestId('estado-alumno')).toHaveText(
-      'Para revisar',
-      { timeout: 15_000 },
-    );
-    const orderAfter = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
-    expect(orderAfter).toEqual(orderBefore);
+    const order = await seats.evaluateAll((els) => els.map((el) => el.dataset['testid']));
+    expect(order).toEqual(['alumno-claude-1', 'alumno-codex-1', 'alumno-codex-2']);
+    for (const id of order) {
+      await expect(page.getByTestId(id ?? '').getByTestId('estado-alumno')).toHaveText('Libre');
+    }
+    await expect(page.getByTestId('barra-estado')).toContainText('3 alumnos');
   });
 
-  test('la tarea se prepara conversando con el profesor', async ({ page }) => {
+  test('«¿Cómo va?» lo contesta el código, sin preguntar al profesor', async ({ page }) => {
+    await mockBridge(page);
     await page.goto('/');
-    const input = page.getByLabel('Mensaje para el profesor');
-    const say = async (text: string) => {
-      await input.fill(text);
-      await input.press('Enter');
-    };
-    await say('Nueva tarea: arreglar el login');
-    await expect(page.getByTestId('borrador-tarea')).toContainText('qué hay que hacer');
-    await say('Que el botón de entrar funcione con Enter y avise si falla.');
-    await say('Las pruebas del login pasan.');
-    await say('para Codex en login');
-    await say('los que hagan falta');
-    await say('nada');
-    await say('normal');
-    await expect(page.getByTestId('chat')).toContainText('¿La apunto en la pizarra?');
-    await say('sí');
-
+    await page.getByRole('button', { name: '¿Cómo va?' }).click();
     const chat = page.getByTestId('chat');
-    await expect(chat).toContainText('Apuntado en la pizarra: «arreglar el login»');
-    await expect(page.getByTestId('borrador-tarea')).toHaveCount(0);
-
-    await page.getByRole('button', { name: /Pizarra/ }).click();
-    // Las fichas salen plegadas; el detalle se despliega.
-    await expect(page.getByTestId('tarea-T6')).not.toContainText('avise si falla');
-    await page.getByRole('button', { name: 'Ver detalles de T6' }).click();
-    await expect(page.getByTestId('tarea-T6')).toContainText('avise si falla');
+    await expect(chat).toContainText('Zorro: libre');
+    await expect(chat).toContainText('Capibara: libre');
+    const asked = await page.evaluate(
+      () => (window as unknown as { __teacher: { prompt?: string }[] }).__teacher,
+    );
+    expect(asked.filter((a) => a.prompt)).toHaveLength(0);
   });
 
-  test('al pulsar un alumno se ve lo que hace y se le puede escribir', async ({ page }) => {
+  test('sin proyecto elegido, el profesor pide que lo elijas', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('repo', 'ninguno'));
+    await mockBridge(page);
+    await page.goto('/');
+    await expect(page.getByTestId('sin-profesor')).toContainText('Elige el proyecto');
+    const input = page.getByLabel('Mensaje para el profesor');
+    await input.fill('Arregla el login');
+    await input.press('Enter');
+    await expect(page.getByTestId('chat')).toContainText(
+      'elige el proyecto con «Elegir proyecto…»',
+    );
+  });
+
+  test('al pulsar un alumno se ve con qué CLI trabaja, en solo lectura', async ({ page }) => {
+    await mockBridge(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'Pupitre 2: Capibara' }).click();
-    const transcript = page.getByTestId('transcripcion');
-    await expect(transcript).toContainText('Empiezo T1');
-    await expect(transcript).toContainText('src/portada/Hero.tsx');
-    await expect(page.getByTestId('trabajando')).toBeVisible();
-
-    const input = page.getByLabel('Mensaje para Capibara');
-    await input.fill('Usa frases cortas');
-    await input.press('Enter');
-    await expect(transcript.locator('[data-from="tu"]')).toHaveText('Usa frases cortas');
-    await expect(transcript).toContainText('lo tengo en cuenta para T1');
+    await expect(page.getByTestId('cli-alumno')).toContainText('Codex CLI 0.174.0 · gpt-6.2-sol');
+    await expect(page.getByTestId('transcripcion')).toContainText('Capibara está esperando');
+    await expect(page.getByLabel('Mensaje para Capibara')).toHaveCount(0);
   });
 
-  test('el panel del proyecto enseña archivos y deja aprobar', async ({ page }) => {
+  test('la pizarra tiene una sección por IA y está vacía al empezar', async ({ page }) => {
+    await mockBridge(page);
     await page.goto('/');
-    await page.getByRole('tab', { name: 'Proyecto' }).click();
-    await expect(page.getByTestId('archivos-proyecto')).toContainText('src/portada/Hero.tsx');
-
-    await page.getByRole('tab', { name: /Revisar/ }).click();
-    const review = page.getByTestId('panel-revision');
-    await expect(review.getByTestId('revision-T1')).toBeVisible({ timeout: 15_000 });
-    await review.getByTestId('revision-T1').getByRole('button', { name: 'Aprobar' }).click();
-    await expect(review.getByTestId('revision-T1')).toHaveCount(0);
-  });
-
-  test('en la pizarra, la dependiente espera y arranca al aprobar', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Pizarra/ }).click();
-
+    await page.getByRole('button', { name: /^Pizarra/ }).click();
     await expect(page.getByTestId('seccion-claude')).toBeVisible();
     await expect(page.getByTestId('seccion-codex')).toBeVisible();
-    await expect(page.getByTestId('tarea-T3')).toHaveAttribute('data-status', 'bloqueada');
-
-    const t1 = page.getByTestId('tarea-T1');
-    await expect(t1).toHaveAttribute('data-status', 'en_revision', { timeout: 15_000 });
-    await t1.getByRole('button', { name: 'Aprobar' }).click();
-    await expect(t1).toHaveAttribute('data-status', 'terminada');
-    await expect(page.getByTestId('tarea-T3')).toHaveAttribute('data-status', 'en_marcha');
-  });
-
-  test('se puede añadir otra IA a la pizarra', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Pizarra/ }).click();
-    await page.getByPlaceholder('p. ej. OpenCode').fill('OpenCode');
-    await page.getByRole('button', { name: 'Añadir', exact: true }).click();
-    await expect(page.getByTestId('seccion-opencode')).toBeVisible();
+    await expect(page.locator('[data-testid^="tarea-"]')).toHaveCount(0);
   });
 
   test('cada IA tiene su catálogo de retratos y se elige quién sale y en qué orden', async ({
     page,
   }) => {
+    await mockBridge(page);
     await page.goto('/');
     // Los retratos son imágenes del propio repositorio, ya cargadas.
     const owl = page.locator('img[data-avatar="buho"]').first();
@@ -152,10 +116,11 @@ test.describe('aula', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
     page.on('pageerror', (err) => errors.push(err.message));
+    await mockBridge(page);
     await page.goto('/');
     await page.getByLabel('Mensaje para el profesor').fill('¿Cómo va?');
     await page.getByLabel('Mensaje para el profesor').press('Enter');
-    await page.getByRole('button', { name: /Pizarra/ }).click();
+    await page.getByRole('button', { name: /^Pizarra/ }).click();
     await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
   });

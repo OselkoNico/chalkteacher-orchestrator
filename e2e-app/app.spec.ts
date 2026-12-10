@@ -3,6 +3,8 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DesktopBridge } from '../electron/ipc';
+import { createClassroom } from '../src/core/classroom';
+import { reducer } from '../src/core/engine';
 
 declare global {
   interface Window {
@@ -28,16 +30,21 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'undefined',
     );
     expect(await page.evaluate(() => Object.keys(window.chalk ?? {}).sort())).toEqual([
+      'answerAgent',
       'askTeacher',
       'chooseRepo',
       'cliStatus',
       'confirmTask',
+      'discardTask',
+      'getLimits',
       'getRepo',
       'getTeacherConfig',
       'getTeacherMemory',
       'loadClassroom',
+      'onAgentAsk',
       'onAgentDone',
       'onAgentEvent',
+      'onLimits',
       'onTeacherActivity',
       'openFile',
       'readFile',
@@ -54,30 +61,34 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'writeFile',
     ]);
 
-    // Una tarea nueva, preparada con el profesor.
-    const input = page.getByLabel('Mensaje para el profesor');
-    for (const text of [
-      'nueva tarea: probar el guardado para Codex en datos',
-      'Comprobar que el aula sobrevive a cerrar la app.',
-      'La tarea sigue al reabrir.',
-      'los que hagan falta',
-      'nada',
-      'poco',
-      'sí',
-    ]) {
-      await input.fill(text);
-      await input.press('Enter');
-    }
-    await page.getByRole('button', { name: /Pizarra/ }).click();
-    await expect(page.getByTestId('tarea-T6')).toBeVisible();
-    await page.waitForTimeout(1000); // Deja que se guarde.
+    // Arranca con el aula vacía, sin datos de ejemplo.
+    await expect(page.getByTestId('pupitres').getByRole('listitem')).toHaveCount(3);
+    await page.getByRole('button', { name: /Baúl de ideas/ }).click();
+    await expect(page.locator('[data-testid^="tarea-"]')).toHaveCount(0);
+
+    // Una idea guardada por el puente (sin profesor ni CLI: no gasta tokens).
+    const withIdea = reducer(createClassroom(), {
+      type: 'createTask',
+      now: Date.now(),
+      input: {
+        title: 'probar el guardado',
+        providerId: 'codex',
+        assignedAgentId: null,
+        dependsOn: [],
+        zone: 'datos',
+        start: 'idea',
+        scheduledAt: null,
+      },
+    });
+    await page.waitForTimeout(1000); // Que la ventana haya guardado ya su aula.
+    await page.evaluate((state) => window.chalk?.saveClassroom(state), withIdea);
     await app.close();
     expect(existsSync(join(dataDir, 'chalkteacher.db'))).toBe(true);
 
     app = await launch();
     page = await app.firstWindow();
-    await page.getByRole('button', { name: /Pizarra/ }).click();
-    await expect(page.getByTestId('tarea-T6')).toContainText('probar el guardado');
+    await page.getByRole('button', { name: /Baúl de ideas/ }).click();
+    await expect(page.getByTestId('tarea-T1')).toContainText('probar el guardado');
 
     // El IPC rechaza un estado que no pasa el esquema.
     const rejected = await page.evaluate(() =>
