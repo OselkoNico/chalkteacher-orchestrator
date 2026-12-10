@@ -11,6 +11,7 @@ import type { StudentNote } from '../useClassroom';
 import type { RealAgents } from '../useRealAgents';
 import { Composer } from './Composer';
 import styles from './StudentTranscript.module.css';
+import { PHASE_LABELS, taskPhase } from '../core/delivery';
 
 const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️', Buscar: '🔎', Otra: '🧩' } as const;
 
@@ -186,6 +187,13 @@ function RealSession({
                     <code className={styles.target}>{event.target}</code>
                     <span className={styles.detail}>{event.detail}</span>
                   </li>
+                ) : event.kind === 'resultado' ? (
+                  <li key={id} className={styles.tool} data-tool="Terminal" data-ok={event.ok}>
+                    <span aria-hidden="true">{event.ok ? '✓' : '✗'}</span>
+                    <span className={styles.toolName}>Salió</span>
+                    <code className={styles.target}>{event.command}</code>
+                    <span className={styles.detail}>{event.ok ? 'bien' : 'falló'}</span>
+                  </li>
                 ) : event.kind === 'aviso' ? (
                   <li key={id} className={styles.notice}>
                     {event.text}
@@ -211,7 +219,8 @@ function RealSession({
                     style={{ background: agent.color }}
                     aria-hidden="true"
                   />
-                  Trabajando en {task.id}…
+                  Trabajando en {task.id}
+                  {phaseSuffix(task)}…
                   <button type="button" className={styles.stop} onClick={() => real.stop(task.id)}>
                     Parar
                   </button>
@@ -335,4 +344,10 @@ function TaskSpend({ providerId, task }: { providerId: string; task: Task }) {
       {spent.task} · {spent.cache} · {spent.cost}
     </span>
   );
+}
+
+/** « · explorando»: en qué anda, deducido de sus herramientas. */
+function phaseSuffix(task: Task): string {
+  const phase = taskPhase(task);
+  return phase ? ` · ${PHASE_LABELS[phase]}` : '';
 }

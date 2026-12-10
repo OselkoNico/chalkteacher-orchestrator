@@ -1,5 +1,6 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './live';
 import { nextStudentAnimal, studentCatalog } from './avatars';
+import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
 import { neverAllowed, PermissionRequestSchema } from './permissions';
 import {
   acceptProposal,
@@ -238,6 +239,8 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     attempts: 0,
     changesRequested: null,
     interruption: null,
+    checks: [],
+    phase: null,
   };
   draft.tasks.push(task);
 
@@ -438,6 +441,9 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
   task.failure = null;
   task.interruption = null;
   task.attempts += 1;
+  // Cada vuelta empieza explorando y cuenta solo sus propias pruebas.
+  task.phase = null;
+  task.checks = [];
   // Con cambios pedidos sigue lo que ya tenía: su carpeta, su sesión y sus tokens.
   if (agent.real && task.changesRequested !== null) {
     task.progress = 0;
@@ -492,6 +498,11 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
   if (event.data.kind === 'uso') task.usage = withBefore(task, event.data.usage);
   if (event.data.kind === 'modelo') task.model = event.data.model;
   if (event.data.kind === 'sesion') task.sessionId = event.data.sessionId;
+  // La fase y las pruebas salen de sus herramientas: sin preguntar al modelo.
+  task.phase = nextPhase(task.phase, event.data);
+  const outcome = commandOutcome(event.data);
+  const run = outcome ? testRun(outcome.command, outcome.ok) : null;
+  if (run) task.checks = recordCheck(task.checks, run.command, run.ok);
   if (event.data.kind === 'herramienta') {
     // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
     task.progress = Math.min(90, task.progress + 3);
@@ -697,6 +708,7 @@ function finishReal(
   const agent = draft.agents.find((a) => a.id === task.agentId);
   if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
   const name = agent?.name ?? 'El alumno';
+  task.phase = null;
 
   if (error === null && task.changes.length > 0) {
     task.status = 'en_revision';

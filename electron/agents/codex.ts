@@ -163,7 +163,12 @@ export function createCodexParser(cwd: string): CliParser {
   }
 }
 
-/** Codex cuenta las órdenes como `/bin/zsh -lc '…'`: se quita el envoltorio para leerlas. */
-function shellScript(command: string): string {
-  return command.replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc /, '');
+/**
+ * Codex cuenta las órdenes como `/bin/zsh -lc '…'`: se quita el envoltorio,
+ * con sus comillas, para leerlas (y para reconocer las pruebas).
+ */
+export function shellScript(command: string): string {
+  const script = command.replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc /, '');
+  const quoted = /^(['"])([\s\S]*)\1$/.exec(script);
+  return quoted?.[2] ?? script;
 }

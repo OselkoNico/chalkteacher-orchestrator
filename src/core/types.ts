@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { legacyAnimal } from './avatars';
+import { CheckSchema, MAX_CHECKS, PhaseSchema } from './delivery';
 import { PermissionSchema } from './permissions';
 import { DEFAULT_POLICY, PermissionPolicySchema } from './policy';
 
@@ -153,6 +154,10 @@ export const TaskSchema = z.object({
    * ya le diste a «Reanudar» y su CLI sigue la sesión donde la dejó.
    */
   interruption: z.enum(['esperando', 'reanudando']).nullable().default(null),
+  /** Las pruebas que ejecutó de verdad en esta entrega y cómo salió la última vez de cada una. */
+  checks: z.array(CheckSchema).max(MAX_CHECKS).default([]),
+  /** En qué anda el alumno real ahora (explorando, implementando, comprobando), según sus herramientas. */
+  phase: PhaseSchema.nullable().default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

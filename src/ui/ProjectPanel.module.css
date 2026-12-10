@@ -392,3 +392,39 @@
 .changes button {
   justify-self: start;
 }
+
+/* Archivo con cambios entregados sin aprobar: sigue marcado, más apagado. */
+.pendingMark {
+  flex: none;
+  opacity: 0.7;
+  font: 11px var(--letra-mono);
+  color: var(--tiza-amarilla);
+}
+
+/* La fase del alumno (explorando, implementando, comprobando). */
+.phase {
+  margin: 0;
+  font-size: 12px;
+  color: var(--tiza-azul);
+}
+
+/* Las pruebas que ejecutó de verdad, en «Revisar». */
+.checks {
+  margin: 0;
+  padding: 5px 8px;
+  border-left: 3px solid var(--tiza-verde);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 4%);
+  font: 11.5px var(--letra-mono);
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.checks[data-tone='mal'] {
+  border-left-color: var(--tiza-rosa);
+}
+
+.checks[data-tone='nada'] {
+  border-left-color: var(--tiza-amarilla);
+  color: var(--texto-suave);
+}
