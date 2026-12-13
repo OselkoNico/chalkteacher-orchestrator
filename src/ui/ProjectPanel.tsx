@@ -12,6 +12,7 @@ import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
 import styles from './ProjectPanel.module.css';
 import { t } from '../i18n';
+import { studentName } from '../core/avatars';
 
 const s = t.projectPanel;
 
@@ -266,8 +267,14 @@ export function ProjectPanel({
                           data-testid={`marca-${file.path}`}
                           title={
                             file.touchingTask?.delivered
-                              ? s.changedUnapproved(file.touchingAgent.name, file.touchingTask.id)
-                              : s.touching(file.touchingAgent.name, file.touchingTask?.id ?? null)
+                              ? s.changedUnapproved(
+                                  studentName(file.touchingAgent),
+                                  file.touchingTask.id,
+                                )
+                              : s.touching(
+                                  studentName(file.touchingAgent),
+                                  file.touchingTask?.id ?? null,
+                                )
                           }
                         >
                           ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
@@ -359,7 +366,7 @@ function TaskBlock({
       )}
       {phase && (
         <p className={styles.phase} data-testid={`fase-${task.id}`}>
-          {s.isDoing(agent?.name, PHASE_LABELS[phase])}
+          {s.isDoing(agent && studentName(agent), PHASE_LABELS[phase])}
         </p>
       )}
       {children}
@@ -506,12 +513,12 @@ function ReviewItem({
             value={feedback}
             maxLength={2000}
             rows={3}
-            placeholder={s.feedbackPlaceholder(agent.name)}
-            aria-label={s.feedbackLabel(agent.name)}
+            placeholder={s.feedbackPlaceholder(studentName(agent))}
+            aria-label={s.feedbackLabel(studentName(agent))}
             onChange={(event) => setFeedback(event.target.value)}
           />
           <button type="submit" className={styles.approve} disabled={!feedback.trim()}>
-            {s.sendBack(agent.name)}
+            {s.sendBack(studentName(agent))}
           </button>
         </form>
       )}
@@ -638,7 +645,7 @@ function projectFiles(state: ClassroomState, tasks: Task[]): FileRow[] {
       if (ownFolder || (ownBranch && task.changes.some((c) => c.path === path))) {
         row.taskId = task.id;
         row.branch = task.branch;
-        row.owner = agent ? `${agent.name} · ${task.id}` : task.id;
+        row.owner = agent ? `${studentName(agent)} · ${task.id}` : task.id;
       }
       rows.set(path, row);
     }

@@ -561,6 +561,9 @@ test('el idioma se cambia a inglés en Ajustes de la escuela y se recuerda', asy
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // Al recargar vuelve al chat, y el saludo automático del profesor sale en el idioma nuevo.
   await expect(page.getByText('Hi, Osel!')).toBeVisible();
+  // Los animales también se traducen: el profesor y los alumnos se llaman en inglés.
+  await expect(page.getByTestId('pupitres')).toContainText('Capybara');
+  await expect(page.getByRole('heading', { name: 'Teacher Owl' })).toBeVisible();
 
   // Y sigue en inglés al volver a abrir la app.
   await page.reload();

@@ -641,4 +641,37 @@ export const es = {
       `${name}: ${model}, esfuerzo ${effort}`,
     latest: (family: string) => `${family} (el último)`,
   },
+  /**
+   * Los nombres de los animales (alumnos y profesores), por su id. El id es lo
+   * que se guarda; el nombre solo se enseña, en el idioma elegido.
+   */
+  animals: {
+    zorro: 'Zorro',
+    ajolote: 'Ajolote',
+    ardilla: 'Ardilla',
+    conejo: 'Conejo',
+    koala: 'Koala',
+    nutria: 'Nutria',
+    panda: 'Panda',
+    pinguino: 'Pingüino',
+    rana: 'Rana',
+    tortuga: 'Tortuga',
+    capibara: 'Capibara',
+    mapache: 'Mapache',
+    camaleon: 'Camaleón',
+    castor: 'Castor',
+    ciervo: 'Ciervo',
+    foca: 'Foca',
+    gato: 'Gato',
+    lemur: 'Lémur',
+    'panda-rojo': 'Panda rojo',
+    suricata: 'Suricata',
+    buho: 'Búho',
+    leon: 'León',
+    oso: 'Oso',
+    lobo: 'Lobo',
+    elefante: 'Elefante',
+    pulpo: 'Pulpo',
+    erizo: 'Erizo',
+  },
 };
