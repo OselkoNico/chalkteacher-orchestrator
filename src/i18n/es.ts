@@ -402,7 +402,7 @@ export const es = {
     notInstalled: 'no instalado',
     language: 'Idioma',
     languageNote:
-      'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que te digan el profesor y los alumnos sigue en castellano.',
+      'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que escriben el profesor y los alumnos con su modelo sigue en castellano.',
     languageBusy: 'Espera a que no haya alumnos trabajando para cambiarlo.',
     defaultModel: 'modelo por defecto',
   },
@@ -605,5 +605,40 @@ export const es = {
       `No he podido pensarlo: ${error ?? 'error desconocido'}`,
     memoryFull: (items: string) =>
       `Mi memoria está llena y no he podido guardar «${items}». Ordénala en los ajustes del profesor (la rueda de su recuadro).`,
+  },
+  /** Lo que el chat del profesor contesta con código, sin gastar tokens. */
+  localCommands: {
+    help: [
+      'Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.',
+      'Sin gastar tokens también entiendo:',
+      '• «¿Cómo va?» para ver qué hace cada alumno.',
+      '• «Aprueba T1» o «Activa T4».',
+      '• «¿Qué archivos tocan?» para ver los archivos en uso.',
+    ].join('\n'),
+    empty: '¿Me decías algo?',
+    notFound: (id: string) => `No encuentro ${id} en la pizarra.`,
+    notInReview: (id: string, status: string) => `${id} está «${status}», no en revisión.`,
+    approving: (id: string) => `Apruebo ${id}.`,
+    notAnIdea: (id: string) => `${id} no es una idea.`,
+    activating: (id: string) => `Activo la idea ${id}.`,
+    free: (name: string) => `${name}: libre`,
+    onTask: (name: string, id: string, title: string) => `${name}: ${id} «${title}»`,
+    waiting: (ids: string) => `Esperando: ${ids}`,
+    toReview: (ids: string) => `Para revisar: ${ids}`,
+    deliveredFiles: (name: string, id: string, files: string) =>
+      `${name} (${id}, entregada sin aprobar): ${files}`,
+    noFiles: 'Ahora mismo nadie está tocando archivos.',
+  },
+
+  /** Lo que enseña la ficha en sus filas «Para» y «Nivel». */
+  ficha: {
+    firstFreeOf: (provider: string) => `el primero libre de ${provider}`,
+    firstFree: 'el primero libre',
+    cliModel: 'modelo de tu CLI',
+    plan: (level: string, model: string, effort: string) =>
+      `${level} · ${model} · esfuerzo ${effort}`,
+    providerPlan: (name: string, model: string, effort: string) =>
+      `${name}: ${model}, esfuerzo ${effort}`,
+    latest: (family: string) => `${family} (el último)`,
   },
 };

@@ -3,6 +3,7 @@ import {
   animalName,
   DEFAULT_TEACHER,
   MEMORY_LIMITS,
+  modelLabel,
   teacherTitle,
   type ModelOption,
   type TeacherAnimal,
@@ -115,7 +116,7 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
             >
               {models.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.label}
+                  {modelLabel(m)}
                 </option>
               ))}
             </select>

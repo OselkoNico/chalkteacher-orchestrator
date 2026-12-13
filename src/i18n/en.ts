@@ -94,7 +94,7 @@ export const en: Strings = {
     seats: (n: number) => `${n} desks`,
     pickHint: 'Choose which animals show up and in what order',
     pick: 'Choose',
-    miniColumns: { ready: 'ready', working: 'running', blocked: 'blocked', review: 'review' },
+    miniColumns: { ready: 'ready', working: 'active', blocked: 'wait', review: 'review' },
     board: 'Blackboard',
     tasks: (n: number) => `${n} tasks`,
     noProject: 'No project',
@@ -405,7 +405,7 @@ export const en: Strings = {
     notInstalled: 'not installed',
     language: 'Language',
     languageNote:
-      'The interface language. Changing it reloads the window; what the teacher and students tell you stays in Spanish.',
+      'The interface language. Changing it reloads the window; what the teacher and students write with their model stays in Spanish.',
     languageBusy: 'Wait until no students are working to change it.',
     defaultModel: 'default model',
   },
@@ -607,5 +607,38 @@ export const en: Strings = {
       `I couldn't think it through: ${error ?? 'unknown error'}`,
     memoryFull: (items: string) =>
       `My memory is full and I couldn't save "${items}". Tidy it up in the teacher settings (the gear in their box).`,
+  },
+  localCommands: {
+    help: [
+      "Tell me what you want to do in the project and we'll prepare the task card together.",
+      'Without spending tokens I also understand:',
+      '• "How\'s it going?" to see what each student is doing.',
+      '• "Approve T1" or "Activate T4".',
+      '• "Which files do they touch?" to see the files in use.',
+    ].join('\n'),
+    empty: 'Did you say something?',
+    notFound: (id: string) => `I can't find ${id} on the blackboard.`,
+    notInReview: (id: string, status: string) => `${id} is "${status}", not in review.`,
+    approving: (id: string) => `Approving ${id}.`,
+    notAnIdea: (id: string) => `${id} isn't an idea.`,
+    activating: (id: string) => `Activating idea ${id}.`,
+    free: (name: string) => `${name}: free`,
+    onTask: (name: string, id: string, title: string) => `${name}: ${id} "${title}"`,
+    waiting: (ids: string) => `Waiting: ${ids}`,
+    toReview: (ids: string) => `To review: ${ids}`,
+    deliveredFiles: (name: string, id: string, files: string) =>
+      `${name} (${id}, delivered, not approved): ${files}`,
+    noFiles: 'Nobody is touching any files right now.',
+  },
+
+  ficha: {
+    firstFreeOf: (provider: string) => `the first free ${provider} student`,
+    firstFree: 'the first free student',
+    cliModel: "your CLI's model",
+    plan: (level: string, model: string, effort: string) =>
+      `${level} · ${model} · ${effort} effort`,
+    providerPlan: (name: string, model: string, effort: string) =>
+      `${name}: ${model}, ${effort} effort`,
+    latest: (family: string) => `${family} (latest)`,
   },
 };

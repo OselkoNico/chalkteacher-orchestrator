@@ -23,6 +23,7 @@ import {
   fichaPlan,
   fichaWho,
   hireableAnimals,
+  modelLabel,
   teacherTitle,
   type Ficha,
 } from './core/teacherBrain';
@@ -401,7 +402,7 @@ function teacherMeta(teacher: Teacher, repo: string | null): string {
   const ai = config.provider === 'claude' ? 'Claude Code' : 'Codex';
   const model = teacher.models[config.provider].find((m) => m.value === config.model);
   const effort = t.labels.efforts[config.effort];
-  return s.teacherMeta(ai, model?.label ?? config.model, effort);
+  return s.teacherMeta(ai, model ? modelLabel(model) : config.model, effort);
 }
 
 /** «chalkteacher-orchestrator» de su ruta completa. */

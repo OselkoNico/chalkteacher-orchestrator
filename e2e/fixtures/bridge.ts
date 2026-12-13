@@ -184,8 +184,8 @@ export async function mockBridge(page: Page) {
       teacherModels: () =>
         Promise.resolve({
           claude: [
-            { value: 'opus', label: 'Opus (el último)' },
-            { value: 'sonnet', label: 'Sonnet (el último)' },
+            { value: 'opus', label: 'Opus' },
+            { value: 'sonnet', label: 'Sonnet' },
           ],
           codex: [
             { value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },

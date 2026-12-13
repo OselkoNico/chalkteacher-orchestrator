@@ -130,9 +130,9 @@ export function codexModelsFromCache(json: string): ModelOption[] {
 
 /** Los alias de Claude Code siempre apuntan al último modelo de cada familia. */
 const CLAUDE_ALIASES: ModelOption[] = [
-  { value: 'opus', label: 'Opus (el último)' },
-  { value: 'sonnet', label: 'Sonnet (el último)' },
-  { value: 'haiku', label: 'Haiku (el último)' },
+  { value: 'opus', label: 'Opus' },
+  { value: 'sonnet', label: 'Sonnet' },
+  { value: 'haiku', label: 'Haiku' },
 ];
 
 /**
