@@ -72,8 +72,8 @@ export async function mockBridge(page: Page) {
         return Promise.resolve(localStorage.getItem('jubilar') === 'sí');
       },
       // La terminal de mentira solo dice dónde se abriría.
-      openTerminal: (request: { id: string }) => {
-        teacher.push({ terminal: request.id });
+      openTerminal: () => {
+        teacher.push({ terminal: 'profesor' });
         return Promise.resolve({ replay: 'hola\r\n', cwd: '/Users/osel/proyecto' });
       },
       writeTerminal: () => Promise.resolve(),

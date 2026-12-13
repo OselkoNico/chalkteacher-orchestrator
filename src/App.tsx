@@ -119,7 +119,7 @@ function Classroom() {
   const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
   const boardView = boardViews.find((v) => v === view);
   const { teacher } = classroom;
-  const [agentMode, setAgentMode] = useAgentMode();
+  const [teacherMode, setTeacherMode] = useTeacherMode();
   /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
   /** Contratando a otro profesor, que después irá a su propio proyecto. */
   const hiringNew = !teacher.mustHire && view === 'contratar' && teacher.config !== null;
@@ -330,7 +330,6 @@ function Classroom() {
                   onAnswerPermission={classroom.answerPermission}
                   onResume={classroom.resumeInterrupted}
                   onAbandon={classroom.abandonInterrupted}
-                  mode={agentMode}
                 />
               ) : onBoard ? (
                 <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
@@ -339,8 +338,8 @@ function Classroom() {
                   chat={classroom.chat}
                   history={classroom.history}
                   withTerminal={classroom.real.available && classroom.real.repo !== null}
-                  mode={agentMode}
-                  onMode={setAgentMode}
+                  mode={teacherMode}
+                  onMode={setTeacherMode}
                   onSend={classroom.sendToTeacher}
                   notices={{
                     state,
@@ -447,19 +446,16 @@ function projectName(repo: string | null): string {
   return repo?.split('/').filter(Boolean).at(-1) ?? s.thisProject;
 }
 
-const AGENT_MODE_KEY = 'chalk:vista-agentes';
+const TEACHER_MODE_KEY = 'chalk:vista-profesor';
 
-/**
- * Chat o terminal: se elige en el profesor y lo heredan los alumnos. Se
- * recuerda en este equipo.
- */
-function useAgentMode() {
+/** Chat o terminal en el profesor. Se recuerda en este equipo. */
+function useTeacherMode() {
   const [mode, setMode] = useState<'chat' | 'terminal'>(() =>
-    localStorage.getItem(AGENT_MODE_KEY) === 'terminal' ? 'terminal' : 'chat',
+    localStorage.getItem(TEACHER_MODE_KEY) === 'terminal' ? 'terminal' : 'chat',
   );
   const choose = (next: 'chat' | 'terminal') => {
     setMode(next);
-    localStorage.setItem(AGENT_MODE_KEY, next);
+    localStorage.setItem(TEACHER_MODE_KEY, next);
   };
   return [mode, choose] as const;
 }

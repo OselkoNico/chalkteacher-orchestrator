@@ -11,7 +11,7 @@ import styles from './TeacherChat.module.css';
 import { t } from '../i18n';
 import type { ChatSession } from '../core/history';
 import { dateFormat, HistoryList, type ChatHistoryApi } from './ChatHistory';
-import { AgentTerminal } from './AgentTerminal';
+import { TeacherTerminal } from './TeacherTerminal';
 
 const s = t.teacherChat;
 
@@ -34,7 +34,7 @@ interface Props {
   history?: ChatHistoryApi;
   /** Hay proyecto en la app de escritorio: el profesor tiene su terminal. */
   withTerminal?: boolean;
-  /** Chat o terminal; los alumnos heredan lo que elijas aquí. */
+  /** Chat o terminal (se recuerda en este equipo). */
   mode?: 'chat' | 'terminal';
   onMode?: (mode: 'chat' | 'terminal') => void;
 }
@@ -121,7 +121,7 @@ export function TeacherChat({
         </div>
       )}
       {terminal ? (
-        <AgentTerminal id="profesor" taskId={null} />
+        <TeacherTerminal />
       ) : browsing === 'lista' && history ? (
         <HistoryList history={history} onOpen={setBrowsing} />
       ) : (

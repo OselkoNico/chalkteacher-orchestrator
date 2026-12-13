@@ -4,11 +4,11 @@ Date: 2026-12-13
 
 ## Context
 
-Each student and the teacher needed a real, interactive terminal, not a read-only log. The students' CLIs keep running headless with their JSON streams; the terminal is a separate shell that you type into.
+You wanted a real, interactive terminal in the app, not a read-only log. The students' CLIs run headless and report structured events (tools, files, tokens, permissions) that draw their chat, cards and usage; showing their CLI in a terminal would lose all that. So only the teacher has a terminal: a separate shell you type into, to start things in the repository. A first version gave every student one in their task folder; it was dropped because it added nothing to what their chat already shows.
 
 ## Decision
 
-- **node-pty 1.1** opens a login shell (`$SHELL -l`) in the student's task folder (its worktree) or, for the teacher and for a student with no task, in the project repository. The window only says which agent and which task; the main process picks the folder.
+- **node-pty 1.1** opens a login shell (`$SHELL -l`) in the project repository. The window can't choose the folder; the main process does.
 - **xterm.js 6** with the fit addon draws it in the window. A shell keeps running when you switch views and keeps its last ~200 KB of output, which is replayed when you come back. Quitting the app closes every shell.
 - node-pty ships N-API prebuilds that work in Electron without recompiling, so Forge skips rebuilding it (`rebuildConfig.ignoreModules`). Vite leaves it out of the main bundle (`external`), a Forge hook copies it into the app, and it stays outside the asar because its `spawn-helper` must be executable.
 - node-pty publishes `spawn-helper` without the execute bit on macOS, so `npm install` runs `scripts/fix-node-pty.mjs` to set it.
@@ -17,4 +17,4 @@ Each student and the teacher needed a real, interactive terminal, not a read-onl
 ## Consequences
 
 - One native module in the app. Packaging is covered by a test of the packaged app that opens a terminal and runs a command.
-- The teacher's terminal works on your real repository, not a copy: what you run there changes your code. The teacher's model never uses it.
+- The terminal works on your real repository, not a copy: what you run there changes your code. The teacher's model never uses it.

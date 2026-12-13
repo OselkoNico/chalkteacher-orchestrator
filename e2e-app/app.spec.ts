@@ -160,13 +160,8 @@ test('la terminal real (node-pty) funciona en la app empaquetada', async () => {
       const seen: string[] = [];
       (window as unknown as { __seen: string[] }).__seen = seen;
       bridge.onTerminalData((m) => seen.push(m.data));
-      const { cwd } = await bridge.openTerminal({
-        id: 'profesor',
-        taskId: null,
-        cols: 80,
-        rows: 24,
-      });
-      await bridge.writeTerminal('profesor', 'echo "pty-$((40+2))"\r');
+      const { cwd } = await bridge.openTerminal({ cols: 80, rows: 24 });
+      await bridge.writeTerminal('echo "pty-$((40+2))"\r');
       return cwd;
     });
     expect(opened).toBe(project);

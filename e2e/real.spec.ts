@@ -630,16 +630,7 @@ test('«+ Otro profesor»: primero lo contratas y después eliges su proyecto', 
   await expect(page.getByTestId('chat')).toContainText('Profesor León');
 });
 
-test('un alumno sin tarea enseña su chat aunque el profesor esté en Terminal', async ({ page }) => {
-  await mockBridge(page);
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Terminal' }).click();
-  await page.getByRole('button', { name: /Zorro/ }).first().click();
-  await expect(page.getByRole('tab', { name: 'Chat' })).toHaveCount(0);
-  await expect(page.getByTestId('terminal')).toHaveCount(0);
-});
-
-test('el profesor también tiene su terminal, en tu repositorio', async ({ page }) => {
+test('el profesor tiene su terminal, en tu repositorio, y los alumnos no', async ({ page }) => {
   await mockBridge(page);
   await page.goto('/');
   await page.getByRole('tab', { name: 'Terminal' }).click();
@@ -648,6 +639,10 @@ test('el profesor también tiene su terminal, en tu repositorio', async ({ page 
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
     .toContainEqual({ terminal: 'profesor' });
+  // Los alumnos siguen con su chat: su CLI trabaja sin terminal.
+  await page.getByRole('button', { name: /Zorro/ }).first().click();
+  await expect(page.getByTestId('terminal')).toHaveCount(0);
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
 });

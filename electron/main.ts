@@ -91,47 +91,37 @@ function toWindow(channel: string, message: unknown): void {
   }
 }
 
-const TerminalOpenSchema = z.object({
-  /** Una terminal por alumno: su id. */
-  id: z.string().regex(/^[\w-]{1,40}$/),
-  /** La tarea en cuya carpeta se abre; sin tarea, en el repositorio del proyecto. */
-  taskId: z
-    .string()
-    .regex(/^[\w-]{1,40}$/)
-    .nullable(),
+const TerminalSizeSchema = z.object({
   cols: z.number().int().min(2).max(500),
   rows: z.number().int().min(2).max(300),
 });
-const TerminalIdSchema = z.string().regex(/^[\w-]{1,40}$/);
+/** El profesor tiene una sola terminal. */
+const TEACHER_TERMINAL = 'profesor';
 
 /**
- * Las terminales de los alumnos: la ventana solo dice de qué alumno y de qué
- * tarea; la carpeta la decide este proceso (su worktree o el repositorio).
+ * La terminal del profesor: una shell en el repositorio del proyecto. La
+ * ventana no elige la carpeta; la decide este proceso.
  */
-function registerTerminals(manager: AgentManager, repo: () => string | null): void {
+function registerTerminals(repo: () => string | null): void {
   const live = createTerminals({
-    onData: (id, data) => toWindow(IPC.terminalData, { id, data }),
-    onExit: (id) => toWindow(IPC.terminalExit, { id }),
+    onData: (_id, data) => toWindow(IPC.terminalData, { data }),
+    onExit: () => toWindow(IPC.terminalExit, {}),
   });
   terminals = live;
   handle(IPC.terminalOpen, (input) => {
-    const request = TerminalOpenSchema.parse(input);
-    const folder = request.taskId ? manager.folderOf(request.taskId) : null;
-    const cwd = folder && existsSync(folder) ? folder : repo();
+    const { cols, rows } = TerminalSizeSchema.parse(input);
+    const cwd = repo();
     if (!cwd) throw new Error('Elige primero el repositorio del proyecto.');
-    return live.open(request.id, cwd, request.cols, request.rows);
+    return live.open(TEACHER_TERMINAL, cwd, cols, rows);
   });
-  handle(IPC.terminalInput, (id, data) => {
-    live.write(TerminalIdSchema.parse(id), z.string().max(100_000).parse(data));
+  handle(IPC.terminalInput, (data) => {
+    live.write(TEACHER_TERMINAL, z.string().max(100_000).parse(data));
   });
-  handle(IPC.terminalResize, (id, cols, rows) => {
-    live.resize(
-      TerminalIdSchema.parse(id),
-      z.number().int().min(2).max(500).parse(cols),
-      z.number().int().min(2).max(300).parse(rows),
-    );
+  handle(IPC.terminalResize, (cols, rows) => {
+    const size = TerminalSizeSchema.parse({ cols, rows });
+    live.resize(TEACHER_TERMINAL, size.cols, size.rows);
   });
-  handle(IPC.terminalClose, (id) => live.close(TerminalIdSchema.parse(id)));
+  handle(IPC.terminalClose, () => live.close(TEACHER_TERMINAL));
 }
 
 function rendererRoot(): string {
@@ -687,7 +677,7 @@ if (!app.requestSingleInstanceLock()) {
     handle(IPC.agentSnapshot, () =>
       studentFeed.snapshot(manager.runningTasks(), (taskId) => studentGuard.asking(taskId)),
     );
-    registerTerminals(manager, () => classroom.getSetting('repo'));
+    registerTerminals(() => classroom.getSetting('repo'));
     limits.start();
     void adoptLoginShellPath();
     createWindow();

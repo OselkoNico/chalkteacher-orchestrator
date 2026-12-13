@@ -106,20 +106,15 @@ export interface DesktopBridge {
   /** Jubila al profesor de esta aula, tras un diálogo que solo tu clic acepta. */
   retireTeacher(): Promise<boolean>;
   /**
-   * La terminal de un alumno: una shell real en la carpeta de su tarea (o en
-   * el repositorio si no tiene). Devuelve lo que ya mostraba, para repintarla.
+   * La terminal del profesor: una shell real en el repositorio. Devuelve lo
+   * que ya mostraba, para repintarla.
    */
-  openTerminal(request: {
-    id: string;
-    taskId: string | null;
-    cols: number;
-    rows: number;
-  }): Promise<{ replay: string; cwd: string }>;
-  writeTerminal(id: string, data: string): Promise<void>;
-  resizeTerminal(id: string, cols: number, rows: number): Promise<void>;
-  closeTerminal(id: string): Promise<void>;
-  onTerminalData(listener: (message: { id: string; data: string }) => void): () => void;
-  onTerminalExit(listener: (message: { id: string }) => void): () => void;
+  openTerminal(size: { cols: number; rows: number }): Promise<{ replay: string; cwd: string }>;
+  writeTerminal(data: string): Promise<void>;
+  resizeTerminal(cols: number, rows: number): Promise<void>;
+  closeTerminal(): Promise<void>;
+  onTerminalData(listener: (message: { data: string }) => void): () => void;
+  onTerminalExit(listener: (message: object) => void): () => void;
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;

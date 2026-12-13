@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { AgentTerminal } from './AgentTerminal';
 import { Avatar } from './Avatar';
 import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
@@ -24,8 +23,6 @@ interface Props {
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   onResume: (taskId: string) => void;
   onAbandon: (taskId: string) => void;
-  /** Chat o terminal: lo que elijas en el profesor vale también para los alumnos. */
-  mode?: 'chat' | 'terminal';
 }
 
 /**
@@ -39,25 +36,18 @@ export function StudentTranscript({
   onAnswerPermission,
   onResume,
   onAbandon,
-  mode = 'chat',
 }: Props) {
-  // La terminal solo tiene sentido mientras hace una tarea: se abre en su carpeta.
-  const busyTask = agent.currentTaskId;
   return (
     <section className={styles.transcript} aria-label={s.label(studentName(agent))}>
       <CliBar state={state} agent={agent} real={real} />
-      {mode === 'terminal' && busyTask && real.available && real.repo ? (
-        <AgentTerminal key={agent.id} id={agent.id} taskId={busyTask} />
-      ) : (
-        <RealSession
-          state={state}
-          agent={agent}
-          real={real}
-          onAnswerPermission={onAnswerPermission}
-          onResume={onResume}
-          onAbandon={onAbandon}
-        />
-      )}
+      <RealSession
+        state={state}
+        agent={agent}
+        real={real}
+        onAnswerPermission={onAnswerPermission}
+        onResume={onResume}
+        onAbandon={onAbandon}
+      />
     </section>
   );
 }
