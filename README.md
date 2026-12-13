@@ -226,7 +226,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 ### Up next, in order
 
 1. ~~**Session history and editable memory** with a size cap.~~ PR 32.
-2. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
+2. ~~**Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.~~ PR 33.
 3. **Chat or terminal per agent.** Decision gates.
 4. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
 5. **See ports, update the AI CLIs and keep the computer awake.**
