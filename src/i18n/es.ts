@@ -288,9 +288,6 @@ export const es = {
     add: (name: string) => `Añadir ${name}`,
   },
   transcript: {
-    viewLabel: 'Ver como',
-    chatTab: 'Chat',
-    terminalTab: 'Terminal',
     terminalIn: (folder: string) => `Terminal en ${folder}`,
     terminalOpening: 'Abriendo la terminal…',
     terminalRestart: 'Abrir otra',
@@ -441,7 +438,7 @@ export const es = {
     defaultModel: 'modelo por defecto',
   },
   projectPanel: {
-    tabs: { review: 'Revisar', project: 'Proyecto', history: 'Historial' },
+    tabs: { review: 'Revisar', project: 'Proyecto', history: 'Historial', terminal: 'Terminal' },
     label: 'Proyecto',
     tabsLabel: 'Panel del proyecto',
     permissions: 'Permisos',

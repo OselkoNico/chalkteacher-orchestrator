@@ -4,7 +4,7 @@ Date: 2026-12-13
 
 ## Context
 
-You wanted a real, interactive terminal in the app, not a read-only log. The students' CLIs run headless and report structured events (tools, files, tokens, permissions) that draw their chat, cards and usage; showing their CLI in a terminal would lose all that. So only the teacher has a terminal: a separate shell you type into, to start things in the repository. A first version gave every student one in their task folder; it was dropped because it added nothing to what their chat already shows.
+You wanted a real, interactive terminal in the app, not a read-only log. The students' CLIs run headless and report structured events (tools, files, tokens, permissions) that draw their chat, cards and usage; showing their CLI in a terminal would lose all that. So there is one terminal, in its own tab of the project panel next to the teacher's chat: a separate shell you type into, to start things in the repository. A first version gave every student one in their task folder; it was dropped because it added nothing to what their chat already shows.
 
 ## Decision
 

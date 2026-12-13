@@ -382,20 +382,3 @@
   font-size: 12px;
   color: var(--texto-suave);
 }
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin-right: 8px;
-  padding-right: 10px;
-  border-right: 1px solid var(--linea);
-}
-
-.historyBar .tabs button[aria-selected='true'] {
-  color: var(--texto);
-  background: var(--superficie-2);
-}
-
-.historyBar .tabs button[aria-selected='false'] {
-  background: transparent;
-}

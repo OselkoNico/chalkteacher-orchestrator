@@ -11,7 +11,6 @@ import styles from './TeacherChat.module.css';
 import { t } from '../i18n';
 import type { ChatSession } from '../core/history';
 import { dateFormat, HistoryList, type ChatHistoryApi } from './ChatHistory';
-import { TeacherTerminal } from './TeacherTerminal';
 
 const s = t.teacherChat;
 
@@ -32,11 +31,6 @@ interface Props {
   notices?: NoticeHandlers;
   /** Conversaciones guardadas de este proyecto (solo en la app de escritorio). */
   history?: ChatHistoryApi;
-  /** Hay proyecto en la app de escritorio: el profesor tiene su terminal. */
-  withTerminal?: boolean;
-  /** Chat o terminal (se recuerda en este equipo). */
-  mode?: 'chat' | 'terminal';
-  onMode?: (mode: 'chat' | 'terminal') => void;
 }
 
 /**
@@ -44,19 +38,7 @@ interface Props {
  * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
  * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({
-  chat,
-  onSend,
-  teacher,
-  who,
-  plan,
-  notices,
-  history,
-  withTerminal = false,
-  mode = 'chat',
-  onMode,
-}: Props) {
-  const terminal = withTerminal && mode === 'terminal';
+export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history }: Props) {
   const ready = teacher.available;
   const config = teacher.config;
   const title = teacherTitle(config);
@@ -82,24 +64,9 @@ export function TeacherChat({
           {s.noProject}
         </p>
       )}
-      {ready && (history || withTerminal) && (
+      {ready && history && (
         <div className={styles.historyBar}>
-          {withTerminal && (
-            <span className={styles.tabs} role="tablist" aria-label={t.transcript.viewLabel}>
-              {(['chat', 'terminal'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === m}
-                  onClick={() => onMode?.(m)}
-                >
-                  {m === 'chat' ? t.transcript.chatTab : t.transcript.terminalTab}
-                </button>
-              ))}
-            </span>
-          )}
-          {terminal || !history ? null : browsing === null ? (
+          {browsing === null ? (
             <>
               <button type="button" onClick={() => setBrowsing('lista')}>
                 {s.history}
@@ -120,9 +87,7 @@ export function TeacherChat({
           {past && <span>{s.pastConversation(dateFormat.format(past.startedAt))}</span>}
         </div>
       )}
-      {terminal ? (
-        <TeacherTerminal />
-      ) : browsing === 'lista' && history ? (
+      {browsing === 'lista' && history ? (
         <HistoryList history={history} onOpen={setBrowsing} />
       ) : (
         <ol
@@ -182,7 +147,7 @@ export function TeacherChat({
         </ol>
       )}
 
-      {browsing === null && !terminal && (
+      {browsing === null && (
         <Composer
           label={s.composerLabel}
           placeholder={s.composerPlaceholder(title)}

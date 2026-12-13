@@ -291,9 +291,6 @@ export const en: Strings = {
   },
 
   transcript: {
-    viewLabel: 'View as',
-    chatTab: 'Chat',
-    terminalTab: 'Terminal',
     terminalIn: (folder: string) => `Terminal in ${folder}`,
     terminalOpening: 'Opening the terminal…',
     terminalRestart: 'Open another',
@@ -445,7 +442,7 @@ export const en: Strings = {
   },
 
   projectPanel: {
-    tabs: { review: 'Review', project: 'Project', history: 'History' },
+    tabs: { review: 'Review', project: 'Project', history: 'History', terminal: 'Terminal' },
     label: 'Project',
     tabsLabel: 'Project panel',
     permissions: 'Permissions',

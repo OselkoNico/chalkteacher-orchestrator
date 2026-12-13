@@ -12,6 +12,7 @@ import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
 import styles from './ProjectPanel.module.css';
 import { t } from '../i18n';
+import { TeacherTerminal } from './TeacherTerminal';
 import { studentName } from '../core/avatars';
 
 const s = t.projectPanel;
@@ -58,7 +59,7 @@ interface FileRow {
   modified: boolean;
 }
 
-type Tab = 'revisar' | 'proyecto' | 'historial';
+type Tab = 'revisar' | 'proyecto' | 'historial' | 'terminal';
 
 /** Entradas del historial que se ven sin desplegar. */
 const RECENT_LOG = 12;
@@ -126,6 +127,8 @@ export function ProjectPanel({
     },
     { id: 'proyecto', label: s.tabs.project },
     { id: 'historial', label: s.tabs.history },
+    // La terminal del profesor, en tu repositorio: solo en la app con proyecto.
+    ...(real.available && real.repo ? [{ id: 'terminal' as const, label: s.tabs.terminal }] : []),
   ];
 
   return (
@@ -150,180 +153,193 @@ export function ProjectPanel({
         ))}
       </div>
 
-      <div
-        className={styles.body}
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`pestana-${tab}`}
-      >
-        {selected && (
-          <p className={styles.filter}>
-            <Avatar animal={selected.animal} size={20} /> Solo el trabajo de {selected.name}
-          </p>
-        )}
+      {tab === 'terminal' ? (
+        <div
+          className={styles.terminal}
+          role="tabpanel"
+          id="panel-terminal"
+          aria-labelledby="pestana-terminal"
+        >
+          <TeacherTerminal />
+        </div>
+      ) : (
+        <div
+          className={styles.body}
+          role="tabpanel"
+          id={`panel-${tab}`}
+          aria-labelledby={`pestana-${tab}`}
+        >
+          {selected && (
+            <p className={styles.filter}>
+              <Avatar animal={selected.animal} size={20} /> Solo el trabajo de {selected.name}
+            </p>
+          )}
 
-        {tab === 'revisar' && (
-          <>
-            {real.approvals.map((approval) => (
-              <ApprovalNotice
-                key={approval.taskId}
-                approval={approval}
-                task={state.tasks.find((t) => t.id === approval.taskId)}
-                onClose={() => real.dismissApproval(approval.taskId)}
-              />
-            ))}
-            {policy && <RuleProposals policy={state.permissions} handlers={policy} />}
-            {asking.length > 0 && (
-              <section aria-label={s.permissions} data-testid="panel-permisos">
-                <h3 className={styles.heading}>{s.asking}</h3>
-                {asking.map((task) => (
-                  <div key={task.id} className={styles.asking}>
-                    <p className={styles.askingHead}>
-                      <Avatar
-                        animal={state.agents.find((a) => a.id === task.agentId)?.animal ?? ''}
-                        size={20}
-                      />{' '}
-                      <strong>{task.id}</strong> {task.title}
-                    </p>
-                    <PermissionBox task={task} onAnswer={onAnswerPermission} />
-                  </div>
-                ))}
-              </section>
-            )}
-            <section aria-label={s.toReview} data-testid="panel-revision">
-              {review.length === 0 && <p className={styles.empty}>{s.nothingToReview}</p>}
-              {review.map((task) => (
-                <ReviewItem
-                  key={task.id}
-                  task={task}
-                  state={state}
-                  onApprove={onApprove}
-                  onRequestChanges={onRequestChanges}
-                  onDiscard={onDiscard}
-                  real={real}
+          {tab === 'revisar' && (
+            <>
+              {real.approvals.map((approval) => (
+                <ApprovalNotice
+                  key={approval.taskId}
+                  approval={approval}
+                  task={state.tasks.find((t) => t.id === approval.taskId)}
+                  onClose={() => real.dismissApproval(approval.taskId)}
                 />
               ))}
-            </section>
-            <section aria-label={s.running}>
-              <h3 className={styles.heading}>{s.running}</h3>
-              {running.length === 0 && <p className={styles.empty}>{s.nobodyWorking}</p>}
-              {running.map((task) => (
-                <TaskBlock key={task.id} task={task} state={state} />
-              ))}
-            </section>
-          </>
-        )}
+              {policy && <RuleProposals policy={state.permissions} handlers={policy} />}
+              {asking.length > 0 && (
+                <section aria-label={s.permissions} data-testid="panel-permisos">
+                  <h3 className={styles.heading}>{s.asking}</h3>
+                  {asking.map((task) => (
+                    <div key={task.id} className={styles.asking}>
+                      <p className={styles.askingHead}>
+                        <Avatar
+                          animal={state.agents.find((a) => a.id === task.agentId)?.animal ?? ''}
+                          size={20}
+                        />{' '}
+                        <strong>{task.id}</strong> {task.title}
+                      </p>
+                      <PermissionBox task={task} onAnswer={onAnswerPermission} />
+                    </div>
+                  ))}
+                </section>
+              )}
+              <section aria-label={s.toReview} data-testid="panel-revision">
+                {review.length === 0 && <p className={styles.empty}>{s.nothingToReview}</p>}
+                {review.map((task) => (
+                  <ReviewItem
+                    key={task.id}
+                    task={task}
+                    state={state}
+                    onApprove={onApprove}
+                    onRequestChanges={onRequestChanges}
+                    onDiscard={onDiscard}
+                    real={real}
+                  />
+                ))}
+              </section>
+              <section aria-label={s.running}>
+                <h3 className={styles.heading}>{s.running}</h3>
+                {running.length === 0 && <p className={styles.empty}>{s.nobodyWorking}</p>}
+                {running.map((task) => (
+                  <TaskBlock key={task.id} task={task} state={state} />
+                ))}
+              </section>
+            </>
+          )}
 
-        {tab === 'proyecto' && policy && (
-          <PermissionSettings policy={state.permissions} handlers={policy} />
-        )}
-        {tab === 'proyecto' && (
-          <section aria-label={s.filesLabel}>
-            <h3 className={styles.heading}>
-              {s.files}
-              {real.repoFiles && ` · ${real.repoFiles.total}`}
-            </h3>
-            {real.available && !real.repo && <p className={styles.empty}>{s.chooseProject}</p>}
-            {files.length === 0 ? (
-              <p className={styles.empty}>
-                {selected && real.repoFiles ? s.noFilesTouched : s.noFilesInUse}
-              </p>
-            ) : (
-              <ul className={styles.files} data-testid="archivos-proyecto">
-                {files.map((file) => {
-                  const open = openPath?.path === file.path && openPath.taskId === file.taskId;
-                  return (
-                    <li
-                      key={`${file.taskId ?? ''}:${file.path}`}
-                      className={open ? `${styles.file} ${styles.fileOpen}` : styles.file}
-                    >
-                      {real.repoFiles && onOpenFile ? (
-                        <button
-                          type="button"
-                          className={styles.pathButton}
-                          title={
-                            file.taskId
-                              ? s.viewWithChanges(file.path, file.taskId)
-                              : s.open(file.path)
-                          }
-                          aria-current={open ? 'true' : undefined}
-                          onClick={() =>
-                            onOpenFile({
-                              path: file.path,
-                              taskId: file.taskId,
-                              branch: file.branch,
-                              owner: file.owner,
-                            })
-                          }
-                        >
-                          {file.path}
-                        </button>
-                      ) : (
-                        <span className={styles.path}>{file.path}</span>
-                      )}
-                      {file.touchingAgent ? (
-                        <span
-                          className={file.touchingTask?.delivered ? styles.pendingMark : undefined}
-                          data-testid={`marca-${file.path}`}
-                          title={
-                            file.touchingTask?.delivered
-                              ? s.changedUnapproved(
-                                  studentName(file.touchingAgent),
-                                  file.touchingTask.id,
-                                )
-                              : s.touching(
-                                  studentName(file.touchingAgent),
-                                  file.touchingTask?.id ?? null,
-                                )
-                          }
-                        >
-                          ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
-                          {file.touchingTask?.delivered && ` ${file.touchingTask.id}`}
-                        </span>
-                      ) : file.taskId ? (
-                        <span
-                          className={styles.changed}
-                          title={s.changedIn(file.owner ?? file.taskId)}
-                        >
-                          ± {file.taskId}
-                        </span>
-                      ) : file.modified ? (
-                        <span className={styles.modified} title={s.modified}>
-                          M
-                        </span>
-                      ) : (
-                        file.changed && (
-                          <span className={styles.changed} title={s.changed}>
-                            ✓
+          {tab === 'proyecto' && policy && (
+            <PermissionSettings policy={state.permissions} handlers={policy} />
+          )}
+          {tab === 'proyecto' && (
+            <section aria-label={s.filesLabel}>
+              <h3 className={styles.heading}>
+                {s.files}
+                {real.repoFiles && ` · ${real.repoFiles.total}`}
+              </h3>
+              {real.available && !real.repo && <p className={styles.empty}>{s.chooseProject}</p>}
+              {files.length === 0 ? (
+                <p className={styles.empty}>
+                  {selected && real.repoFiles ? s.noFilesTouched : s.noFilesInUse}
+                </p>
+              ) : (
+                <ul className={styles.files} data-testid="archivos-proyecto">
+                  {files.map((file) => {
+                    const open = openPath?.path === file.path && openPath.taskId === file.taskId;
+                    return (
+                      <li
+                        key={`${file.taskId ?? ''}:${file.path}`}
+                        className={open ? `${styles.file} ${styles.fileOpen}` : styles.file}
+                      >
+                        {real.repoFiles && onOpenFile ? (
+                          <button
+                            type="button"
+                            className={styles.pathButton}
+                            title={
+                              file.taskId
+                                ? s.viewWithChanges(file.path, file.taskId)
+                                : s.open(file.path)
+                            }
+                            aria-current={open ? 'true' : undefined}
+                            onClick={() =>
+                              onOpenFile({
+                                path: file.path,
+                                taskId: file.taskId,
+                                branch: file.branch,
+                                owner: file.owner,
+                              })
+                            }
+                          >
+                            {file.path}
+                          </button>
+                        ) : (
+                          <span className={styles.path}>{file.path}</span>
+                        )}
+                        {file.touchingAgent ? (
+                          <span
+                            className={
+                              file.touchingTask?.delivered ? styles.pendingMark : undefined
+                            }
+                            data-testid={`marca-${file.path}`}
+                            title={
+                              file.touchingTask?.delivered
+                                ? s.changedUnapproved(
+                                    studentName(file.touchingAgent),
+                                    file.touchingTask.id,
+                                  )
+                                : s.touching(
+                                    studentName(file.touchingAgent),
+                                    file.touchingTask?.id ?? null,
+                                  )
+                            }
+                          >
+                            ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
+                            {file.touchingTask?.delivered && ` ${file.touchingTask.id}`}
                           </span>
-                        )
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {hidden > 0 && <p className={styles.empty}>{s.more(hidden)}</p>}
-            {real.available && real.repo && <p className={styles.empty}>{s.branchNote}</p>}
-          </section>
-        )}
+                        ) : file.taskId ? (
+                          <span
+                            className={styles.changed}
+                            title={s.changedIn(file.owner ?? file.taskId)}
+                          >
+                            ± {file.taskId}
+                          </span>
+                        ) : file.modified ? (
+                          <span className={styles.modified} title={s.modified}>
+                            M
+                          </span>
+                        ) : (
+                          file.changed && (
+                            <span className={styles.changed} title={s.changed}>
+                              ✓
+                            </span>
+                          )
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {hidden > 0 && <p className={styles.empty}>{s.more(hidden)}</p>}
+              {real.available && real.repo && <p className={styles.empty}>{s.branchNote}</p>}
+            </section>
+          )}
 
-        {tab === 'historial' && (
-          <section aria-label={s.history}>
-            <h3 className={styles.heading}>{s.wholeClass}</h3>
-            <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
-            {state.log.length > RECENT_LOG && (
-              <button
-                type="button"
-                className={styles.more}
-                onClick={() => setShowAllLog((v) => !v)}
-              >
-                {showAllLog ? s.showRecent : s.showAll(state.log.length)}
-              </button>
-            )}
-          </section>
-        )}
-      </div>
+          {tab === 'historial' && (
+            <section aria-label={s.history}>
+              <h3 className={styles.heading}>{s.wholeClass}</h3>
+              <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
+              {state.log.length > RECENT_LOG && (
+                <button
+                  type="button"
+                  className={styles.more}
+                  onClick={() => setShowAllLog((v) => !v)}
+                >
+                  {showAllLog ? s.showRecent : s.showAll(state.log.length)}
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
