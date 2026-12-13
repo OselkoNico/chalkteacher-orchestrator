@@ -311,7 +311,7 @@ export const en: Strings = {
   },
 
   teacherChat: {
-    history: 'History',
+    history: 'Past conversations',
     newConversation: 'New conversation',
     backToCurrent: 'Back to the current conversation',
     historyTitle: 'Previous conversations',
@@ -448,7 +448,7 @@ export const en: Strings = {
     more: (n: number) => `And ${n} more that don't fit in the list.`,
     branchNote:
       "Each task works on its own branch and folder; your working copy isn't touched. When you approve, it's committed on that branch and you merge it.",
-    history: 'History',
+    history: 'Past conversations',
     wholeClass: 'The whole class',
     showRecent: 'Show only the latest',
     showAll: (n: number) => `Show all (${n})`,

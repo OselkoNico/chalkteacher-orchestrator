@@ -216,7 +216,7 @@ test('en Smart, instalar lo que ya pide el proyecto se aprueba solo; en Proyecto
   );
   await settings.getByRole('radio', { name: 'Estricto' }).click();
   await expect(settings).toContainText('Te pregunta todo lo que tenga riesgo');
-  await page.getByRole('tab', { name: 'Historial' }).click();
+  await page.getByRole('tab', { name: 'Conversaciones anteriores' }).click();
   await expect(page.getByLabel('Registro de acciones')).toContainText('Se aprueba solo');
 });
 
@@ -579,7 +579,7 @@ test('una conversación nueva deja la anterior en el historial, en solo lectura'
   await page.getByRole('button', { name: 'Nueva conversación' }).click();
   await expect(page.getByTestId('chat')).not.toContainText('¿Cómo va?');
 
-  await page.getByRole('button', { name: 'Historial' }).click();
+  await page.getByRole('button', { name: 'Conversaciones anteriores' }).click();
   await page
     .getByTestId('historial')
     .getByRole('button', { name: /¿Cómo va\?/ })

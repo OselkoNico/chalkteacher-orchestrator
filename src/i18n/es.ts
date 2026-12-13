@@ -308,7 +308,7 @@ export const es = {
   },
 
   teacherChat: {
-    history: 'Historial',
+    history: 'Conversaciones anteriores',
     newConversation: 'Nueva conversación',
     backToCurrent: 'Volver a la conversación actual',
     historyTitle: 'Conversaciones anteriores',
@@ -443,7 +443,7 @@ export const es = {
     more: (n: number) => `Y ${n} más que no caben en la lista.`,
     branchNote:
       'Cada tarea trabaja en su propia rama y carpeta; tu copia de trabajo no se toca. Al aprobar, se confirma en esa rama y la fusionas tú.',
-    history: 'Historial',
+    history: 'Conversaciones anteriores',
     wholeClass: 'Toda la clase',
     showRecent: 'Ver solo lo último',
     showAll: (n: number) => `Ver todo (${n})`,
