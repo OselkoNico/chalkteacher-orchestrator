@@ -42,6 +42,7 @@ import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from 
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
 import { quitWarning } from './quit';
+import { createFeed, type Feed } from './agents/feed';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
@@ -76,6 +77,7 @@ let agents: AgentManager | null = null;
 let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
+let feed: Feed | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
@@ -474,11 +476,14 @@ if (!app.requestSingleInstanceLock()) {
     serveRenderer();
     const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'));
     store = classroom;
+    // Lo de los alumnos va numerado y en lotes: la ventana no repinta por cada línea.
+    const studentFeed = createFeed({ send: (batch) => toWindow(IPC.agentFeed, batch) });
+    feed = studentFeed;
     guard = createGuard({
-      onAsk: (taskId, request) => toWindow(IPC.agentAsk, { taskId, request }),
+      onAsk: (taskId, request) => studentFeed.ask(taskId, request),
       busy: (taskId, path) => agents?.busy(taskId, path) ?? null,
       onBlocked: (taskId, text) =>
-        toWindow(IPC.agentEvent, { taskId, event: { kind: 'aviso', text: text.slice(0, 2000) } }),
+        studentFeed.event(taskId, { kind: 'aviso', text: text.slice(0, 2000) }),
     });
     limits = createLimits({
       codexHome: process.env['CODEX_HOME'] ?? path.join(homedir(), '.codex'),
@@ -493,10 +498,10 @@ if (!app.requestSingleInstanceLock()) {
       onEvent: (taskId: string, event: LiveEvent) => {
         // Los límites no son de la tarea: van a la barra de límites.
         if (event.kind === 'cuota') limits?.recordClaude(event.limits);
-        else toWindow(IPC.agentEvent, { taskId, event });
+        else studentFeed.event(taskId, event);
       },
       onDone: (taskId: string, result: RunResult) => {
-        toWindow(IPC.agentDone, { taskId, result });
+        studentFeed.done(taskId, result);
         // Codex apunta sus límites en su sesión al acabar cada turno.
         void limits?.refresh();
       },
@@ -511,6 +516,11 @@ if (!app.requestSingleInstanceLock()) {
       memory: (repo) => readMemory(classroom, repo),
     });
     registerIpc(classroom, agents, teacher);
+    const studentGuard = guard;
+    const manager = agents;
+    handle(IPC.agentSnapshot, () =>
+      studentFeed.snapshot(manager.runningTasks(), (taskId) => studentGuard.asking(taskId)),
+    );
     limits.start();
     void adoptLoginShellPath();
     createWindow();
@@ -564,6 +574,7 @@ if (!app.requestSingleInstanceLock()) {
     guard?.close();
     teacher?.stop();
     limits?.stop();
+    feed?.close();
     store?.close();
     store = null;
   });

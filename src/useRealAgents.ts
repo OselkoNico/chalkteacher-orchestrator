@@ -2,15 +2,16 @@ import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { z } from 'zod';
 import type { Action } from './core/engine';
 import {
-  AgentAskMessageSchema,
-  AgentDoneMessageSchema,
-  AgentEventMessageSchema,
   BranchSchema,
   BUDGET_TOKENS,
   buildPrompt,
   CliStatusSchema,
+  FeedBatchSchema,
+  feedItems,
   isRealProvider,
   type CliStatus,
+  type FeedBatch,
+  type FeedSnapshot,
   type LiveEvent,
   type RealProvider,
 } from './core/live';
@@ -96,7 +97,13 @@ const MAX_LIVE_ENTRIES = 500;
  * cuando el motor le da una tarea a un alumno real, recoge lo que cuenta y
  * avisa al motor cuando termina. Sin la app de escritorio no hay puente ni alumnos.
  */
-export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loaded: boolean) {
+export function useRealAgents(
+  state: ClassroomState,
+  send: Dispatch<Action>,
+  loaded: boolean,
+  /** Lo que el proceso principal tenía al cargar la ventana (null: nada o sin app). */
+  snapshot: FeedSnapshot | null,
+) {
   const bridge = desktopBridge();
   const [repo, setRepo] = useState<string | null>(null);
   const [repoError, setRepoError] = useState<string | null>(null);
@@ -147,6 +154,54 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
     policy.current = state.permissions;
   }, [state.permissions]);
 
+  /** El último número aplicado: un lote o un elemento repetido no se aplica dos veces. */
+  const lastSeen = useRef<{ run: string; seq: number } | null>(null);
+  /** Lotes que llegaron antes de tener el aula cargada y al día. */
+  const waiting = useRef<FeedBatch[]>([]);
+  const caughtUpRef = useRef(false);
+  /** Ningún alumno se lanza hasta ponerse al día: podría estar ya trabajando. */
+  const [caughtUp, setCaughtUp] = useState(false);
+
+  /**
+   * Aplica un lote de una vez: un solo cambio del aula y un solo repintado del
+   * directo, en vez de uno por línea. Un permiso que tu nivel o una regla tuya
+   * cubre se aprueba solo y no te pregunta; nunca va al chat del profesor.
+   */
+  const applyFeed = useCallback(
+    (batch: FeedBatch) => {
+      const seen = lastSeen.current;
+      const fresh = batch.items.filter((i) => seen?.run !== batch.run || i.seq > seen.seq);
+      const last = fresh.at(-1);
+      if (!last) return;
+      lastSeen.current = { run: batch.run, seq: last.seq };
+      const approved: Record<number, string> = {};
+      for (const item of fresh) {
+        if (item.type !== 'permiso') continue;
+        const why = autoDecision(policy.current, item.request);
+        if (!why) continue;
+        approved[item.seq] = why;
+        void bridge?.answerAgent(item.taskId, true).catch(() => undefined);
+      }
+      send({ type: 'realFeed', now: Date.now(), run: batch.run, items: fresh, approved });
+      const events = fresh.flatMap((i) => (i.type === 'evento' ? [i] : []));
+      if (events.length === 0) return;
+      setLive((all) => {
+        const next = { ...all };
+        for (const { taskId, event } of events) {
+          next[taskId] = [...(next[taskId] ?? []), { id: nextId.current++, event }];
+        }
+        for (const { taskId } of events) {
+          const entries = next[taskId];
+          if (entries && entries.length > MAX_LIVE_ENTRIES) {
+            next[taskId] = entries.slice(-MAX_LIVE_ENTRIES);
+          }
+        }
+        return next;
+      });
+    },
+    [bridge, send],
+  );
+
   useEffect(() => {
     if (!bridge) return;
     bridge.getRepo().then(setRepo, () => setRepo(null));
@@ -155,46 +210,39 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
       () => setClis(null),
     );
 
-    const offEvent = bridge.onAgentEvent((raw) => {
-      const message = AgentEventMessageSchema.safeParse(raw);
-      if (!message.success) return;
-      const { taskId, event } = message.data;
-      send({ type: 'realActivity', now: Date.now(), taskId, event });
-      setLive((all) => {
-        const entries = [...(all[taskId] ?? []), { id: nextId.current++, event }];
-        return { ...all, [taskId]: entries.slice(-MAX_LIVE_ENTRIES) };
-      });
+    return bridge.onAgentFeed((raw) => {
+      const batch = FeedBatchSchema.safeParse(raw);
+      if (!batch.success) return;
+      const parsed = { run: batch.data.run, items: feedItems(batch.data.items) };
+      // Hasta tener el aula cargada y al día, se guarda: si no, se perdería.
+      if (caughtUpRef.current) applyFeed(parsed);
+      else waiting.current.push(parsed);
     });
-    const offDone = bridge.onAgentDone((raw) => {
-      const message = AgentDoneMessageSchema.safeParse(raw);
-      if (!message.success) return;
-      send({ type: 'realFinished', now: Date.now(), ...message.data });
-    });
-    // Un permiso en vivo: se apunta en su tarea (nunca en el chat del profesor).
-    const offAsk = bridge.onAgentAsk((raw) => {
-      const message = AgentAskMessageSchema.safeParse(raw);
-      if (!message.success) return;
-      // Si tu nivel o una regla tuya lo cubre, se aprueba solo y no te pregunta.
-      const why = autoDecision(policy.current, message.data.request);
-      if (why) {
-        void bridge.answerAgent(message.data.taskId, true).catch(() => undefined);
-        send({ type: 'realAutoApproved', now: Date.now(), ...message.data, why });
-        return;
+  }, [bridge, applyFeed]);
+
+  // Con el aula cargada: primero lo que el proceso principal tenía (por si la ventana
+  // se recargó), luego lo que llegó mientras tanto. Los números evitan duplicados.
+  useEffect(() => {
+    if (!loaded || caughtUpRef.current) return;
+    caughtUpRef.current = true;
+    if (snapshot) {
+      // Sus CLI siguen trabajando: no se vuelven a lanzar.
+      for (const id of snapshot.running) {
+        const task = state.tasks.find((t) => t.id === id);
+        if (task) started.current.set(id, task.resumes);
       }
-      send({ type: 'realAsk', now: Date.now(), ...message.data });
-    });
-    return () => {
-      offEvent();
-      offDone();
-      offAsk();
-    };
-  }, [bridge, send]);
+      applyFeed(snapshot);
+    }
+    for (const batch of waiting.current) applyFeed(batch);
+    waiting.current = [];
+    setCaughtUp(true);
+  }, [loaded, snapshot, state.tasks, applyFeed]);
 
   // Cada tarea real en marcha que aún no tiene su CLI, lo pone a trabajar. Solo una vez:
   // una tarea sale de «lanzadas» cuando el estado ya dice que no está en marcha, no
   // cuando llega el aviso de fin (podría colarse un repintado antiguo y relanzarla).
   useEffect(() => {
-    if (!bridge || !loaded || !levelsLoaded) return;
+    if (!bridge || !loaded || !levelsLoaded || !caughtUp) return;
     // Una tarea sale de «lanzadas» cuando deja de estar en marcha o cuando su CLI se
     // ha parado a pedir permiso: al aprobarlo, vuelve a lanzarse siguiendo su sesión.
     for (const [id, turn] of started.current) {
@@ -269,7 +317,7 @@ export function useRealAgents(state: ClassroomState, send: Dispatch<Action>, loa
           });
         });
     }
-  }, [bridge, loaded, levels, levelsLoaded, state, send]);
+  }, [bridge, loaded, levels, levelsLoaded, caughtUp, state, send]);
 
   // Los archivos del repositorio: al elegirlo y cada vez que termina o se aprueba una tarea.
   const finished = state.tasks.filter((t) => t.agentId !== null && t.status !== 'en_marcha').length;
