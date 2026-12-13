@@ -5,6 +5,7 @@ import { NOTICE_TITLES, isPending, resolvedLabel, type Notice } from '../core/no
 import type { ClassroomState } from '../core/types';
 import styles from './NoticeCard.module.css';
 import { t } from '../i18n';
+import { studentName } from '../core/avatars';
 
 const s = t.notices;
 
@@ -73,7 +74,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
     <>
       {agent && <Avatar animal={agent.animal} size={18} />}
       <span className={styles.line}>
-        <strong>{agent?.name ?? s.aStudent}</strong> · {notice.taskId}{' '}
+        <strong>{agent ? studentName(agent) : s.aStudent}</strong> · {notice.taskId}{' '}
         {pending ? NOTICE_TITLES[notice.kind] : `· ${resolvedLabel(state, notice)}`}
       </span>
     </>

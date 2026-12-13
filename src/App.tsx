@@ -28,6 +28,7 @@ import {
   type Ficha,
 } from './core/teacherBrain';
 import { t } from './i18n';
+import { studentName } from './core/avatars';
 
 const s = t.app;
 
@@ -183,7 +184,7 @@ function Classroom() {
                   s.schoolSettings
                 ) : student ? (
                   <>
-                    <Avatar animal={student.animal} size={28} /> {student.name}
+                    <Avatar animal={student.animal} size={28} /> {studentName(student)}
                   </>
                 ) : onBoard ? (
                   BOARD_TITLES[boardView].title

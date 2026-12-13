@@ -10,6 +10,7 @@ import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
 import { t } from '../i18n';
+import { studentName } from '../core/avatars';
 
 const s = t.agentList;
 
@@ -419,7 +420,7 @@ function StudentRow({
         className={styles.student}
         style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
-        aria-label={s.seat(seat, agent.name)}
+        aria-label={s.seat(seat, studentName(agent))}
         title={agentLabel(
           agent,
           provider?.name,
@@ -436,7 +437,7 @@ function StudentRow({
         </span>
         <span className={styles.body}>
           <span className={styles.nameRow}>
-            <span>{agent.name}</span>
+            <span>{studentName(agent)}</span>
             <span className={styles.provider}>{provider?.name ?? agent.providerId}</span>
           </span>
           <span className={styles.studentSub}>
