@@ -11,6 +11,13 @@ import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from '.
 import { useTeacher, type TeacherLine } from './useTeacher';
 import { activeNotices, isPending, type Notice } from './core/notices';
 import { t } from './i18n';
+import {
+  ChatSessionSchema,
+  SessionSummarySchema,
+  toSession,
+  type ChatSession,
+  type SessionSummary,
+} from './core/history';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -31,6 +38,11 @@ export interface ChatMessage {
   /** Los avisos de esta tarjeta: varios a la vez van juntos en una. */
   notices?: Notice[];
 }
+
+/** Tiempo que espera el chat tras un mensaje antes de guardarse en el historial. */
+export const HISTORY_SAVE_DELAY_MS = 1000;
+
+const newConversationId = () => crypto.randomUUID();
 
 /** Tiempo que espera tras un cambio antes de guardarlo en la app de escritorio. */
 export const SAVE_DELAY_MS = 400;
@@ -141,13 +153,69 @@ export function useClassroom() {
       return [...current, ...added].slice(-MAX_CHAT_MESSAGES);
     });
   }, []);
+  // El historial: la conversación actual se guarda poco después de cada mensaje,
+  // con su id. Empezar otra (o cambiar de profesor) le da un id nuevo.
+  const conversationId = useRef<string>(newConversationId());
+  const latestChat = useRef(chat);
+  const historyTimer = useRef<number | null>(null);
+  /** Guarda ya lo pendiente; hay que hacerlo antes de cambiar de proyecto. */
+  const flushConversation = useCallback(async () => {
+    if (historyTimer.current !== null) window.clearTimeout(historyTimer.current);
+    historyTimer.current = null;
+    const session = toSession(conversationId.current, latestChat.current);
+    if (!session) return;
+    await desktopBridge()
+      ?.saveConversation(session)
+      .catch((error: unknown) => console.error('No se pudo guardar la conversación', error));
+  }, []);
+  useEffect(() => {
+    latestChat.current = chat;
+    if (!desktopBridge() || !real.repo) return;
+    if (historyTimer.current !== null) window.clearTimeout(historyTimer.current);
+    historyTimer.current = window.setTimeout(() => void flushConversation(), HISTORY_SAVE_DELAY_MS);
+  }, [chat, real.repo, flushConversation]);
+  useEffect(() => () => void flushConversation(), [flushConversation]);
+
+  // Al abrir la app con un proyecto, sigue en su última conversación.
+  const restored = useRef(false);
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge || !loaded || !real.repo || restored.current) return;
+    restored.current = true;
+    if (latestChat.current.some((m) => m.from === 'tu')) return;
+    void (async () => {
+      const list = SessionSummarySchema.array().safeParse(await bridge.listConversations());
+      const last = list.success ? list.data[0] : undefined;
+      if (!last) return;
+      const found = ChatSessionSchema.safeParse(await bridge.getConversation(last.id));
+      // Si mientras tanto ya has escrito algo, no se pisa.
+      if (!found.success || latestChat.current.some((m) => m.from === 'tu')) return;
+      conversationId.current = found.data.id;
+      setChat(
+        found.data.lines.map(({ from, text, at, markdown, meta }, i) => ({
+          id: i + 1,
+          from,
+          text,
+          at,
+          ...(markdown ? { markdown } : {}),
+          ...(meta ? { meta } : {}),
+        })),
+      );
+    })().catch((error: unknown) => console.error('No se pudo recuperar la conversación', error));
+  }, [loaded, real.repo]);
+
   /** Avisos que ya tienen su tarjeta en el chat: ninguno sale dos veces. */
   const noticed = useRef(new Set<string>());
-  const restartChat = useCallback((lines: TeacherLine[]) => {
-    const now = Date.now();
-    noticed.current.clear();
-    setChat(lines.map((line, i) => ({ ...line, id: i + 1, at: now })));
-  }, []);
+  const restartChat = useCallback(
+    (lines: TeacherLine[]) => {
+      const now = Date.now();
+      void flushConversation();
+      conversationId.current = newConversationId();
+      noticed.current.clear();
+      setChat(lines.map((line, i) => ({ ...line, id: i + 1, at: now })));
+    },
+    [flushConversation],
+  );
 
   // Los avisos nuevos de los alumnos entran en el chat del profesor como una tarjeta.
   // Si la última tarjeta aún tiene algo sin responder y no habéis hablado después,
@@ -184,6 +252,8 @@ export function useClassroom() {
       setTransferError(blocker);
       if (blocker) return;
     }
+    // La conversación se guarda en el proyecto que se deja, no en el nuevo.
+    await flushConversation();
     const picked = await real.chooseRepo(leaving ? state : undefined);
     if (!picked || !leaving || picked.path === leaving || !picked.path) return;
     const saved = ClassroomStateSchema.safeParse(picked.state);
@@ -200,7 +270,31 @@ export function useClassroom() {
           : t.teacherLines.moved(name, saved.success),
       },
     ]);
-  }, [real, state, teacher, restartChat]);
+  }, [real, state, teacher, restartChat, flushConversation]);
+
+  /** Empieza otra conversación; la de ahora queda en el historial. */
+  const newConversation = useCallback(() => {
+    teacher.forget();
+    restartChat([{ from: 'profesor', text: t.teacherLines.welcome }]);
+  }, [teacher, restartChat]);
+
+  const history = useMemo(
+    () => ({
+      async list(): Promise<SessionSummary[]> {
+        const parsed = SessionSummarySchema.array().safeParse(
+          await desktopBridge()?.listConversations(),
+        );
+        // La actual no sale en la lista: ya la tienes delante.
+        return parsed.success ? parsed.data.filter((s) => s.id !== conversationId.current) : [];
+      },
+      async open(id: string): Promise<ChatSession | null> {
+        const parsed = ChatSessionSchema.safeParse(await desktopBridge()?.getConversation(id));
+        return parsed.success ? parsed.data : null;
+      },
+      startNew: newConversation,
+    }),
+    [newConversation],
+  );
 
   /** Aprobar una tarea real es confirmar sus cambios en su rama; si git falla, no se aprueba. */
   const approve = useCallback(
@@ -332,6 +426,7 @@ export function useClassroom() {
     paused,
     setPaused,
     chat,
+    history,
     teacher,
     transferTeacher,
     transferError,

@@ -305,6 +305,7 @@ function Classroom() {
               ) : (
                 <TeacherChat
                   chat={classroom.chat}
+                  history={classroom.history}
                   onSend={classroom.sendToTeacher}
                   notices={{
                     state,

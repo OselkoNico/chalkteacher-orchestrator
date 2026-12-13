@@ -311,6 +311,16 @@ export const en: Strings = {
   },
 
   teacherChat: {
+    history: 'Past conversations',
+    newConversation: 'New conversation',
+    backToCurrent: 'Back to the current conversation',
+    historyTitle: 'Previous conversations',
+    historyNote:
+      "The last 30 of this project are kept. You can reread them but not continue them: the teacher only remembers what's in their memory.",
+    historyLoading: 'Loading…',
+    historyEmpty: 'There are no previous conversations in this project yet.',
+    messageCount: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
+    pastConversation: (when: string) => `Conversation from ${when} · read-only`,
     suggestions: ["How's it going?", 'Which files do they touch?'],
     label: 'Chat with the teacher',
     noProject: 'Choose the project in the sidebar to hire its teacher.',
@@ -438,7 +448,7 @@ export const en: Strings = {
     more: (n: number) => `And ${n} more that don't fit in the list.`,
     branchNote:
       "Each task works on its own branch and folder; your working copy isn't touched. When you approve, it's committed on that branch and you merge it.",
-    history: 'History',
+    history: 'Past conversations',
     wholeClass: 'The whole class',
     showRecent: 'Show only the latest',
     showAll: (n: number) => `Show all (${n})`,

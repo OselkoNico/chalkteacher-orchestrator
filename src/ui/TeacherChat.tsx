@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isLongTask } from '../core/odd';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
@@ -9,6 +9,8 @@ import type { Teacher } from '../useTeacher';
 import { NoticeCard, type NoticeHandlers } from './NoticeCard';
 import styles from './TeacherChat.module.css';
 import { t } from '../i18n';
+import type { ChatSession } from '../core/history';
+import { dateFormat, HistoryList, type ChatHistoryApi } from './ChatHistory';
 
 const s = t.teacherChat;
 
@@ -27,6 +29,8 @@ interface Props {
   plan: (ficha: Ficha) => string;
   /** Lo que hace falta para pintar y responder las tarjetas de avisos. */
   notices?: NoticeHandlers;
+  /** Conversaciones guardadas de este proyecto (solo en la app de escritorio). */
+  history?: ChatHistoryApi;
 }
 
 /**
@@ -34,17 +38,24 @@ interface Props {
  * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
  * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({ chat, onSend, teacher, who, plan, notices }: Props) {
+export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history }: Props) {
   const ready = teacher.available;
   const config = teacher.config;
   const title = teacherTitle(config);
   const listRef = useRef<HTMLOListElement>(null);
+  /** Mirando el historial: la lista, o una conversación antigua en solo lectura. */
+  const [browsing, setBrowsing] = useState<'lista' | ChatSession | null>(null);
+  const past = browsing !== null && browsing !== 'lista' ? browsing : null;
+  const shown: readonly (ChatMessage | (ChatSession['lines'][number] & { id: number }))[] = past
+    ? past.lines.map((line, i) => ({ ...line, id: i + 1 }))
+    : chat;
+  const talked = chat.some((m) => m.from === 'tu');
 
-  // Baja al último mensaje cada vez que llega uno.
+  // Baja al último mensaje cada vez que llega uno (o al abrir una antigua).
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [chat.length, teacher.thinking]);
+  }, [chat.length, teacher.thinking, past]);
 
   return (
     <section className={styles.chat} aria-label={s.label}>
@@ -53,83 +64,116 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices }: Props
           {s.noProject}
         </p>
       )}
-      <ol
-        ref={listRef}
-        className={styles.messages}
-        role="log"
-        aria-live="polite"
-        data-testid="chat"
-      >
-        {chat.map((message) =>
-          message.from === 'avisos' ? (
-            notices && message.notices ? (
-              <li key={message.id} className={styles.notice} data-from="avisos">
-                <NoticeCard notices={message.notices} handlers={notices} />
-              </li>
-            ) : null
+      {ready && history && (
+        <div className={styles.historyBar}>
+          {browsing === null ? (
+            <>
+              <button type="button" onClick={() => setBrowsing('lista')}>
+                {s.history}
+              </button>
+              <button
+                type="button"
+                onClick={history.startNew}
+                disabled={!talked || teacher.thinking}
+              >
+                {s.newConversation}
+              </button>
+            </>
           ) : (
-            <li
-              key={message.id}
-              className={message.from === 'tu' ? styles.mine : styles.teacher}
-              data-from={message.from}
-            >
-              {message.from === 'profesor' && (
-                <span className={styles.avatar}>
-                  <Avatar animal={config?.animal ?? 'buho'} size={28} />
-                </span>
-              )}
-              <div className={styles.bubble}>
+            <button type="button" onClick={() => setBrowsing(null)}>
+              {s.backToCurrent}
+            </button>
+          )}
+          {past && <span>{s.pastConversation(dateFormat.format(past.startedAt))}</span>}
+        </div>
+      )}
+      {browsing === 'lista' && history ? (
+        <HistoryList history={history} onOpen={setBrowsing} />
+      ) : (
+        <ol
+          ref={listRef}
+          className={styles.messages}
+          role="log"
+          aria-live="polite"
+          data-testid="chat"
+        >
+          {shown.map((message) =>
+            message.from === 'avisos' ? (
+              notices && 'notices' in message && message.notices ? (
+                <li key={message.id} className={styles.notice} data-from="avisos">
+                  <NoticeCard notices={message.notices} handlers={notices} />
+                </li>
+              ) : null
+            ) : (
+              <li
+                key={message.id}
+                className={message.from === 'tu' ? styles.mine : styles.teacher}
+                data-from={message.from}
+              >
                 {message.from === 'profesor' && (
-                  <span className={styles.who}>
-                    {title} · <time>{timeFormat.format(message.at)}</time>
-                    {message.meta ? ` · ${message.meta}` : ''}
+                  <span className={styles.avatar}>
+                    <Avatar animal={config?.animal ?? 'buho'} size={28} />
                   </span>
                 )}
-                {message.markdown ? (
-                  <Markdown text={message.text} />
-                ) : (
-                  <p className={styles.text}>{message.text}</p>
-                )}
+                <div className={styles.bubble}>
+                  {message.from === 'profesor' && (
+                    <span className={styles.who}>
+                      {title} · <time>{timeFormat.format(message.at)}</time>
+                      {message.meta ? ` · ${message.meta}` : ''}
+                    </span>
+                  )}
+                  {message.markdown ? (
+                    <Markdown text={message.text} />
+                  ) : (
+                    <p className={styles.text}>{message.text}</p>
+                  )}
+                </div>
+              </li>
+            ),
+          )}
+          {teacher.thinking && !past && (
+            <li className={styles.teacher} data-testid="profesor-pensando">
+              <span className={styles.avatar}>
+                <Avatar animal={config?.animal ?? 'buho'} size={28} />
+              </span>
+              <div className={styles.bubble}>
+                <p className={`${styles.text} ${styles.thinking}`}>
+                  {s.thinking}
+                  {teacher.activity ? ` ${teacher.activity}` : ''}
+                </p>
               </div>
             </li>
-          ),
-        )}
-        {teacher.thinking && (
-          <li className={styles.teacher} data-testid="profesor-pensando">
-            <span className={styles.avatar}>
-              <Avatar animal={config?.animal ?? 'buho'} size={28} />
-            </span>
-            <div className={styles.bubble}>
-              <p className={`${styles.text} ${styles.thinking}`}>
-                {s.thinking}
-                {teacher.activity ? ` ${teacher.activity}` : ''}
-              </p>
-            </div>
-          </li>
-        )}
-      </ol>
+          )}
+        </ol>
+      )}
 
-      <Composer label={s.composerLabel} placeholder={s.composerPlaceholder(title)} onSend={onSend}>
-        {ready && teacher.ficha ? (
-          <FichaCard
-            ficha={teacher.ficha}
-            ready={teacher.ready}
-            who={who(teacher.ficha)}
-            plan={plan(teacher.ficha)}
-            request={teacher.request}
-            onConfirm={teacher.confirm}
-            onCancel={teacher.cancel}
-          />
-        ) : (
-          <div className={styles.suggestions}>
-            {SUGGESTIONS.map((suggestion) => (
-              <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
-      </Composer>
+      {browsing === null && (
+        <Composer
+          label={s.composerLabel}
+          placeholder={s.composerPlaceholder(title)}
+          onSend={onSend}
+        >
+          {ready && teacher.ficha ? (
+            <FichaCard
+              ficha={teacher.ficha}
+              ready={teacher.ready}
+              who={who(teacher.ficha)}
+              plan={plan(teacher.ficha)}
+              request={teacher.request}
+              onConfirm={teacher.confirm}
+              onCancel={teacher.cancel}
+            />
+          ) : (
+            <div className={styles.suggestions}>
+              {SUGGESTIONS.map((suggestion) => (
+                <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+        </Composer>
+      )}
     </section>
   );
 }

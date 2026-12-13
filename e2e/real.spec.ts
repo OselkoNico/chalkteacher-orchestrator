@@ -569,3 +569,27 @@ test('el idioma se cambia a inglés en Ajustes de la escuela y se recuerda', asy
   await page.reload();
   await expect(page.getByTestId('barra-estado')).toContainText('Class running');
 });
+
+test('una conversación nueva deja la anterior en el historial, en solo lectura', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('¿Cómo va?');
+  await input.press('Enter');
+  await expect(page.getByTestId('chat')).toContainText('¿Cómo va?');
+  await page.getByRole('button', { name: 'Nueva conversación' }).click();
+  await expect(page.getByTestId('chat')).not.toContainText('¿Cómo va?');
+
+  await page.getByRole('button', { name: 'Conversaciones anteriores' }).click();
+  await page
+    .getByTestId('historial')
+    .getByRole('button', { name: /¿Cómo va\?/ })
+    .click();
+  await expect(page.getByTestId('chat')).toContainText('¿Cómo va?');
+  await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Volver a la conversación actual' }).click();
+  await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
+});

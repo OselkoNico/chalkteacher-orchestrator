@@ -24,6 +24,7 @@ export async function mockBridge(page: Page) {
     (window as unknown as { __calls: unknown[] }).__calls = calls;
     // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
     const teacher: unknown[] = [];
+    const conversations = new Map<string, { id: string; updatedAt: number; lines: unknown[] }>();
     (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
     (window as unknown as { chalk: unknown }).chalk = {
       // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
@@ -194,6 +195,18 @@ export async function mockBridge(page: Page) {
             { value: 'gpt-6.2-astra', label: 'GPT-6.2-Astra' },
           ],
         }),
+      // El historial vive en la página: se pierde al recargar, como una base nueva.
+      listConversations: () =>
+        Promise.resolve(
+          [...conversations.values()]
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+            .map(({ lines, ...rest }) => ({ ...rest, count: lines.length })),
+        ),
+      getConversation: (id: string) => Promise.resolve(conversations.get(id) ?? null),
+      saveConversation: (session: { id: string; updatedAt: number; lines: unknown[] }) => {
+        conversations.set(session.id, session);
+        return Promise.resolve();
+      },
       getTeacherMemory: () => Promise.resolve({ general: '', proyecto: '' }),
       setTeacherMemory: (memory: unknown) => {
         teacher.push({ memory });
