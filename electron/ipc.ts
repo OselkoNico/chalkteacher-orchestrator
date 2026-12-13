@@ -14,6 +14,7 @@ import type {
 } from '../src/core/teacherBrain';
 import type { ClassroomState } from '../src/core/types';
 import type { LevelTable } from '../src/core/levels';
+import type { ChatSession } from '../src/core/history';
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
 export const IPC = {
@@ -44,6 +45,9 @@ export const IPC = {
   teacherTaken: 'profesor:ocupados',
   teacherMemoryGet: 'profesor:memoria',
   teacherMemorySet: 'profesor:recordar',
+  historyList: 'historial:lista',
+  historyGet: 'historial:abrir',
+  historySave: 'historial:guardar',
   limitsGet: 'limites:obtener',
   agentSnapshot: 'alumnos:estado',
   /** Del proceso principal a la ventana. */
@@ -129,6 +133,12 @@ export interface DesktopBridge {
   /** La memoria del profesor de este proyecto y la general. */
   getTeacherMemory(): Promise<TeacherMemory>;
   setTeacherMemory(memory: TeacherMemory): Promise<void>;
+  /** Las conversaciones guardadas de este proyecto, la más reciente primero. */
+  listConversations(): Promise<unknown>;
+  /** Una conversación guardada, con sus mensajes (null si ya no está). */
+  getConversation(id: string): Promise<unknown>;
+  /** Guarda la conversación actual en el proyecto de ahora. */
+  saveConversation(session: ChatSession): Promise<void>;
   /**
    * Tus límites de 5 horas y semanales de cada IA, según lo que sus CLI ya
    * guardan en tu ordenador. Leerlos no llama a ningún modelo.

@@ -32,6 +32,7 @@ import {
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
+import { ChatSessionSchema } from '../src/core/history';
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
 import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
@@ -201,6 +202,19 @@ function registerIpc(
     const current = repo();
     if (!current) throw new Error('Elige primero el repositorio del proyecto.');
     writeMemory(classroom, current, TeacherMemorySchema.parse(input));
+  });
+  // El historial de conversaciones es del proyecto elegido; sin proyecto, vacío.
+  handle(IPC.historyList, () => {
+    const current = repo();
+    return current ? classroom.listConversations(current) : [];
+  });
+  handle(IPC.historyGet, (input) => {
+    const current = repo();
+    return current ? classroom.getConversation(current, z.string().max(64).parse(input)) : null;
+  });
+  handle(IPC.historySave, (input) => {
+    const current = repo();
+    if (current) classroom.saveConversation(current, ChatSessionSchema.parse(input));
   });
   handle(IPC.teacherStop, () => owl.stop());
   handle(IPC.teacherAsk, async (input): Promise<TeacherResult> => {

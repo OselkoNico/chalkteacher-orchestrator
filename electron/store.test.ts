@@ -73,3 +73,42 @@ describe('ajustes por prefijo', () => {
     store.close();
   });
 });
+
+describe('historial de conversaciones en SQLite', () => {
+  const session = (id: string, at: number) => ({
+    id,
+    title: `charla ${id}`,
+    startedAt: at,
+    updatedAt: at,
+    lines: [{ from: 'tu' as const, text: 'hola', at }],
+  });
+
+  it('lista las de cada proyecto, la más reciente primero, y abre una', () => {
+    const store = openStore(tempFile());
+    store.saveConversation('/a', session('1', 10));
+    store.saveConversation('/a', session('2', 20));
+    store.saveConversation('/b', session('3', 30));
+    expect(store.listConversations('/a').map((s) => s.id)).toEqual(['2', '1']);
+    expect(store.getConversation('/a', '1')?.lines).toHaveLength(1);
+    expect(store.getConversation('/a', '3')).toBeNull();
+    store.close();
+  });
+
+  it('una conversación se queda en su proyecto al actualizarla', () => {
+    const store = openStore(tempFile());
+    store.saveConversation('/a', session('1', 10));
+    store.saveConversation('/b', session('1', 20));
+    expect(store.listConversations('/a').map((s) => s.updatedAt)).toEqual([20]);
+    expect(store.listConversations('/b')).toEqual([]);
+    store.close();
+  });
+
+  it('guarda solo las 30 últimas de cada proyecto', () => {
+    const store = openStore(tempFile());
+    for (let i = 1; i <= 35; i++) store.saveConversation('/a', session(String(i), i));
+    const ids = store.listConversations('/a').map((s) => s.id);
+    expect(ids).toHaveLength(30);
+    expect(ids.at(-1)).toBe('6');
+    store.close();
+  });
+});

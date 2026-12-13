@@ -308,6 +308,16 @@ export const es = {
   },
 
   teacherChat: {
+    history: 'Historial',
+    newConversation: 'Nueva conversación',
+    backToCurrent: 'Volver a la conversación actual',
+    historyTitle: 'Conversaciones anteriores',
+    historyNote:
+      'Se guardan las 30 últimas de este proyecto. Puedes releerlas, pero no continuarlas: el profesor solo recuerda lo que hay en su memoria.',
+    historyLoading: 'Cargando…',
+    historyEmpty: 'Aún no hay conversaciones anteriores en este proyecto.',
+    messageCount: (n: number) => (n === 1 ? '1 mensaje' : `${n} mensajes`),
+    pastConversation: (when: string) => `Conversación del ${when} · solo lectura`,
     suggestions: ['¿Cómo va?', '¿Qué archivos tocan?'],
     label: 'Chat con el profesor',
     noProject: 'Elige el proyecto en la barra lateral para contratar a su profesor.',

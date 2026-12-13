@@ -311,6 +311,16 @@ export const en: Strings = {
   },
 
   teacherChat: {
+    history: 'History',
+    newConversation: 'New conversation',
+    backToCurrent: 'Back to the current conversation',
+    historyTitle: 'Previous conversations',
+    historyNote:
+      "The last 30 of this project are kept. You can reread them but not continue them: the teacher only remembers what's in their memory.",
+    historyLoading: 'Loading…',
+    historyEmpty: 'There are no previous conversations in this project yet.',
+    messageCount: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
+    pastConversation: (when: string) => `Conversation from ${when} · read-only`,
     suggestions: ["How's it going?", 'Which files do they touch?'],
     label: 'Chat with the teacher',
     noProject: 'Choose the project in the sidebar to hire its teacher.',
