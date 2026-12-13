@@ -77,6 +77,12 @@ export const en: Strings = {
   },
 
   agentList: {
+    otherClassrooms: 'Other classrooms',
+    newClassroom: '+ Another classroom',
+    newClassroomHint: 'Open another project, with its own teacher',
+    onVacation: 'On vacation',
+    openClassroom: (title: string, project: string) => `Go to ${title}'s classroom (${project})`,
+    full: (n: number) => `There are already ${n} teachers: retire one to hire another.`,
     label: 'Agents',
     wanted: 'Teacher wanted',
     noTeacherYet: "This project doesn't have one yet",
@@ -356,6 +362,14 @@ export const en: Strings = {
   },
 
   teacherSettings: {
+    classroom: 'Their classroom',
+    vacation: 'Send the classroom on vacation',
+    backFromVacation: 'Back from vacation',
+    vacationNote:
+      'On vacation, the classroom stays paused, even when you open it again: no task starts until you come back.',
+    retire: 'Retire the teacher…',
+    retireNote:
+      "You'll be asked to confirm. It deletes the teacher, what they remember about this project, their blackboard, tasks and conversations. Your general memories and your code are untouched.",
     efforts: { baja: 'Low', media: 'Medium', alta: 'High' },
     label: 'Teacher settings',
     kicker: "You're the school principal",
@@ -590,6 +604,11 @@ export const en: Strings = {
     withEffort: (who: string, effort: string) => `${who} · ${effort} effort`,
   },
   teacherLines: {
+    otherClassroom: (project: string) => `You're in the ${project} classroom.`,
+    busyClassroom: (ids: string[]) =>
+      `You can't leave this classroom yet: ${ids.join(', ')} ${ids.length === 1 ? 'is' : 'are'} running. Once they finish, or if you stop them, you can switch.`,
+    retired:
+      'The teacher has retired. This project has no teacher now: hire another whenever you like.',
     title: (animal: string) => `Teacher ${animal}`,
     someTeacher: 'the teacher',
     welcome: 'Hi, Osel! Tell me what you want to do in the project.',

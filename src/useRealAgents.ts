@@ -417,9 +417,21 @@ export function useRealAgents(
 
   /** Elige proyecto; si ya había uno, guarda su aula y devuelve la del nuevo. */
   const chooseRepo = useCallback(
-    async (current?: ClassroomState) => {
+    async (current?: ClassroomState, mode?: 'trasladar' | 'nueva') => {
       if (!bridge) return null;
-      const picked = await bridge.chooseRepo(current);
+      const picked = await bridge.chooseRepo(current, mode);
+      setRepo(picked.path);
+      setRepoError(picked.error);
+      return picked;
+    },
+    [bridge],
+  );
+
+  /** Pasa a otra aula que ya tiene profesor, sin selector de carpetas. */
+  const openClassroom = useCallback(
+    async (path: string, current: ClassroomState) => {
+      if (!bridge) return null;
+      const picked = await bridge.openClassroom(path, current);
       setRepo(picked.path);
       setRepoError(picked.error);
       return picked;
@@ -483,6 +495,7 @@ export function useRealAgents(
     repo,
     repoError,
     chooseRepo,
+    openClassroom,
     repoFiles,
     openFile,
     levels,

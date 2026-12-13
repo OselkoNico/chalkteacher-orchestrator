@@ -175,6 +175,13 @@ export function useTeacher(
     [bridge, config, thinking, forget, restartChat],
   );
 
+  /** Tras jubilarlo: el proyecto se queda sin profesor y sin su memoria. */
+  const retired = useCallback(() => {
+    forget();
+    setConfigState(null);
+    loadMemory();
+  }, [forget, loadMemory]);
+
   const setMemory = useCallback(
     async (next: TeacherMemory): Promise<boolean> => {
       const parsed = TeacherMemorySchema.safeParse(next);
@@ -315,6 +322,7 @@ export function useTeacher(
     confirm,
     cancel,
     forget,
+    retired,
   };
 }
 

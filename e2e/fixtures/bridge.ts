@@ -50,6 +50,24 @@ export async function mockBridge(page: Page) {
           teacherMoved: true,
         });
       },
+      // Dos aulas: la tuya y la del Oso en «web», de vacaciones.
+      listClassrooms: () =>
+        Promise.resolve([
+          { path: '/Users/osel/proyecto', animal: 'buho', vacation: false, current: true },
+          { path: '/Users/osel/web', animal: 'oso', vacation: true, current: false },
+        ]),
+      openClassroom: (path: string) => {
+        teacher.push({ openClassroom: path });
+        return Promise.resolve({ path, error: null, state: null, teacherMoved: false });
+      },
+      setVacation: (on: boolean) => {
+        teacher.push({ vacation: on });
+        return Promise.resolve();
+      },
+      retireTeacher: () => {
+        teacher.push({ retire: true });
+        return Promise.resolve(localStorage.getItem('jubilar') === 'sí');
+      },
       cliStatus: () =>
         Promise.resolve({
           codex: { version: '0.174.0', model: 'gpt-6.2-sol' },

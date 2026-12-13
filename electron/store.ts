@@ -25,6 +25,7 @@ export interface ClassroomStore {
   /** Ajustes sueltos de la app, como la carpeta del repositorio. */
   getSetting(key: string): string | null;
   setSetting(key: string, value: string): void;
+  deleteSetting(key: string): void;
   /** Los ajustes cuya clave empieza por este prefijo (sin el prefijo de los ajustes). */
   settingsWithPrefix(prefix: string): { key: string; value: string }[];
   /**
@@ -35,6 +36,8 @@ export interface ClassroomStore {
   /** Las conversaciones de un proyecto, la más reciente primero, sin sus mensajes. */
   listConversations(project: string): SessionSummary[];
   getConversation(project: string, id: string): ChatSession | null;
+  /** Borra todas las conversaciones de un proyecto (al jubilar a su profesor). */
+  deleteConversations(project: string): void;
   close(): void;
 }
 
@@ -87,6 +90,8 @@ export function openStore(file: string): ClassroomStore {
   const readConversations = db.prepare(
     'SELECT datos FROM conversaciones WHERE proyecto = ? ORDER BY actualizada DESC',
   );
+  const deleteValue = db.prepare('DELETE FROM aula WHERE clave = ?');
+  const deleteProjectConversations = db.prepare('DELETE FROM conversaciones WHERE proyecto = ?');
   const readConversation = db.prepare(
     'SELECT datos FROM conversaciones WHERE proyecto = ? AND id = ?',
   );
@@ -137,6 +142,10 @@ export function openStore(file: string): ClassroomStore {
       writeValue.run(`ajuste:${key}`, value);
     },
 
+    deleteSetting(key) {
+      deleteValue.run(`ajuste:${key}`);
+    },
+
     settingsWithPrefix(prefix) {
       const full = `ajuste:${prefix}`;
       return readPrefix
@@ -165,6 +174,10 @@ export function openStore(file: string): ClassroomStore {
     getConversation(project, id) {
       const row = readConversation.get(project, id);
       return row ? parseConversation(row['datos']) : null;
+    },
+
+    deleteConversations(project) {
+      deleteProjectConversations.run(project);
     },
 
     close() {

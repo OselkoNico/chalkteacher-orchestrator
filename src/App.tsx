@@ -28,6 +28,7 @@ import {
   type Ficha,
 } from './core/teacherBrain';
 import { t } from './i18n';
+import { MAX_TEACHERS, teacherCount } from './core/classrooms';
 import { studentName } from './core/avatars';
 
 const s = t.app;
@@ -164,6 +165,12 @@ function Classroom() {
             vacant={teacher.mustHire}
             onTransfer={() => void classroom.transferTeacher()}
             transferError={classroom.transferError}
+            classrooms={classroom.classrooms}
+            onOpenClassroom={(path) => {
+              setView('profesor');
+              void classroom.openClassroom(path);
+            }}
+            onNewClassroom={() => void classroom.newClassroom()}
           />
         </aside>
         <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
@@ -278,6 +285,13 @@ function Classroom() {
                   hireable={hireableAnimals(state, teacher.taken)}
                   project={projectName(classroom.real.repo)}
                   onClose={() => setView('profesor')}
+                  full={teacherCount(classroom.classrooms) >= MAX_TEACHERS}
+                  vacation={classroom.classrooms.find((c) => c.current)?.vacation ?? false}
+                  onVacation={classroom.setVacation}
+                  onRetire={() => {
+                    setView('profesor');
+                    void classroom.retireTeacher();
+                  }}
                 />
               ) : school ? (
                 <SchoolSettings

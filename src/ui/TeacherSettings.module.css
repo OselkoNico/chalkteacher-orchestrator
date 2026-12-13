@@ -124,6 +124,11 @@
   color: var(--tiza-amarilla);
 }
 
+.danger {
+  border-color: var(--tiza-rosa);
+  color: var(--tiza-rosa);
+}
+
 .memoryBox {
   display: flex;
   flex-direction: column;

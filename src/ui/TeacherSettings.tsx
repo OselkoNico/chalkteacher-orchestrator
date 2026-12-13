@@ -15,6 +15,7 @@ import type { Teacher } from '../useTeacher';
 import { Avatar } from './Avatar';
 import styles from './TeacherSettings.module.css';
 import { t } from '../i18n';
+import { MAX_TEACHERS } from '../core/classrooms';
 
 const s = t.teacherSettings;
 
@@ -35,13 +36,29 @@ interface Props {
   /** Nombre corto del proyecto, para decir de quién es el profesor. */
   project: string;
   onClose: () => void;
+  /** Ya hay el máximo de profesores: aquí no se puede contratar otro. */
+  full?: boolean;
+  /** El aula está de vacaciones. */
+  vacation?: boolean;
+  onVacation?: (on: boolean) => void;
+  /** Jubilar al profesor (pide confirmación en un diálogo del sistema). */
+  onRetire?: () => void;
 }
 
 /**
  * El despacho del director: contratar al profesor del proyecto o cambiar con
  * qué piensa (IA, modelo y esfuerzo), y ordenar su memoria.
  */
-export function TeacherSettings({ teacher, hireable, project, onClose }: Props) {
+export function TeacherSettings({
+  teacher,
+  hireable,
+  project,
+  onClose,
+  full = false,
+  vacation = false,
+  onVacation,
+  onRetire,
+}: Props) {
   const current = teacher.config;
   const [draft, setDraft] = useState<TeacherConfig>(() => {
     if (current) return current;
@@ -149,11 +166,17 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
           </p>
         )}
 
+        {current === null && full && (
+          <p className={styles.warning} role="status" data-testid="aulas-llenas">
+            {t.agentList.full(MAX_TEACHERS)}
+          </p>
+        )}
+
         <div className={styles.actions}>
           <button
             type="button"
             className={styles.primary}
-            disabled={!changed || (current === null && hireable.length === 0)}
+            disabled={!changed || (current === null && (hireable.length === 0 || full))}
             onClick={() => {
               teacher.setConfig(draft);
               onClose();
@@ -164,6 +187,26 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
         </div>
 
         {current && <MemoryEditor teacher={teacher} project={project} />}
+
+        {current && (onVacation || onRetire) && (
+          <div className={styles.memoryBox} data-testid="aula-profesor">
+            <h4>{s.classroom}</h4>
+            <p className={styles.note}>{s.vacationNote}</p>
+            <p className={styles.note}>{s.retireNote}</p>
+            <div className={styles.actions}>
+              {onVacation && (
+                <button type="button" onClick={() => onVacation(!vacation)}>
+                  {vacation ? s.backFromVacation : s.vacation}
+                </button>
+              )}
+              {onRetire && (
+                <button type="button" className={styles.danger} onClick={onRetire}>
+                  {s.retire}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -28,11 +28,13 @@ import {
   TeacherAskSchema,
   TeacherConfigSchema,
   TeacherMemorySchema,
+  teacherTitle,
   type TeacherMemory,
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
 import { ChatSessionSchema } from '../src/core/history';
+import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/classrooms';
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
 import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
@@ -141,6 +143,7 @@ const teacherKey = (repo: string) => `profesor:${repo}`;
 const projectMemoryKey = (repo: string) => `memoria:proyecto:${repo}`;
 const GENERAL_MEMORY_KEY = 'memoria:general';
 const classroomKey = (repo: string) => `aula:${repo}`;
+const vacationKey = (repo: string) => `vacaciones:${repo}`;
 /** Lo último que Claude Code contó de tus límites: solo lo dice al trabajar. */
 const CLAUDE_LIMITS_KEY = 'limites:claude';
 
@@ -154,6 +157,34 @@ function teacherConfig(classroom: ClassroomStore, repo: string | null) {
   } catch {
     return null;
   }
+}
+
+/** Las aulas que tienen profesor: la actual siempre, aunque esté sin contratar. */
+function classroomList(classroom: ClassroomStore, current: string | null): ClassroomInfo[] {
+  const list: ClassroomInfo[] = [];
+  for (const { key, value } of classroom.settingsWithPrefix('profesor:')) {
+    const project = key.slice('profesor:'.length);
+    try {
+      const parsed = TeacherConfigSchema.safeParse(JSON.parse(value));
+      if (!parsed.success) continue;
+      list.push({
+        path: project,
+        animal: parsed.data.animal,
+        vacation: classroom.getSetting(vacationKey(project)) === '1',
+        current: project === current,
+      });
+    } catch {
+      // Un ajuste roto (o un profesor trasladado, que deja '') no es un aula.
+    }
+  }
+  if (current && !list.some((c) => c.current))
+    list.push({
+      path: current,
+      animal: null,
+      vacation: classroom.getSetting(vacationKey(current)) === '1',
+      current: true,
+    });
+  return list;
 }
 
 function readMemory(classroom: ClassroomStore, repo: string | null): TeacherMemory {
@@ -179,6 +210,12 @@ function registerIpc(
   handle(IPC.teacherConfigSet, (input) => {
     const current = repo();
     if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    // Contratar uno nuevo solo si queda sitio; ajustar el que ya hay, siempre.
+    if (
+      !teacherConfig(classroom, current) &&
+      teacherCount(classroomList(classroom, current)) >= MAX_TEACHERS
+    )
+      throw new Error(`Ya hay ${MAX_TEACHERS} profesores: jubila a uno para contratar otro.`);
     classroom.setSetting(teacherKey(current), JSON.stringify(TeacherConfigSchema.parse(input)));
   });
   handle(IPC.teacherModels, () => teacherModels());
@@ -250,30 +287,10 @@ function registerIpc(
 
   handle(IPC.repoGet, () => classroom.getSetting('repo'));
   /**
-   * Elegir proyecto o trasladar al profesor a otro. Cada proyecto guarda su
-   * aula (pizarra, alumnos e historial): la del proyecto que se deja se queda
-   * guardada y vuelve al regresar. Si el proyecto nuevo no tiene profesor, el
-   * actual se va con él; si ya tiene, se queda cada uno en el suyo.
+   * Deja el aula actual guardada con su proyecto y trae la de `root` (o null
+   * si es la primera vez). Con `move`, el profesor se va con él si allí no hay.
    */
-  handle(IPC.repoChoose, async (input) => {
-    const leaving = classroom.getSetting('repo');
-    const window = BrowserWindow.getFocusedWindow();
-    const options = {
-      title: leaving
-        ? 'Trasladar al profesor a otro proyecto'
-        : 'Elige el repositorio del proyecto',
-      properties: ['openDirectory' as const],
-    };
-    const picked = window
-      ? await dialog.showOpenDialog(window, options)
-      : await dialog.showOpenDialog(options);
-    const same = { path: leaving, error: null, state: null, teacherMoved: false };
-    const folder = picked.filePaths[0];
-    if (picked.canceled || !folder) return same;
-    const root = await repoRoot(folder);
-    if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
-    if (root === leaving) return same;
-
+  function switchClassroom(leaving: string | null, root: string, input: unknown, move: boolean) {
     let saved: unknown = null;
     let teacherMoved = false;
     if (leaving) {
@@ -287,7 +304,7 @@ function registerIpc(
         saved = null;
       }
       const ours = teacherConfig(classroom, leaving);
-      if (ours && !teacherConfig(classroom, root)) {
+      if (move && ours && !teacherConfig(classroom, root)) {
         classroom.setSetting(teacherKey(root), JSON.stringify(ours));
         classroom.setSetting(teacherKey(leaving), '');
         teacherMoved = true;
@@ -296,6 +313,87 @@ function registerIpc(
     classroom.setSetting('repo', root);
     const state = ClassroomStateSchema.safeParse(saved);
     return { path: root, error: null, state: state.success ? state.data : null, teacherMoved };
+  }
+
+  /**
+   * Elegir proyecto, abrir un aula nueva o trasladar al profesor a otro. Cada
+   * proyecto guarda su aula (pizarra, alumnos e historial): la del proyecto que
+   * se deja se queda guardada y vuelve al regresar. Al trasladar, si el
+   * proyecto nuevo no tiene profesor, el actual se va con él; si ya tiene, se
+   * queda cada uno en el suyo. Un aula nueva nunca se lleva al profesor.
+   */
+  handle(IPC.repoChoose, async (input, mode) => {
+    const move = mode !== 'nueva';
+    const leaving = classroom.getSetting('repo');
+    const window = BrowserWindow.getFocusedWindow();
+    const options = {
+      title: !leaving
+        ? 'Elige el repositorio del proyecto'
+        : move
+          ? 'Trasladar al profesor a otro proyecto'
+          : 'Elige el proyecto de la nueva aula',
+      properties: ['openDirectory' as const],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const same = { path: leaving, error: null, state: null, teacherMoved: false };
+    const folder = picked.filePaths[0];
+    if (picked.canceled || !folder) return same;
+    const root = await repoRoot(folder);
+    if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
+    if (root === leaving) return same;
+    return switchClassroom(leaving, root, input, move);
+  });
+
+  /** Las aulas con profesor, para la barra lateral. */
+  handle(IPC.classroomsList, () => classroomList(classroom, repo()));
+
+  /** Pasar a otra aula que ya tiene profesor, sin selector de carpetas. */
+  handle(IPC.classroomOpen, (target, input) => {
+    const root = z.string().parse(target);
+    const leaving = repo();
+    if (root === leaving || !teacherConfig(classroom, root))
+      return { path: leaving, error: null, state: null, teacherMoved: false };
+    return switchClassroom(leaving, root, input, false);
+  });
+
+  handle(IPC.vacationSet, (input) => {
+    const current = repo();
+    if (current) classroom.setSetting(vacationKey(current), z.boolean().parse(input) ? '1' : '');
+  });
+
+  /**
+   * Jubilar al profesor de este proyecto: se borra él, la memoria del
+   * proyecto, el aula guardada y sus conversaciones. Lo confirma un diálogo
+   * del sistema, que solo tu clic puede aceptar (ni el modelo ni la ventana).
+   */
+  handle(IPC.teacherRetire, () => {
+    const current = repo();
+    const config = teacherConfig(classroom, current);
+    if (!current || !config) return false;
+    const name = path.basename(current);
+    const options = {
+      type: 'warning' as const,
+      buttons: ['Cancelar', 'Jubilar'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Jubilar al profesor',
+      message: `¿Jubilar al ${teacherTitle(config)} de «${name}»?`,
+      detail:
+        'Se borran él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan. No se puede deshacer.',
+    };
+    const window = BrowserWindow.getFocusedWindow();
+    const choice = window
+      ? dialog.showMessageBoxSync(window, options)
+      : dialog.showMessageBoxSync(options);
+    if (choice !== 1) return false;
+    classroom.deleteSetting(teacherKey(current));
+    classroom.deleteSetting(projectMemoryKey(current));
+    classroom.deleteSetting(classroomKey(current));
+    classroom.deleteSetting(vacationKey(current));
+    classroom.deleteConversations(current);
+    return true;
   });
 
   handle(IPC.repoFiles, async () => {
