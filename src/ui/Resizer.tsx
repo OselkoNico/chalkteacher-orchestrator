@@ -1,5 +1,6 @@
 import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import styles from './Resizer.module.css';
+import { t } from '../i18n';
 
 /** Anchos de las columnas laterales, en píxeles. */
 export interface ColumnWidths {
@@ -112,7 +113,7 @@ export function Resizer({
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onDoubleClick={() => onResize(side, DEFAULT_WIDTHS[side])}
-      title="Arrastra para cambiar el ancho · doble clic para volver al de siempre"
+      title={t.resizer.hint}
     />
   );
 }

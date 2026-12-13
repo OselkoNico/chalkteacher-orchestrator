@@ -11,6 +11,9 @@ import {
 import type { CliStatus, RealProvider } from '../core/live';
 import { EffortSchema, type Budget, type Effort, type Provider } from '../core/types';
 import styles from './LevelSettings.module.css';
+import { t } from '../i18n';
+
+const s = t.levels;
 
 interface Props {
   levels: LevelTable;
@@ -36,9 +39,9 @@ export function LevelSettings({ levels, onChange, providers, clis }: Props) {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Nivel</th>
-                <th>Modelo</th>
-                <th>Esfuerzo</th>
+                <th>{s.level}</th>
+                <th>{s.model}</th>
+                <th>{s.effort}</th>
               </tr>
             </thead>
             <tbody>
@@ -104,12 +107,12 @@ function LevelRow({
       <td>
         <input
           className={error ? `${styles.model} ${styles.invalid}` : styles.model}
-          aria-label={`Modelo de ${provider} en nivel ${level}`}
+          aria-label={s.modelLabel(provider, level)}
           aria-invalid={error}
           data-testid={`nivel-${provider}-${level}-modelo`}
           list={`modelos-${provider}`}
           value={draft}
-          placeholder={cliModel ? `el de tu CLI (${cliModel})` : 'el de tu CLI'}
+          placeholder={s.cliModel(cliModel)}
           spellCheck={false}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={commit}
@@ -117,11 +120,11 @@ function LevelRow({
             if (event.key === 'Enter') commit();
           }}
         />
-        {error && <small className={styles.error}>Sin espacios ni comillas</small>}
+        {error && <small className={styles.error}>{s.invalidModel}</small>}
       </td>
       <td>
         <select
-          aria-label={`Esfuerzo de ${provider} en nivel ${level}`}
+          aria-label={s.effortLabel(provider, level)}
           data-testid={`nivel-${provider}-${level}-esfuerzo`}
           value={plan.effort}
           onChange={(event) =>

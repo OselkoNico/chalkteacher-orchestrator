@@ -26,6 +26,9 @@ import {
   teacherTitle,
   type Ficha,
 } from './core/teacherBrain';
+import { t } from './i18n';
+
+const s = t.app;
 
 /**
  * Disposición: barra de arriba con los mandos de la
@@ -33,11 +36,7 @@ import {
  * principal), un panel estrecho del proyecto que se puede ocultar y una barra
  * de estado abajo. La pizarra ocupa todo el centro y pliega el panel.
  */
-const BOARD_TITLES = {
-  pizarra: { title: 'Pizarra', meta: 'Una sección por IA' },
-  ideas: { title: 'Baúl de ideas', meta: 'Ideas de todas las IA, sin arrancar' },
-  programadas: { title: 'Programadas', meta: 'Pasan solas a la pizarra a su hora' },
-} as const;
+const BOARD_TITLES = s.boards;
 
 export function App() {
   // Sin la app de escritorio no hay CLI que lanzar ni repositorio que leer.
@@ -51,8 +50,7 @@ function NoDesktop() {
     <main className={styles.noDesktop} data-testid="sin-escritorio">
       <h1>Chalkteacher</h1>
       <p>
-        Chalkteacher es una app de escritorio: los alumnos trabajan con los CLI de Claude Code y
-        Codex en tu ordenador. Ábrela con <code>npm run app</code>.
+        {s.noDesktop} <code>npm run app</code>.
       </p>
     </main>
   );
@@ -166,7 +164,7 @@ function Classroom() {
             transferError={classroom.transferError}
           />
         </aside>
-        <Resizer side="rail" label="Ancho de la barra lateral" widths={widths} onResize={resize} />
+        <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
 
         <div className={showFile && split ? `${styles.center} ${styles.split}` : styles.center}>
           <main className={showMain ? styles.pane : `${styles.pane} ${styles.hiddenPane}`}>
@@ -174,14 +172,14 @@ function Classroom() {
               <h2 className={styles.paneTitle}>
                 {settings ? (
                   teacher.config ? (
-                    `Ajustes del ${teacherTitle(teacher.config)}`
+                    s.teacherSettings(teacherTitle(teacher.config))
                   ) : (
-                    'Contratar profesor'
+                    s.hireTeacher
                   )
                 ) : picking ? (
-                  'Elegir alumnos'
+                  s.pickStudents
                 ) : school ? (
-                  'Ajustes de la escuela'
+                  s.schoolSettings
                 ) : student ? (
                   <>
                     <Avatar animal={student.animal} size={28} /> {student.name}
@@ -194,11 +192,11 @@ function Classroom() {
               </h2>
               <span className={styles.paneMeta}>
                 {settings
-                  ? 'Eres el director de la escuela'
+                  ? s.principal
                   : picking
-                    ? 'Qué animales salen y en qué orden, por IA'
+                    ? s.pickStudentsMeta
                     : school
-                      ? 'Límites, consumo, niveles y tu editor, para todos los proyectos'
+                      ? s.schoolMeta
                       : student
                         ? [
                             agentLabel(
@@ -209,7 +207,7 @@ function Classroom() {
                               lastModel(state.tasks, student.id),
                               studentTask ? taskEffort(studentTask) : null,
                             ),
-                            studentTask?.branch ?? 'sin rama',
+                            studentTask?.branch ?? s.noBranch,
                           ].join(' · ')
                         : onBoard
                           ? BOARD_TITLES[boardView].meta
@@ -220,7 +218,7 @@ function Classroom() {
                   type="button"
                   className={styles.fileChip}
                   onClick={() => setFileVisible(true)}
-                  title={`Volver a ${file.path}`}
+                  title={s.backTo(file.path)}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -244,8 +242,8 @@ function Classroom() {
                       : styles.panelToggle
                   }
                   aria-pressed={showPanel}
-                  aria-label={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
-                  title={showPanel ? 'Ocultar proyecto' : 'Ver proyecto'}
+                  aria-label={showPanel ? s.hidePanel : s.showPanel}
+                  title={showPanel ? s.hidePanel : s.showPanel}
                   onClick={() => setShowPanel((v) => !v)}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -258,8 +256,8 @@ function Classroom() {
                 <button
                   type="button"
                   className={styles.panelToggle}
-                  aria-label={settings || school ? 'Cerrar los ajustes' : 'Cerrar elegir alumnos'}
-                  title="Cerrar"
+                  aria-label={settings || school ? s.closeSettings : s.closePicker}
+                  title={s.close}
                   onClick={() => setView('profesor')}
                   data-testid="cerrar-vista"
                 >
@@ -320,10 +318,7 @@ function Classroom() {
                     onAbandon: classroom.abandonInterrupted,
                     onAskTeacher:
                       teacher.available && teacher.config
-                        ? (taskId: string) =>
-                            classroom.sendToTeacher(
-                              `¿Qué opinas de ${taskId}? Ayúdame a decidir qué hago con ella.`,
-                            )
+                        ? (taskId: string) => classroom.sendToTeacher(s.askTeacher(taskId))
                         : undefined,
                   }}
                   teacher={teacher}
@@ -354,12 +349,7 @@ function Classroom() {
         </div>
 
         {panelVisible && (
-          <Resizer
-            side="panel"
-            label="Ancho del panel del proyecto"
-            widths={widths}
-            onResize={resize}
-          />
+          <Resizer side="panel" label={s.panelWidth} widths={widths} onResize={resize} />
         )}
         {panelVisible && (
           <aside className={styles.panel}>
@@ -406,15 +396,15 @@ function readSplit(): boolean {
 /** Con qué piensa el profesor, o qué falta para que lo haya. */
 function teacherMeta(teacher: Teacher, repo: string | null): string {
   const { config } = teacher;
-  if (!repo) return 'Elige un proyecto para empezar';
-  if (!config) return 'Sin contratar todavía';
+  if (!repo) return s.chooseProject;
+  if (!config) return s.notHired;
   const ai = config.provider === 'claude' ? 'Claude Code' : 'Codex';
   const model = teacher.models[config.provider].find((m) => m.value === config.model);
-  const effort = { baja: 'bajo', media: 'medio', alta: 'alto' }[config.effort];
-  return `${ai} · ${model?.label ?? config.model} · esfuerzo ${effort}`;
+  const effort = t.labels.efforts[config.effort];
+  return s.teacherMeta(ai, model?.label ?? config.model, effort);
 }
 
 /** «chalkteacher-orchestrator» de su ruta completa. */
 function projectName(repo: string | null): string {
-  return repo?.split('/').filter(Boolean).at(-1) ?? 'este proyecto';
+  return repo?.split('/').filter(Boolean).at(-1) ?? s.thisProject;
 }

@@ -8,11 +8,14 @@ import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
+import { t } from '../i18n';
+
+const s = t.blackboard;
 
 /** Terminadas que se ven sin desplegar en cada sección. */
 const DONE_VISIBLE = 2;
 
-const timeFormat = new Intl.DateTimeFormat('es-ES', {
+const timeFormat = new Intl.DateTimeFormat(t.locale, {
   weekday: 'short',
   hour: '2-digit',
   minute: '2-digit',
@@ -49,13 +52,13 @@ export function Blackboard({
       <div className={styles.wrap}>
         <div className={styles.slate}>
           {mode === 'ideas' ? (
-            <section className={styles.tray} aria-label="Baúl de ideas" data-testid="baul-ideas">
+            <section className={styles.tray} aria-label={s.ideas} data-testid="baul-ideas">
               <h2 className={styles.trayTitle}>
-                Baúl de ideas <span className={styles.count}>{ideas.length}</span>
-                <small>No arrancan solas: mándalas a la pizarra cuando quieras.</small>
+                {s.ideas} <span className={styles.count}>{ideas.length}</span>
+                <small>{s.ideasHint}</small>
               </h2>
               <div className={styles.trayCards}>
-                {ideas.length === 0 && <p className={styles.empty}>Vacío.</p>}
+                {ideas.length === 0 && <p className={styles.empty}>{s.emptyIdeas}</p>}
                 {ideas.map((task) => (
                   <TaskCard
                     key={task.id}
@@ -69,15 +72,13 @@ export function Blackboard({
               </div>
             </section>
           ) : (
-            <section className={styles.tray} aria-label="Programadas" data-testid="programadas">
+            <section className={styles.tray} aria-label={s.scheduled} data-testid="programadas">
               <h2 className={styles.trayTitle}>
-                Programadas <span className={styles.count}>{scheduled.length}</span>
-                <small>
-                  Pasan solas a la pizarra a su hora o cuando termina la tarea a la que esperan.
-                </small>
+                {s.scheduled} <span className={styles.count}>{scheduled.length}</span>
+                <small>{s.scheduledHint}</small>
               </h2>
               <div className={styles.trayCards}>
-                {scheduled.length === 0 && <p className={styles.empty}>Ninguna.</p>}
+                {scheduled.length === 0 && <p className={styles.empty}>{s.emptyScheduled}</p>}
                 {scheduled.map((task) => (
                   <TaskCard
                     key={task.id}
@@ -103,7 +104,7 @@ export function Blackboard({
           <section
             key={provider.id}
             className={styles.section}
-            aria-label={`Sección de ${provider.name}`}
+            aria-label={s.section(provider.name)}
             data-testid={`seccion-${provider.id}`}
           >
             <h2 className={styles.sectionTitle}>
@@ -112,7 +113,7 @@ export function Blackboard({
                 {state.agents
                   .filter((a) => a.providerId === provider.id)
                   .map((a) => a.name)
-                  .join(' · ') || 'sin alumnos todavía'}
+                  .join(' · ') || s.noStudentsYet}
               </small>
             </h2>
             <div className={styles.columns}>
@@ -133,7 +134,7 @@ export function Blackboard({
                           className={styles.clear}
                           onClick={() => classroom.archive(all.map((t) => t.id))}
                         >
-                          Borrar todas
+                          {s.clearAll}
                         </button>
                       )}
                     </h3>
@@ -143,7 +144,7 @@ export function Blackboard({
                         className={styles.moreDone}
                         onClick={() => setShowAllDone((ids) => [...ids, provider.id])}
                       >
-                        Ver {all.length - tasks.length} más
+                        {s.showMore(all.length - tasks.length)}
                       </button>
                     )}
                     {tasks.map((task) => (
@@ -163,8 +164,7 @@ export function Blackboard({
         ))}
 
         <p className={styles.scribble}>
-          Hoy: {count('en_marcha')} en marcha, {count('en_revision')} para revisar y{' '}
-          {count('bloqueada')} esperando.
+          {s.today(count('en_marcha'), count('en_revision'), count('bloqueada'))}
         </p>
       </div>
     </div>
@@ -202,7 +202,7 @@ function TaskCard({
       data-status={task.status}
       data-clicable={reviewable || undefined}
       data-abierta={open || undefined}
-      title={reviewable ? 'Ir a la revisión' : undefined}
+      title={reviewable ? s.goToReview : undefined}
       onClick={(event) => {
         // Los botones de la ficha hacen lo suyo; el resto de la ficha lleva a la revisión.
         if (!reviewable || (event.target as HTMLElement).closest('button')) return;
@@ -217,7 +217,7 @@ function TaskCard({
           type="button"
           className={styles.toggle}
           aria-expanded={open}
-          aria-label={open ? `Plegar ${task.id}` : `Ver detalles de ${task.id}`}
+          aria-label={open ? s.fold(task.id) : s.showDetails(task.id)}
           onClick={() => setOpen((v) => !v)}
         >
           {open ? '▾' : '▸'}
@@ -231,17 +231,17 @@ function TaskCard({
             <Avatar animal={worker.animal} size={16} /> {worker.name}
           </>
         ) : (
-          'El primero libre'
+          s.firstFree
         )}
         {' · '}
-        nivel {task.budget}
+        {s.level(task.budget)}
         {tokens !== null && ` · ${formatTokens(tokens)}`}
       </p>
       {task.status === 'programada' && (task.scheduledAt !== null || task.dependsOn.length > 0) && (
         <p className={styles.when} data-testid={`cuando-${task.id}`}>
           {task.scheduledAt !== null && timeFormat.format(task.scheduledAt)}
           {task.scheduledAt !== null && task.dependsOn.length > 0 && ' · '}
-          {task.dependsOn.length > 0 && `Se activará ${waitLabel(task.dependsOn)}`}
+          {task.dependsOn.length > 0 && s.willStart(waitLabel(task.dependsOn))}
         </p>
       )}
       {task.interruption === 'esperando' ? (
@@ -255,17 +255,19 @@ function TaskCard({
         <PermissionBox task={task} onAnswer={classroom.answerPermission} compact />
       ) : (
         <>
-          {task.waitingReason && <p className={styles.waiting}>Espera: {task.waitingReason}</p>}
+          {task.waitingReason && (
+            <p className={styles.waiting}>{s.waitingFor(task.waitingReason)}</p>
+          )}
           {task.failure && task.denied && task.status === 'idea' ? (
             <>
-              <p className={styles.denied}>Permiso denegado</p>
+              <p className={styles.denied}>{s.permissionDenied}</p>
               <p className={styles.waiting}>{task.failure}</p>
             </>
           ) : (
-            task.failure && <p className={styles.waiting}>Falló: {task.failure}</p>
+            task.failure && <p className={styles.waiting}>{s.failed(task.failure)}</p>
           )}
           {task.denied && task.status === 'en_revision' && (
-            <p className={styles.waiting}>Se le denegó: {task.denied}. Siguió sin ello.</p>
+            <p className={styles.waiting}>{s.deniedButContinued(task.denied)}</p>
           )}
         </>
       )}
@@ -276,10 +278,10 @@ function TaskCard({
       {open && (
         <div className={styles.details}>
           {task.description && <p className={styles.description}>{task.description}</p>}
-          {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
-          {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}
+          {task.doneWhen && <p className={styles.description}>{s.doneWhen(task.doneWhen)}</p>}
+          {task.limits && <p className={styles.description}>{s.limits(task.limits)}</p>}
           <ul className={styles.meta}>
-            <li>Zona: {task.zone}</li>
+            <li>{s.zone(task.zone)}</li>
             {worker && (
               <li>
                 {agentLabel(
@@ -292,7 +294,7 @@ function TaskCard({
                 )}
               </li>
             )}
-            {task.dependsOn.length > 0 && <li>Depende de: {task.dependsOn.join(', ')}</li>}
+            {task.dependsOn.length > 0 && <li>{s.dependsOn(task.dependsOn.join(', '))}</li>}
             {task.branch && <li className={styles.branch}>{task.branch}</li>}
           </ul>
         </div>
@@ -301,17 +303,17 @@ function TaskCard({
       {task.status === 'idea' && (
         <div className={styles.cardActions}>
           <button type="button" onClick={() => classroom.activateIdea(task.id)}>
-            {task.failure ? 'Reintentar' : 'A la pizarra →'}
+            {task.failure ? s.retry : s.toBoard}
           </button>
           {/* Una tarea que no salió se puede tirar: se borran su carpeta y su rama. */}
           {task.failure && (
             <button type="button" onClick={() => classroom.discard(task.id)}>
-              Descartar
+              {s.discard}
             </button>
           )}
           {task.failure && (
             <button type="button" aria-expanded={retrying} onClick={() => setRetrying((r) => !r)}>
-              Reintentar con otra condición
+              {s.retryWithCondition}
             </button>
           )}
         </div>
@@ -331,12 +333,12 @@ function TaskCard({
             value={condition}
             maxLength={500}
             rows={2}
-            placeholder="La condición nueva, p. ej. «sin instalar nada: usa lo que ya hay»"
-            aria-label="Condición nueva para reintentar"
+            placeholder={s.conditionPlaceholder}
+            aria-label={s.conditionLabel}
             onChange={(event) => setCondition(event.target.value)}
           />
           <button type="submit" disabled={!condition.trim()}>
-            Reintentar así
+            {s.retryLikeThis}
           </button>
         </form>
       )}
@@ -344,7 +346,7 @@ function TaskCard({
         <div className={styles.cardActions}>
           {reviewable && (
             <button type="button" onClick={() => onReview(task.id)}>
-              Revisar →
+              {s.review}
             </button>
           )}
           {/* Una entrega se aprueba viendo su diff, en la revisión. */}
@@ -355,9 +357,9 @@ function TaskCard({
           type="button"
           className={styles.remove}
           onClick={() => classroom.archive([task.id])}
-          aria-label={`Borrar ${task.id} de la pizarra`}
+          aria-label={s.removeLabel(task.id)}
         >
-          Borrar
+          {s.remove}
         </button>
       )}
     </article>

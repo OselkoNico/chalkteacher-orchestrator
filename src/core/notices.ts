@@ -1,4 +1,5 @@
 import type { ClassroomState, Task } from './types';
+import { t } from '../i18n';
 
 /**
  * Los avisos de los alumnos que salen en el chat del profesor como tarjetas
@@ -69,13 +70,7 @@ export function resolvedLabel(state: ClassroomState, notice: Notice): string {
 }
 
 /** El título corto de cada clase de aviso. */
-export const NOTICE_TITLES: Record<NoticeKind, string> = {
-  permiso: 'pide permiso',
-  revision: 'ha terminado: para revisar',
-  fallo: 'no pudo terminar',
-  denegado: 'se paró sin el permiso',
-  interrumpida: 'se quedó a medias al cerrar la app',
-};
+export const NOTICE_TITLES: Record<NoticeKind, string> = t.labels.notices;
 
 /** Palabras que deja leer al profesor de cada tarea: un resumen, nunca el registro entero. */
 export const BRIEF_WORDS = 200;

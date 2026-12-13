@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { judgeCommand, splitCommand } from './blacklist';
 import type { PermissionRequest } from './permissions';
+import { t } from '../i18n';
 
 /**
  * Cuánto pregunta la app antes de dejar hacer algo a un alumno. Encima de la
@@ -19,19 +20,9 @@ import type { PermissionRequest } from './permissions';
 export const PermissionLevelSchema = z.enum(['estricto', 'smart', 'confiado']);
 export type PermissionLevel = z.infer<typeof PermissionLevelSchema>;
 
-export const LEVEL_LABELS: Record<PermissionLevel, string> = {
-  estricto: 'Estricto',
-  smart: 'Smart',
-  confiado: 'Confiado',
-};
+export const LEVEL_LABELS: Record<PermissionLevel, string> = t.labels.permissionLevels;
 
-export const LEVEL_HELP: Record<PermissionLevel, string> = {
-  estricto: 'Te pregunta todo lo que tenga riesgo, aunque tengas reglas.',
-  smart:
-    'Aprueba solo lo de poco riesgo (instalar lo que el proyecto ya pide, git fetch) y lo que cubren tus reglas. Lo demás te lo pregunta.',
-  confiado:
-    'Aprueba casi todo. Sigue preguntando borrar carpetas, órdenes encadenadas, cambiar un archivo de otra tarea y pasarse del presupuesto.',
-};
+export const LEVEL_HELP: Record<PermissionLevel, string> = t.labels.permissionHelp;
 
 const KeySchema = z.string().min(1).max(400);
 

@@ -11,6 +11,9 @@ import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
 import styles from './ProjectPanel.module.css';
+import { t } from '../i18n';
+
+const s = t.projectPanel;
 
 interface Props {
   state: ClassroomState;
@@ -117,16 +120,16 @@ export function ProjectPanel({
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     {
       id: 'revisar',
-      label: 'Revisar',
+      label: s.tabs.review,
       badge: review.length + asking.length + state.permissions.proposals.length,
     },
-    { id: 'proyecto', label: 'Proyecto' },
-    { id: 'historial', label: 'Historial' },
+    { id: 'proyecto', label: s.tabs.project },
+    { id: 'historial', label: s.tabs.history },
   ];
 
   return (
-    <aside className={styles.panel} aria-label="Proyecto">
-      <div className={styles.tabs} role="tablist" aria-label="Panel del proyecto">
+    <aside className={styles.panel} aria-label={s.label}>
+      <div className={styles.tabs} role="tablist" aria-label={s.tabsLabel}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -170,8 +173,8 @@ export function ProjectPanel({
             ))}
             {policy && <RuleProposals policy={state.permissions} handlers={policy} />}
             {asking.length > 0 && (
-              <section aria-label="Permisos" data-testid="panel-permisos">
-                <h3 className={styles.heading}>Piden permiso</h3>
+              <section aria-label={s.permissions} data-testid="panel-permisos">
+                <h3 className={styles.heading}>{s.asking}</h3>
                 {asking.map((task) => (
                   <div key={task.id} className={styles.asking}>
                     <p className={styles.askingHead}>
@@ -186,8 +189,8 @@ export function ProjectPanel({
                 ))}
               </section>
             )}
-            <section aria-label="Para revisar" data-testid="panel-revision">
-              {review.length === 0 && <p className={styles.empty}>Nada pendiente de revisar.</p>}
+            <section aria-label={s.toReview} data-testid="panel-revision">
+              {review.length === 0 && <p className={styles.empty}>{s.nothingToReview}</p>}
               {review.map((task) => (
                 <ReviewItem
                   key={task.id}
@@ -200,9 +203,9 @@ export function ProjectPanel({
                 />
               ))}
             </section>
-            <section aria-label="En marcha">
-              <h3 className={styles.heading}>En marcha</h3>
-              {running.length === 0 && <p className={styles.empty}>Nadie trabajando.</p>}
+            <section aria-label={s.running}>
+              <h3 className={styles.heading}>{s.running}</h3>
+              {running.length === 0 && <p className={styles.empty}>{s.nobodyWorking}</p>}
               {running.map((task) => (
                 <TaskBlock key={task.id} task={task} state={state} />
               ))}
@@ -214,21 +217,15 @@ export function ProjectPanel({
           <PermissionSettings policy={state.permissions} handlers={policy} />
         )}
         {tab === 'proyecto' && (
-          <section aria-label="Archivos del proyecto">
+          <section aria-label={s.filesLabel}>
             <h3 className={styles.heading}>
-              Archivos
+              {s.files}
               {real.repoFiles && ` · ${real.repoFiles.total}`}
             </h3>
-            {real.available && !real.repo && (
-              <p className={styles.empty}>
-                Elige el proyecto junto al profesor para ver sus archivos.
-              </p>
-            )}
+            {real.available && !real.repo && <p className={styles.empty}>{s.chooseProject}</p>}
             {files.length === 0 ? (
               <p className={styles.empty}>
-                {selected && real.repoFiles
-                  ? 'No ha tocado ningún archivo.'
-                  : 'Ningún archivo en uso.'}
+                {selected && real.repoFiles ? s.noFilesTouched : s.noFilesInUse}
               </p>
             ) : (
               <ul className={styles.files} data-testid="archivos-proyecto">
@@ -245,8 +242,8 @@ export function ProjectPanel({
                           className={styles.pathButton}
                           title={
                             file.taskId
-                              ? `Ver ${file.path} con los cambios de ${file.taskId}`
-                              : `Abrir ${file.path}`
+                              ? s.viewWithChanges(file.path, file.taskId)
+                              : s.open(file.path)
                           }
                           aria-current={open ? 'true' : undefined}
                           onClick={() =>
@@ -269,8 +266,8 @@ export function ProjectPanel({
                           data-testid={`marca-${file.path}`}
                           title={
                             file.touchingTask?.delivered
-                              ? `${file.touchingAgent.name} lo cambió en ${file.touchingTask.id}: sin aprobar todavía. Otro alumno que lo toque te avisará.`
-                              : `Lo está tocando ${file.touchingAgent.name}${file.touchingTask ? ` en ${file.touchingTask.id}` : ''}`
+                              ? s.changedUnapproved(file.touchingAgent.name, file.touchingTask.id)
+                              : s.touching(file.touchingAgent.name, file.touchingTask?.id ?? null)
                           }
                         >
                           ✎ <Avatar animal={file.touchingAgent.animal} size={16} />
@@ -279,20 +276,17 @@ export function ProjectPanel({
                       ) : file.taskId ? (
                         <span
                           className={styles.changed}
-                          title={`Cambiado en ${file.owner ?? file.taskId}`}
+                          title={s.changedIn(file.owner ?? file.taskId)}
                         >
                           ± {file.taskId}
                         </span>
                       ) : file.modified ? (
-                        <span
-                          className={styles.modified}
-                          title="Con cambios sin confirmar en tu copia"
-                        >
+                        <span className={styles.modified} title={s.modified}>
                           M
                         </span>
                       ) : (
                         file.changed && (
-                          <span className={styles.changed} title="Cambiado">
+                          <span className={styles.changed} title={s.changed}>
                             ✓
                           </span>
                         )
@@ -302,19 +296,14 @@ export function ProjectPanel({
                 })}
               </ul>
             )}
-            {hidden > 0 && <p className={styles.empty}>Y {hidden} más que no caben en la lista.</p>}
-            {real.available && real.repo && (
-              <p className={styles.empty}>
-                Cada tarea trabaja en su propia rama y carpeta; tu copia de trabajo no se toca. Al
-                aprobar, se confirma en esa rama y la fusionas tú.
-              </p>
-            )}
+            {hidden > 0 && <p className={styles.empty}>{s.more(hidden)}</p>}
+            {real.available && real.repo && <p className={styles.empty}>{s.branchNote}</p>}
           </section>
         )}
 
         {tab === 'historial' && (
-          <section aria-label="Historial">
-            <h3 className={styles.heading}>Toda la clase</h3>
+          <section aria-label={s.history}>
+            <h3 className={styles.heading}>{s.wholeClass}</h3>
             <ActionLog log={showAllLog ? state.log : state.log.slice(-RECENT_LOG)} />
             {state.log.length > RECENT_LOG && (
               <button
@@ -322,7 +311,7 @@ export function ProjectPanel({
                 className={styles.more}
                 onClick={() => setShowAllLog((v) => !v)}
               >
-                {showAllLog ? 'Ver solo lo último' : `Ver todo (${state.log.length})`}
+                {showAllLog ? s.showRecent : s.showAll(state.log.length)}
               </button>
             )}
           </section>
@@ -350,13 +339,13 @@ function TaskBlock({
         {task.title}
       </header>
       {task.request && (
-        <blockquote className={styles.request} title="Tus palabras, tal cual le llegan al alumno">
+        <blockquote className={styles.request} title={s.requestHint}>
           {task.request}
         </blockquote>
       )}
       {task.description && <p className={styles.description}>{task.description}</p>}
-      {task.doneWhen && <p className={styles.description}>Terminada cuando: {task.doneWhen}</p>}
-      {task.limits && <p className={styles.description}>Límites: {task.limits}</p>}
+      {task.doneWhen && <p className={styles.description}>{s.doneWhen(task.doneWhen)}</p>}
+      {task.limits && <p className={styles.description}>{s.limits(task.limits)}</p>}
       {task.branch && <p className={styles.branch}>{task.branch}</p>}
       <ul className={styles.diff}>
         {task.files.map((path) => (
@@ -370,7 +359,7 @@ function TaskBlock({
       )}
       {phase && (
         <p className={styles.phase} data-testid={`fase-${task.id}`}>
-          {agent?.name ?? 'El alumno'} está {PHASE_LABELS[phase]}
+          {s.isDoing(agent?.name, PHASE_LABELS[phase])}
         </p>
       )}
       {children}
@@ -414,7 +403,7 @@ function ReviewItem({
         <summary className={styles.reviewHead}>
           {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
           {task.title}
-          <span className={styles.tag}>en revisión</span>
+          <span className={styles.tag}>{s.inReview}</span>
         </summary>
         <div className={styles.task}>
           {agent && (
@@ -422,32 +411,23 @@ function ReviewItem({
               {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
             </p>
           )}
-          {onlyReport && (
-            <p className={styles.description}>
-              Informe sin cambios en archivos: no hay nada que confirmar.
-            </p>
-          )}
+          {onlyReport && <p className={styles.description}>{s.onlyReport}</p>}
           {checks && (
             <p
               className={styles.checks}
               data-tone={checks.tone}
               data-testid={`pruebas-${task.id}`}
-              title="Lo que ejecutó de verdad en su terminal, no lo que dice en su resumen"
+              title={s.checksHint}
             >
               {checks.text}
             </p>
           )}
           {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
           {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
-          {task.denied && (
-            <p className={styles.description}>
-              Se le denegó: {task.denied}. Siguió sin ello; mira si le ha faltado algo.
-            </p>
-          )}
+          {task.denied && <p className={styles.description}>{s.deniedCheck(task.denied)}</p>}
           {guardFiles.length > 0 && (
             <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
-              Ojo: toca la lista negra o los permisos ({guardFiles.join(', ')}). Revísalo con lupa
-              antes de fusionar: es lo que frena a los alumnos.
+              {s.touchesGuard(guardFiles.join(', '))}
             </p>
           )}
           <ul className={styles.diff}>
@@ -461,19 +441,21 @@ function ReviewItem({
           </ul>
           {task.usage && (
             <p className={styles.usage}>
-              {formatTokens(task.usage.inputTokens + task.usage.cachedTokens)} tokens de entrada (
-              {formatTokens(task.usage.cachedTokens)} en caché) ·{' '}
-              {formatTokens(task.usage.outputTokens)} de salida
-              {task.usage.costUsd !== null && ` · ~${task.usage.costUsd.toFixed(2)} $ estimado`}
+              {s.tokens(
+                formatTokens(task.usage.inputTokens + task.usage.cachedTokens),
+                formatTokens(task.usage.cachedTokens),
+                formatTokens(task.usage.outputTokens),
+              )}
+              {task.usage.costUsd !== null && s.estimatedCost(task.usage.costUsd.toFixed(2))}
             </p>
           )}
-          {patch !== null && <pre className={styles.patch}>{patch || 'Sin cambios.'}</pre>}
+          {patch !== null && <pre className={styles.patch}>{patch || s.noChanges}</pre>}
         </div>
       </details>
       {error && <p className={styles.error}>{error}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.approve} onClick={() => onApprove(task.id)}>
-          {onlyReport ? 'Aprobar' : 'Aprobar y confirmar'}
+          {onlyReport ? s.approve : s.approveAndCommit}
         </button>
         {!onlyReport && (
           <button
@@ -484,7 +466,7 @@ function ReviewItem({
               else void real.patch(task.id).then(setPatch);
             }}
           >
-            {patch === null ? 'Ver cambios' : 'Ocultar cambios'}
+            {patch === null ? s.showChanges : s.hideChanges}
           </button>
         )}
         {onRequestChanges && agent && (
@@ -494,17 +476,17 @@ function ReviewItem({
             aria-expanded={asking}
             onClick={() => setAsking((a) => !a)}
           >
-            Pedir cambios
+            {s.requestChanges}
           </button>
         )}
         {onDiscard && (
           <button
             type="button"
             className={styles.more}
-            title="Se borran su carpeta y su rama: lo que hizo se pierde"
+            title={s.discardHint}
             onClick={() => onDiscard(task.id)}
           >
-            Descartar
+            {s.discard}
           </button>
         )}
       </div>
@@ -524,12 +506,12 @@ function ReviewItem({
             value={feedback}
             maxLength={2000}
             rows={3}
-            placeholder={`Qué tiene que cambiar ${agent.name}, p. ej. «el botón va a la derecha y faltan pruebas»`}
-            aria-label={`Cambios para ${agent.name}`}
+            placeholder={s.feedbackPlaceholder(agent.name)}
+            aria-label={s.feedbackLabel(agent.name)}
             onChange={(event) => setFeedback(event.target.value)}
           />
           <button type="submit" className={styles.approve} disabled={!feedback.trim()}>
-            Devolver a {agent.name}
+            {s.sendBack(agent.name)}
           </button>
         </form>
       )}
@@ -550,33 +532,31 @@ function ApprovalNotice({
   return (
     <div className={styles.approved} role="status" data-testid={`aprobada-${approval.taskId}`}>
       <p className={styles.approvedHead}>
-        ✓ <strong>{approval.taskId}</strong> {task?.title ?? ''} aprobada
+        ✓ <strong>{approval.taskId}</strong> {task?.title ?? ''} {s.approved}
       </p>
       {approval.commit ? (
         <>
           <p className={styles.description}>
-            Confirmada en la rama <code>{approval.branch}</code> (commit{' '}
-            <code>{approval.commit}</code>). Tu copia de trabajo no ha cambiado: falta fusionarla
+            {s.committedIn} <code>{approval.branch}</code> ({s.commit}{' '}
+            <code>{approval.commit}</code>). {s.notMergedYet}
             {approval.base ? (
               <>
                 {' '}
-                con <code>{approval.base}</code>
+                {s.with} <code>{approval.base}</code>
               </>
             ) : null}
             .
           </p>
           <pre className={styles.command}>git merge {approval.branch}</pre>
           <p className={styles.description}>
-            O súbela y abre una PR: <code>git push -u origin {approval.branch}</code>
+            {s.orPush} <code>git push -u origin {approval.branch}</code>
           </p>
         </>
       ) : (
-        <p className={styles.description}>
-          Era un informe sin cambios en archivos: no había nada que confirmar ni fusionar.
-        </p>
+        <p className={styles.description}>{s.reportOnly}</p>
       )}
       <button type="button" className={styles.more} onClick={onClose}>
-        Entendido
+        {s.gotIt}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BudgetSchema, EffortSchema, type Budget, type Effort, type Task } from './types';
+import { t } from '../i18n';
 
 /** Las IAs con alumnos reales (las mismas que REAL_PROVIDERS en live.ts, sin importarlo para no hacer un ciclo). */
 type RealProvider = 'codex' | 'claude';
@@ -41,17 +42,9 @@ export type LevelTable = z.infer<typeof LevelTableSchema>;
 
 export const LEVELS: readonly Budget[] = BudgetSchema.options;
 
-export const LEVEL_WORDS: Record<Budget, string> = {
-  bajo: 'Bajo',
-  medio: 'Medio',
-  alto: 'Alto',
-};
+export const LEVEL_WORDS: Record<Budget, string> = t.labels.levels;
 
-export const EFFORT_WORDS: Record<Effort, string> = {
-  baja: 'bajo',
-  media: 'medio',
-  alta: 'alto',
-};
+export const EFFORT_WORDS: Record<Effort, string> = t.labels.efforts;
 
 /**
  * De serie, cada nivel usa el modelo de tu CLI y solo cambia el esfuerzo:

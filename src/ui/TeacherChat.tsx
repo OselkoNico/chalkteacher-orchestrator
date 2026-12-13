@@ -8,11 +8,14 @@ import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
 import { NoticeCard, type NoticeHandlers } from './NoticeCard';
 import styles from './TeacherChat.module.css';
+import { t } from '../i18n';
 
-const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+const s = t.teacherChat;
+
+const timeFormat = new Intl.DateTimeFormat(t.locale, { hour: '2-digit', minute: '2-digit' });
 
 /** Lo que se contesta con código, sin gastar tokens. */
-const SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?'];
+const SUGGESTIONS = s.suggestions;
 
 interface Props {
   chat: ChatMessage[];
@@ -44,10 +47,10 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices }: Props
   }, [chat.length, teacher.thinking]);
 
   return (
-    <section className={styles.chat} aria-label="Chat con el profesor">
+    <section className={styles.chat} aria-label={s.label}>
       {!ready && (
         <p className={styles.agentBar} data-testid="sin-profesor">
-          Elige el proyecto en la barra lateral para contratar a su profesor.
+          {s.noProject}
         </p>
       )}
       <ol
@@ -98,18 +101,15 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices }: Props
             </span>
             <div className={styles.bubble}>
               <p className={`${styles.text} ${styles.thinking}`}>
-                Pensando…{teacher.activity ? ` ${teacher.activity}` : ''}
+                {s.thinking}
+                {teacher.activity ? ` ${teacher.activity}` : ''}
               </p>
             </div>
           </li>
         )}
       </ol>
 
-      <Composer
-        label="Mensaje para el profesor"
-        placeholder={`Cuéntale al ${title} qué quieres hacer y preparáis la ficha juntos…`}
-        onSend={onSend}
-      >
+      <Composer label={s.composerLabel} placeholder={s.composerPlaceholder(title)} onSend={onSend}>
         {ready && teacher.ficha ? (
           <FichaCard
             ficha={teacher.ficha}
@@ -157,22 +157,22 @@ function FichaCard({
   const rows: [string, string][] = [
     ...(request
       ? [
-          [
-            'Tu petición, literal',
-            request.length > 280 ? `${request.slice(0, 280)}…` : request,
-          ] as [string, string],
+          [s.rows.request, request.length > 280 ? `${request.slice(0, 280)}…` : request] as [
+            string,
+            string,
+          ],
         ]
       : []),
-    ['Qué hay que hacer', ficha.description],
-    ['Terminada cuando', ficha.doneWhen],
-    ['Para', `${who}${ficha.zone ? `, zona «${ficha.zone}»` : ''}`],
-    ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
-    ['Límites', ficha.limits || 'ninguno'],
-    ['Nivel', `${plan}${long ? ' · tarea larga, con ficha para retomarla' : ''}`],
+    [s.rows.what, ficha.description],
+    [s.rows.doneWhen, ficha.doneWhen],
+    [s.rows.for, `${who}${ficha.zone ? s.zone(ficha.zone) : ''}`],
+    [s.rows.files, ficha.files?.join(', ') ?? s.anyFiles],
+    [s.rows.limits, ficha.limits || s.noLimits],
+    [s.rows.level, `${plan}${long ? s.longTask : ''}`],
     ...(ficha.dependsOn.length > 0
-      ? [['Espera a', ficha.dependsOn.join(', ')] as [string, string]]
+      ? [[s.rows.waitsFor, ficha.dependsOn.join(', ')] as [string, string]]
       : []),
-    ['Destino', destinationLabel(ficha)],
+    [s.rows.destination, destinationLabel(ficha)],
   ];
   return (
     <div
@@ -180,8 +180,8 @@ function FichaCard({
       data-testid="ficha"
     >
       <div className={styles.fichaHead}>
-        <strong>{ficha.title || 'Ficha sin título'}</strong>
-        <span>{ready ? 'lista para apuntar' : 'en preparación'}</span>
+        <strong>{ficha.title || s.untitled}</strong>
+        <span>{ready ? s.ready : s.drafting}</span>
       </div>
       {ready && (
         <dl className={styles.fichaRows}>
@@ -200,7 +200,7 @@ function FichaCard({
           </button>
         )}
         <button type="button" onClick={onCancel}>
-          Cancelar
+          {s.cancel}
         </button>
       </div>
     </div>
@@ -208,15 +208,14 @@ function FichaCard({
 }
 
 function destinationLabel(ficha: Ficha): string {
-  if (ficha.destination === 'baul') return 'baúl de ideas (arranca cuando la actives)';
-  if (ficha.destination === 'programada')
-    return `programada: pasa a la pizarra ${programadaLabel(ficha)}`;
-  return 'pizarra (empieza en cuanto haya alguien libre)';
+  if (ficha.destination === 'baul') return s.toIdeas;
+  if (ficha.destination === 'programada') return s.toScheduled(programadaLabel(ficha));
+  return s.toBoard;
 }
 
 /** El botón dice adónde va la ficha. */
 function confirmLabel(ficha: Ficha): string {
-  if (ficha.destination === 'baul') return 'Guardar en el baúl de ideas';
-  if (ficha.destination === 'programada') return `Programar ${programadaLabel(ficha)}`;
-  return 'Apuntar en la pizarra';
+  if (ficha.destination === 'baul') return s.saveToIdeas;
+  if (ficha.destination === 'programada') return s.schedule(programadaLabel(ficha));
+  return s.addToBoard;
 }

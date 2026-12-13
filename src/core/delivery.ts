@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { LiveEvent } from './live';
 import type { Task } from './types';
+import { t } from '../i18n';
 
 /**
  * Entregas más claras, sin gastar tokens: todo se deduce de lo que el CLI del
@@ -26,11 +27,7 @@ export const PHASES = ['explorando', 'implementando', 'comprobando'] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 
-export const PHASE_LABELS: Record<Phase, string> = {
-  explorando: 'explorando',
-  implementando: 'implementando',
-  comprobando: 'comprobando',
-};
+export const PHASE_LABELS: Record<Phase, string> = t.labels.phases;
 
 /** Ejecutores de pruebas conocidos, como primera palabra de la orden. */
 const TEST_RUNNERS =

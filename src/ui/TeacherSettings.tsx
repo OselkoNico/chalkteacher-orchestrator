@@ -13,15 +13,18 @@ import type { Effort } from '../core/types';
 import type { Teacher } from '../useTeacher';
 import { Avatar } from './Avatar';
 import styles from './TeacherSettings.module.css';
+import { t } from '../i18n';
+
+const s = t.teacherSettings;
 
 const PROVIDERS: { id: TeacherConfig['provider']; name: string }[] = [
   { id: 'claude', name: 'Claude Code' },
   { id: 'codex', name: 'Codex' },
 ];
 const EFFORTS: { id: Effort; name: string }[] = [
-  { id: 'baja', name: 'Bajo' },
-  { id: 'media', name: 'Medio' },
-  { id: 'alta', name: 'Alto' },
+  { id: 'baja', name: s.efforts.baja },
+  { id: 'media', name: s.efforts.media },
+  { id: 'alta', name: s.efforts.alta },
 ];
 
 interface Props {
@@ -65,24 +68,16 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
   }
 
   return (
-    <section
-      className={styles.page}
-      aria-label="Ajustes del profesor"
-      data-testid="ajustes-profesor"
-    >
+    <section className={styles.page} aria-label={s.label} data-testid="ajustes-profesor">
       <div className={styles.box}>
-        <p className={styles.kicker}>Eres el director de la escuela</p>
+        <p className={styles.kicker}>{s.kicker}</p>
         <h3 className={styles.title}>
-          {current ? `Ajustes del ${teacherTitle(current)}` : `Contrata al profesor de ${project}`}
+          {current ? s.titleSettings(teacherTitle(current)) : s.titleHire(project)}
         </h3>
-        <p className={styles.lead}>
-          Cada proyecto tiene su profesor. Lee el proyecto, prepara contigo cada tarea y la apunta
-          en la pizarra; los alumnos la hacen. Usa tu suscripción con el CLI oficial y solo puede
-          leer el repositorio.
-        </p>
+        <p className={styles.lead}>{s.lead}</p>
 
         <fieldset className={styles.animals}>
-          <legend>{current ? 'Profesor (puedes cambiarlo por otro libre)' : 'Candidatos'}</legend>
+          <legend>{current ? s.teacherLegend : s.candidates}</legend>
           {hireable.map((h) => (
             <button
               key={h.id}
@@ -98,9 +93,9 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
 
         <div className={styles.row}>
           <label>
-            IA
+            {s.ai}
             <select
-              aria-label="IA del profesor"
+              aria-label={s.aiLabel}
               value={draft.provider}
               onChange={(e) => pickProvider(e.target.value as TeacherConfig['provider'])}
             >
@@ -112,9 +107,9 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
             </select>
           </label>
           <label>
-            Modelo
+            {s.model}
             <select
-              aria-label="Modelo del profesor"
+              aria-label={s.modelLabel}
               value={draft.model}
               onChange={(e) => setDraft({ ...draft, model: e.target.value })}
             >
@@ -126,9 +121,9 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
             </select>
           </label>
           <label>
-            Esfuerzo
+            {s.effort}
             <select
-              aria-label="Esfuerzo del profesor"
+              aria-label={s.effortLabel}
               value={draft.effort}
               onChange={(e) => setDraft({ ...draft, effort: e.target.value as Effort })}
             >
@@ -140,20 +135,16 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
             </select>
           </label>
         </div>
-        <p className={styles.note}>
-          Para planificar conviene un modelo potente: los alumnos ejecutan con modelos más baratos.
-        </p>
+        <p className={styles.note}>{s.modelNote}</p>
 
         {otherAnimal && (
           <p className={styles.warning} role="status" data-testid="aviso-profesor">
-            El Profesor {animalName(draft.animal)} sustituirá al {teacherTitle(current)} en{' '}
-            {project}: el chat empieza de nuevo con su saludo. La memoria del proyecto se queda.
+            {s.replaces(animalName(draft.animal), teacherTitle(current), project)}
           </p>
         )}
         {otherAi && (
           <p className={styles.warning} role="status" data-testid="aviso-ia">
-            Al cambiar de IA, la conversación en curso empieza de nuevo. Sus recuerdos no se
-            pierden: los guarda Chalkteacher y se los da a la nueva IA al empezar.
+            {s.otherAi}
           </p>
         )}
 
@@ -167,7 +158,7 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
               onClose();
             }}
           >
-            {current ? 'Guardar cambios' : `Contratar al Profesor ${animalName(draft.animal)}`}
+            {current ? s.saveChanges : s.hire(animalName(draft.animal))}
           </button>
         </div>
 
@@ -219,20 +210,12 @@ function MemoryEditor({ teacher, project }: { teacher: Teacher; project: string 
 
   return (
     <div className={styles.memoryBox} data-testid="memoria-profesor">
-      <h4>Memoria</h4>
-      <p className={styles.note}>
-        El profesor la recibe al empezar cada conversación. Apunta él solo lo que le pidas recordar
-        o lo que dejes claro; aquí puedes ordenarla. Tiene tope porque se paga en cada sesión: si se
-        llena, te avisa y no borra nada.
-      </p>
-      {field(
-        'general',
-        'Cómo trabajas (todos los proyectos)',
-        '- Prefiero tareas pequeñas y que me pregunte antes de tocar el diseño',
-      )}
-      {field('proyecto', `De este proyecto (${project})`, '- Las pruebas se pasan con npm test')}
+      <h4>{s.memory}</h4>
+      <p className={styles.note}>{s.memoryNote}</p>
+      {field('general', s.memoryGeneral, s.memoryGeneralHint)}
+      {field('proyecto', s.memoryProject(project), s.memoryProjectHint)}
       <div className={styles.actions}>
-        {saved && <span className={styles.note}>Guardada.</span>}
+        {saved && <span className={styles.note}>{s.memorySaved}</span>}
         <button
           type="button"
           disabled={!dirty}
@@ -240,7 +223,7 @@ function MemoryEditor({ teacher, project }: { teacher: Teacher; project: string 
             void teacher.setMemory(draft).then(setSaved);
           }}
         >
-          Guardar memoria
+          {s.saveMemory}
         </button>
       </div>
     </div>

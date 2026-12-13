@@ -2,6 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { hasChanges, type FileReadResult } from '../core/files';
 import type { RealAgents } from '../useRealAgents';
 import styles from './FileView.module.css';
+import { t } from '../i18n';
+
+const s = t.fileView;
 
 /** El editor se descarga la primera vez que abres un archivo: la app arranca igual de rápido. */
 const CodeEditor = lazy(() => import('./CodeEditor').then((m) => ({ default: m.CodeEditor })));
@@ -98,7 +101,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
       return false;
     }
     setLoaded({ ...text, content: draft, version: result.version });
-    setNotice({ error: false, text: 'Guardado.' });
+    setNotice({ error: false, text: s.saved });
     return true;
   }
 
@@ -107,16 +110,10 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
     else onClose();
   }
 
-  const where = file.taskId
-    ? `Carpeta de ${file.taskId}${file.owner ? ` · ${file.owner}` : ''}`
-    : 'Tu copia de trabajo';
+  const where = file.taskId ? s.taskFolder(file.taskId, file.owner ?? null) : s.workingCopy;
 
   return (
-    <section
-      className={styles.view}
-      aria-label={`Archivo ${file.path}`}
-      data-testid="vista-archivo"
-    >
+    <section className={styles.view} aria-label={s.label(file.path)} data-testid="vista-archivo">
       <header className={styles.head}>
         <div className={styles.title}>
           <h2 className={styles.path} title={file.path}>
@@ -126,30 +123,30 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
           <span className={styles.meta}>
             {where}
             {text && changed && (
-              <span className={styles.tag}>{text.original === null ? 'nuevo' : 'con cambios'}</span>
+              <span className={styles.tag}>{text.original === null ? s.isNew : s.changed}</span>
             )}
-            {dirty && <span className={styles.unsaved}>sin guardar</span>}
-            {readOnly && <span className={styles.tag}>solo lectura</span>}
+            {dirty && <span className={styles.unsaved}>{s.unsaved}</span>}
+            {readOnly && <span className={styles.tag}>{s.readOnly}</span>}
           </span>
         </div>
 
         <div className={styles.tools}>
           {text && text.original !== null && changed && (
-            <div className={styles.modes} role="group" aria-label="Cómo ver el archivo">
+            <div className={styles.modes} role="group" aria-label={s.modesLabel}>
               <button
                 type="button"
                 aria-pressed={mode === 'editar'}
                 onClick={() => setMode('editar')}
               >
-                Editar
+                {s.edit}
               </button>
               <button
                 type="button"
                 aria-pressed={mode === 'cambios'}
                 onClick={() => setMode('cambios')}
-                title="Lo cambiado respecto al último commit"
+                title={s.changesHint}
               >
-                Cambios
+                {s.changes}
               </button>
             </div>
           )}
@@ -159,9 +156,9 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
               className={styles.primary}
               disabled={!dirty || saving}
               onClick={() => void save()}
-              title="Guardar (⌘S)"
+              title={s.saveHint}
             >
-              {saving ? 'Guardando…' : 'Guardar'}
+              {saving ? s.saving : s.save}
             </button>
           )}
           {file.taskId === null && !missing && (
@@ -169,8 +166,8 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
               type="button"
               className={styles.icon}
               onClick={() => openFile(file.path)}
-              aria-label="Abrir en tu editor de código"
-              title="Abrir en tu editor de código (el que elegiste en Ajustes de la escuela)"
+              aria-label={s.openInEditor}
+              title={s.openInEditorHint}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
@@ -182,10 +179,8 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
             className={styles.icon}
             aria-pressed={split}
             onClick={onToggleSplit}
-            aria-label={split ? 'Ver solo el archivo' : 'Dividir en dos columnas'}
-            title={
-              split ? 'Ver solo el archivo' : 'Dividir: el chat a un lado y el archivo al otro'
-            }
+            aria-label={split ? s.onlyFile : s.split}
+            title={split ? s.onlyFile : s.splitHint}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -196,8 +191,8 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
             type="button"
             className={styles.icon}
             onClick={close}
-            aria-label="Cerrar el archivo"
-            title="Cerrar el archivo"
+            aria-label={s.close}
+            title={s.close}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M6 6l12 12M18 6 6 18" />
@@ -208,19 +203,19 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
 
       {closing && (
         <div className={styles.bar} role="alert" data-testid="cerrar-sin-guardar">
-          <span>Tienes cambios sin guardar en {basename(file.path)}.</span>
+          <span>{s.unsavedChanges(basename(file.path))}</span>
           <button
             type="button"
             className={styles.primary}
             onClick={() => void save().then((ok) => ok && onClose())}
           >
-            Guardar y cerrar
+            {s.saveAndClose}
           </button>
           <button type="button" onClick={onClose}>
-            Descartar
+            {s.discard}
           </button>
           <button type="button" onClick={() => setClosing(false)}>
-            Seguir editando
+            {s.keepEditing}
           </button>
         </div>
       )}
@@ -234,7 +229,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
           {notice.text}
           {notice.error && (
             <button type="button" onClick={reload}>
-              Recargar del disco
+              {s.reload}
             </button>
           )}
         </p>
@@ -242,18 +237,18 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
 
       <div className={styles.body}>
         {loaded === null ? (
-          <p className={styles.empty}>Abriendo…</p>
+          <p className={styles.empty}>{s.opening}</p>
         ) : loaded.kind === 'no_editable' ? (
           <div className={styles.empty}>
             <p>{loaded.reason}</p>
             {file.taskId === null && !missing && (
               <button type="button" onClick={() => openFile(file.path)}>
-                Abrir en tu editor
+                {s.openInYourEditor}
               </button>
             )}
           </div>
         ) : (
-          <Suspense fallback={<p className={styles.empty}>Abriendo…</p>}>
+          <Suspense fallback={<p className={styles.empty}>{s.opening}</p>}>
             <CodeEditor
               key={`${key}:${generation}`}
               path={file.path}
