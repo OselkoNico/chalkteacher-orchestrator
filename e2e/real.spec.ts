@@ -641,3 +641,35 @@ test('la terminal va en su pestaña del panel, con el chat a la vista', async ({
     .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
     .toContainEqual({ terminal: 'profesor' });
 });
+
+test('puerta de decisión: propone su plan, lo ves en el chat y al seguir lo hace', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('modo', 'plan'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Quiero que el login funcione con Enter');
+  await input.press('Enter');
+  const ficha = page.getByTestId('ficha');
+  await expect(ficha).toContainText('lista para apuntar');
+  await expect(ficha).toContainText('Puertano, empieza directamente');
+  await ficha.getByLabel('Que proponga su plan antes de tocar nada').check();
+  await expect(ficha).toContainText('Puertapropone su plan y espera a que decidas');
+  await page.getByRole('button', { name: 'Apuntar en la pizarra' }).click();
+
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  await expect.poll(async () => (await calls()).length).toBe(1);
+  expect(((await calls())[0] as { prompt: string }).prompt).toContain('PLAN LISTO');
+
+  const card = page.getByTestId('chat').getByTestId('aviso-T1');
+  await expect(card).toContainText('propone su plan');
+  await expect(card).toContainText('Escuchar Enter en el formulario de login');
+  await card.getByRole('button', { name: 'Seguir' }).click();
+  await expect.poll(async () => (await calls()).length).toBe(2);
+  expect((await calls())[1]).toMatchObject({
+    taskId: 'T1',
+    resume: { sessionId: 'sesion-abc-123', permission: { tool: 'Plan' } },
+  });
+  await expect(page.getByTestId('revision-T1')).toContainText('src/login.ts');
+});

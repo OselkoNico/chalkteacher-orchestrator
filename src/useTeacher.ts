@@ -195,6 +195,11 @@ export function useTeacher(
     [bridge],
   );
 
+  /** Que proponga su plan antes de tocar nada (o que no): lo decides tú en la ficha. */
+  const toggleGate = useCallback(() => {
+    setFicha((current) => (current ? { ...current, gate: !current.gate } : current));
+  }, []);
+
   const cancel = useCallback(() => {
     if (thinking) void bridge?.stopTeacher();
     forget();
@@ -321,6 +326,7 @@ export function useTeacher(
     ask,
     confirm,
     cancel,
+    toggleGate,
     forget,
     retired,
   };

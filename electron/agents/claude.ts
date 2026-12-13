@@ -1,7 +1,7 @@
 import type { LiveEvent } from '../../src/core/live';
 import type { Effort, Usage } from '../../src/core/types';
 import { claudeRateLimit } from '../../src/core/limits';
-import type { PermissionRequest } from '../../src/core/permissions';
+import { GATE_TOOL, type PermissionRequest } from '../../src/core/permissions';
 import { describeCommand } from '../../src/core/blacklist';
 import { BUDGET_TOOL } from '../../src/core/live';
 import {
@@ -40,7 +40,12 @@ const DISALLOWED = ['Bash(git commit *)', 'Bash(git push *)', 'Bash(git checkout
 
 /** Cómo se le concede a Claude Code lo que pidió: la orden exacta, nunca un comodín. */
 export function claudeAllowRule(permission: PermissionRequest): string | null {
-  if (!/^[A-Z]\w*$/.test(permission.tool) || permission.tool === BUDGET_TOOL) return null;
+  if (
+    !/^[A-Z]\w*$/.test(permission.tool) ||
+    permission.tool === BUDGET_TOOL ||
+    permission.tool === GATE_TOOL
+  )
+    return null;
   if (permission.command.includes(',') || /[()]/.test(permission.command)) return null;
   return permission.tool === 'Bash' ? `Bash(${permission.command})` : permission.tool;
 }

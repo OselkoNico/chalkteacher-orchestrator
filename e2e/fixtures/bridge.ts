@@ -176,6 +176,18 @@ export async function mockBridge(page: Page) {
               ok: true,
               // En modo permiso, el primer turno se para a pedir «npm install zod»
               // (o la orden que diga la prueba).
+              // En modo plan, el primer turno se para en la puerta de decisión con su plan.
+              ...(localStorage.getItem('modo') === 'plan' && calls.length === 1
+                ? {
+                    sessionId: 'sesion-abc-123',
+                    permission: {
+                      tool: 'Plan',
+                      command: 'Seguir con el plan que propone',
+                      reason: 'Ha propuesto su plan.',
+                      what: 'Seguir con el plan que propone',
+                    },
+                  }
+                : {}),
               ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
                 ? {
                     sessionId: 'sesion-abc-123',
@@ -186,7 +198,10 @@ export async function mockBridge(page: Page) {
                     },
                   }
                 : {}),
-              summary: 'He arreglado el login con Enter.',
+              summary:
+                localStorage.getItem('modo') === 'plan' && calls.length === 1
+                  ? '1. Escuchar Enter en el formulario de login.'
+                  : 'He arreglado el login con Enter.',
               error: null,
               usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
               files: [{ path: 'src/login.ts', added: 4, removed: 1 }],

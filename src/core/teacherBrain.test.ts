@@ -24,6 +24,7 @@ const ficha: Ficha = {
   files: ['./saludo.ts'],
   limits: '',
   budget: 'bajo',
+  gate: false,
   dependsOn: [],
   providerId: 'codex',
   assignedAgentId: null,

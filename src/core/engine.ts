@@ -1,7 +1,7 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider, type FeedItem } from './live';
 import { studentCatalog } from './avatars';
 import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
-import { neverAllowed, PermissionRequestSchema } from './permissions';
+import { GATE_TOOL, neverAllowed, PermissionRequestSchema } from './permissions';
 import {
   acceptProposal,
   autoDecision,
@@ -216,6 +216,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     doneWhen: data.doneWhen ?? '',
     limits: data.limits ?? '',
     budget: data.budget ?? 'medio',
+    gate: data.gate ? 'cerrada' : null,
     providerId: data.providerId,
     assignedAgentId: data.assignedAgentId,
     agentId: null,
@@ -604,6 +605,11 @@ function answerPermission(
     task.permission.state = 'aprobado';
     task.usageBefore = task.usage;
     task.resumes += 1;
+    if (task.permission.tool === GATE_TOOL) {
+      task.gate = 'abierta';
+      addLog(draft, now, 'asignacion', `Apruebas el plan de ${task.id}. Ahora lo hace.`);
+      return;
+    }
     addLog(draft, now, 'asignacion', `Apruebas «${command}» en ${task.id}. Sigue donde lo dejó.`);
     return;
   }

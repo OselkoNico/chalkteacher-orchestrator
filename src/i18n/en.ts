@@ -193,6 +193,23 @@ export const en: Strings = {
     quoted: (title: string) => `"${title}"`,
   },
 
+  gate: {
+    notice: 'proposes a plan',
+    kicker: 'Decision gate',
+    approved: 'Plan approved',
+    title: 'They proposed a plan and are waiting for your decision',
+    go: 'Go ahead',
+    change: 'Change the plan…',
+    stop: 'Stop',
+    changePlaceholder: 'What you want changed in the plan',
+    changeLabel: 'Changes to the plan',
+    send: 'Send',
+    row: 'Gate',
+    rowOn: 'proposes a plan and waits for your decision',
+    rowOff: 'no, starts right away',
+    toggle: 'Propose a plan before touching anything',
+  },
+
   permission: {
     asking: 'Asks for permission',
     approved: 'Permission approved',

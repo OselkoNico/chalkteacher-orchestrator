@@ -193,6 +193,23 @@ export const es = {
     quoted: (title: string) => `«${title}»`,
   },
 
+  gate: {
+    notice: 'propone su plan',
+    kicker: 'Puerta de decisión',
+    approved: 'Plan aprobado',
+    title: 'Ha propuesto su plan y espera a que decidas',
+    go: 'Seguir',
+    change: 'Cambiar el plan…',
+    stop: 'Parar',
+    changePlaceholder: 'Qué quieres que cambie del plan',
+    changeLabel: 'Cambios al plan',
+    send: 'Enviar',
+    row: 'Puerta',
+    rowOn: 'propone su plan y espera a que decidas',
+    rowOff: 'no, empieza directamente',
+    toggle: 'Que proponga su plan antes de tocar nada',
+  },
+
   permission: {
     asking: 'Pide permiso',
     approved: 'Permiso aprobado',
