@@ -41,16 +41,13 @@ export function StudentTranscript({
   onAbandon,
   mode = 'chat',
 }: Props) {
-  // La terminal se abre en la carpeta de su tarea actual o de la última que hizo.
-  const lastTask =
-    agent.currentTaskId ??
-    state.tasks.filter((task) => task.agentId === agent.id && !task.archived).at(-1)?.id ??
-    null;
+  // La terminal solo tiene sentido mientras hace una tarea: se abre en su carpeta.
+  const busyTask = agent.currentTaskId;
   return (
     <section className={styles.transcript} aria-label={s.label(studentName(agent))}>
       <CliBar state={state} agent={agent} real={real} />
-      {mode === 'terminal' && real.available && real.repo ? (
-        <AgentTerminal key={agent.id} id={agent.id} taskId={lastTask} />
+      {mode === 'terminal' && busyTask && real.available && real.repo ? (
+        <AgentTerminal key={agent.id} id={agent.id} taskId={busyTask} />
       ) : (
         <RealSession
           state={state}
