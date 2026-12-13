@@ -21,6 +21,7 @@ import {
 import type { ClassroomState } from './core/types';
 import { literalRequest } from './core/odd';
 import { desktopBridge } from './desktop';
+import { t } from './i18n';
 
 /** Un mensaje del chat tal como lo añade el profesor real. */
 export interface TeacherLine {
@@ -35,7 +36,7 @@ export interface TeacherLine {
 export function hiredGreeting(config: TeacherConfig): TeacherLine {
   return {
     from: 'profesor',
-    text: `¡Gracias por contratarme, director! Soy el ${teacherTitle(config)}. Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.`,
+    text: t.teacherLines.hired(teacherTitle(config)),
   };
 }
 
@@ -190,7 +191,7 @@ export function useTeacher(
   const cancel = useCallback(() => {
     if (thinking) void bridge?.stopTeacher();
     forget();
-    say([{ from: 'profesor', text: 'Vale, olvidamos esa tarea.' }]);
+    say([{ from: 'profesor', text: t.teacherLines.forgotten }]);
   }, [bridge, thinking, forget, say]);
 
   const confirm = useCallback(() => {
@@ -201,7 +202,7 @@ export function useTeacher(
       say([
         {
           from: 'profesor',
-          text: `Todavía no puedo apuntarla: ${result.errors.join('; ')}. Dime qué cambiamos.`,
+          text: t.teacherLines.cannotAdd(result.errors.join('; ')),
         },
       ]);
       return;
@@ -212,10 +213,10 @@ export function useTeacher(
     const title = `«${result.input.title}»`;
     const text =
       ficha.destination === 'baul'
-        ? `Guardada en el baúl de ideas como ${id}: ${title}. Arrancará cuando la actives.`
+        ? t.teacherLines.savedToIdeas(id, title)
         : ficha.destination === 'programada'
-          ? `Programada como ${id}: ${title}. Pasará a la pizarra ${programadaLabel(ficha)}.`
-          : `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`;
+          ? t.teacherLines.scheduled(id, title, programadaLabel(ficha))
+          : t.teacherLines.added(id, title);
     say([{ from: 'profesor', text }]);
   }, [ficha, said, state, send, forget, say]);
 
@@ -249,9 +250,7 @@ export function useTeacher(
       setActivity(null);
       const parsed = TeacherResultSchema.safeParse(raw);
       if (!parsed.success) {
-        say([
-          { from: 'profesor', text: 'No he entendido la respuesta de mi agente. Prueba otra vez.' },
-        ]);
+        say([{ from: 'profesor', text: t.teacherLines.notUnderstood }]);
         return;
       }
       const result = parsed.data;
@@ -262,7 +261,7 @@ export function useTeacher(
       const meta = [
         result.model,
         spent !== null ? `${formatTokens(spent)} tokens` : null,
-        result.remembered.length > 0 ? 'lo apunto en mi memoria' : null,
+        result.remembered.length > 0 ? t.teacherLines.remembered : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -272,7 +271,7 @@ export function useTeacher(
         say([
           {
             from: 'profesor',
-            text: `No he podido pensarlo: ${result.error ?? 'error desconocido'}`,
+            text: t.teacherLines.couldNotThink(result.error),
             meta,
           },
         ]);
@@ -287,7 +286,7 @@ export function useTeacher(
       if (result.memoryFull.length > 0) {
         lines.push({
           from: 'profesor',
-          text: `Mi memoria está llena y no he podido guardar «${result.memoryFull.join('», «')}». Ordénala en los ajustes del profesor (la rueda de su recuadro).`,
+          text: t.teacherLines.memoryFull(result.memoryFull.join('», «')),
         });
       }
       if (result.remembered.length > 0) loadMemory();

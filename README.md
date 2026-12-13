@@ -14,9 +14,9 @@ Everything is real: the students work through the official Claude Code and Codex
 
 ## Screenshots
 
-| The classroom                                                      | The blackboard                                                    | School settings                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
-| ![The classroom, with the teacher's chat](docs/capturas/aula.webp) | ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![Settings: model and effort by level](docs/capturas/ajustes.webp) |
+| The classroom                                                      | The blackboard                                                    | School settings                                                                  |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![The classroom, with the teacher's chat](docs/capturas/aula.webp) | ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![Settings: model and effort by level, and language](docs/capturas/ajustes.webp) |
 
 The screenshots always show the current state: every PR that changes something visible replaces them in `docs/capturas/`, without keeping old versions.
 
@@ -87,6 +87,8 @@ Students do their tasks with the official CLI of their AI, on your computer and 
 | Claude | `claude -p --output-format stream-json --verbose --permission-mode acceptEdits --permission-prompts none --effort … --model … --settings …` | Edit files, run the tests (`npm test`, `npm run`) and look at git. No commits, no pushes. |
 
 **Model and effort by level.** The teacher only picks each task's level (low, medium or high). A table in School settings maps every level, for each AI, to a model and an effort; leave the model empty to use the one your CLI is configured with (the default, so out of the box only the effort changes). The mapping is plain code, no model is asked. The task card shows the level, model and effort before you add it, and a task that has already started keeps what it was launched with, even after a permission, "Request changes" or "Resume", if you edit the table in the meantime.
+
+**Language.** The interface comes in Spanish and English, picked in School settings and remembered on this computer. Every text lives in `src/i18n/` (`es.ts` and `en.ts`, grouped by component); the `Strings` type makes TypeScript flag any text a translation is missing. Changing it reloads the window, so it is locked while students are working. The app's own teacher messages (greeting, task added…) follow the language; what the teacher and students write with their model is still in Spanish.
 
 How a task works:
 
@@ -214,19 +216,19 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 - ~~**Clearer deliveries.** The "another student has this file" marker lasts until you approve or discard their task, not just while they work (in the project panel and in the warning to any student about to touch it, even after restarting the app); in Review, a line with the tests the student actually ran in their terminal and how the last run went (or that they ran none); and each student's phase (exploring, implementing, verifying), inferred from their tools without spending tokens.~~ PR 18.
 - ~~**Demo mode removed.** The app always starts for real, with an empty classroom: no simulated teacher or students, no Simulated/Real switch, no Reset button and no "Add another AI" (it created fake students). Fake students now live only in tests, and classrooms saved with the demo are cleaned up when opened.~~ Branch `chore/quitar-modo-demo`.
 - ~~**Model and effort by level.** The teacher only picks the task level (low, medium or high) and a table you edit in School settings maps it, for each AI, to a model and an effort. The app does the mapping, spending no tokens; the task card shows level, model and effort before it is added, and a started task keeps what it was launched with. Per-task token limits stay for now.~~ PR 24.
+- ~~**Groundwork for languages (i18n), and English.** Every interface text in a Spanish strings file and its English translation, with a language picker in School settings. The README screenshots are in English.~~ PR 29.
 
 ### Up next, in order
 
-1. **Groundwork for languages (i18n).** Move the interface texts out of the components into a Spanish strings file, without translating anything yet, so adding English (or any other language) later is just translating that file.
-2. **A window that never freezes.** Measure with 4 or 5 students at once and, if needed, apply their events in batches. Number events and, if the window reloads, request the state of running tasks without duplicating anything.
-3. **Session history and editable memory** with a size cap.
-4. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
-5. **Chat or terminal per agent.** Decision gates.
-6. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
-7. **See ports, update the AI CLIs and keep the computer awake.**
-8. **Automations and cron.**
-9. **Built-in browser with area selection.**
-10. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
+1. **A window that never freezes.** Measure with 4 or 5 students at once and, if needed, apply their events in batches. Number events and, if the window reloads, request the state of running tasks without duplicating anything.
+2. **Session history and editable memory** with a size cap.
+3. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
+4. **Chat or terminal per agent.** Decision gates.
+5. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
+6. **See ports, update the AI CLIs and keep the computer awake.**
+7. **Automations and cron.**
+8. **Built-in browser with area selection.**
+9. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, Linear and Jira, Slack and Telegram bots, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 

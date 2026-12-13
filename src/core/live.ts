@@ -12,6 +12,7 @@ import { ProviderLimitsSchema } from './limits';
 import { EFFORT_WORDS, LevelPlanSchema, ModelNameSchema } from './levels';
 import { isLongTask, notesPath, quoted, TESTS_RULE_FALLBACK } from './odd';
 import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
+import { t } from '../i18n';
 
 /**
  * Lo que cruza entre la ventana y el proceso principal cuando trabaja un
@@ -257,7 +258,7 @@ export function agentModel(
   lastSeen: string | null = null,
 ): string {
   const configured = isRealProvider(agent.providerId) ? clis?.[agent.providerId].model : null;
-  return taskModel ?? lastSeen ?? configured ?? 'modelo por defecto (se verá al trabajar)';
+  return taskModel ?? lastSeen ?? configured ?? t.core.defaultModel;
 }
 
 /** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y, en una tarea, cuánto piensa. */
@@ -272,13 +273,13 @@ export function agentLabel(
   const model = agentModel(agent, clis, taskModel, lastSeen);
   const name = providerName ?? agent.providerId;
   const who = model.toLowerCase().startsWith(name.toLowerCase()) ? model : `${name} · ${model}`;
-  return effort ? `${who} · esfuerzo ${EFFORT_WORDS[effort]}` : who;
+  return effort ? t.core.withEffort(who, EFFORT_WORDS[effort]) : who;
 }
 
 /** «12,3 mil» o «1,2 M» tokens, para que quepa en la barra. */
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
   if (n < 1_000_000)
-    return `${(n / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} mil`;
-  return `${(n / 1_000_000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} M`;
+    return `${(n / 1000).toLocaleString(t.locale, { maximumFractionDigits: 1 })} ${t.core.thousands}`;
+  return `${(n / 1_000_000).toLocaleString(t.locale, { maximumFractionDigits: 1 })} M`;
 }

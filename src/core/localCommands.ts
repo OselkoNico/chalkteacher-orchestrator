@@ -1,4 +1,5 @@
 import { STATUS_LABELS, type ClassroomState } from './types';
+import { t } from '../i18n';
 
 /**
  * Lo que el chat del profesor contesta con código, sin preguntar al modelo ni
@@ -15,54 +16,54 @@ export interface LocalAnswer {
   command?: LocalCommand;
 }
 
-export const HELP_TEXT = [
-  'Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.',
-  'Sin gastar tokens también entiendo:',
-  '• «¿Cómo va?» para ver qué hace cada alumno.',
-  '• «Aprueba T1» o «Activa T4».',
-  '• «¿Qué archivos tocan?» para ver los archivos en uso.',
-].join('\n');
+export const HELP_TEXT = t.localCommands.help;
+
+const s = t.localCommands;
 
 export function answerLocally(state: ClassroomState, message: string): LocalAnswer {
   const plain = normalize(message);
-  if (plain === '') return { reply: '¿Me decías algo?' };
+  if (plain === '') return { reply: s.empty };
 
-  const approve = /^aprueba\s+(t\d+)$/.exec(plain);
+  const approve = /^(?:aprueba|approve)\s+(t\d+)$/.exec(plain);
   if (approve?.[1]) return approveFromChat(state, approve[1].toUpperCase());
 
-  const activate = /^activa\s+(t\d+)$/.exec(plain);
+  const activate = /^(?:activa|activate)\s+(t\d+)$/.exec(plain);
   if (activate?.[1]) return activateFromChat(state, activate[1].toUpperCase());
 
-  if (/^(que archivos tocan|archivos)$/.test(plain)) return { reply: filesSummary(state) };
-  if (/^(como va|estado|resumen|que hacen)$/.test(plain)) return { reply: classSummary(state) };
+  if (/^(que archivos tocan|archivos|which files do they touch|files)$/.test(plain))
+    return { reply: filesSummary(state) };
+  if (
+    /^(como va|estado|resumen|que hacen|hows it going|how is it going|status|summary)$/.test(plain)
+  )
+    return { reply: classSummary(state) };
   return { reply: HELP_TEXT };
 }
 
 function approveFromChat(state: ClassroomState, taskId: string): LocalAnswer {
   const task = state.tasks.find((t) => t.id === taskId);
-  if (!task) return { reply: `No encuentro ${taskId} en la pizarra.` };
+  if (!task) return { reply: s.notFound(taskId) };
   if (task.status !== 'en_revision') {
-    return { reply: `${taskId} está «${STATUS_LABELS[task.status]}», no en revisión.` };
+    return { reply: s.notInReview(taskId, STATUS_LABELS[task.status]) };
   }
-  return { reply: `Apruebo ${taskId}.`, command: { type: 'approve', taskId } };
+  return { reply: s.approving(taskId), command: { type: 'approve', taskId } };
 }
 
 function activateFromChat(state: ClassroomState, taskId: string): LocalAnswer {
   const task = state.tasks.find((t) => t.id === taskId);
-  if (!task) return { reply: `No encuentro ${taskId} en la pizarra.` };
-  if (task.status !== 'idea') return { reply: `${taskId} no es una idea.` };
-  return { reply: `Activo la idea ${taskId}.`, command: { type: 'activateIdea', taskId } };
+  if (!task) return { reply: s.notFound(taskId) };
+  if (task.status !== 'idea') return { reply: s.notAnIdea(taskId) };
+  return { reply: s.activating(taskId), command: { type: 'activateIdea', taskId } };
 }
 
 function classSummary(state: ClassroomState): string {
   const lines = state.agents.map((agent) => {
     const task = state.tasks.find((t) => t.id === agent.currentTaskId);
-    return task ? `${agent.name}: ${task.id} «${task.title}»` : `${agent.name}: libre`;
+    return task ? s.onTask(agent.name, task.id, task.title) : s.free(agent.name);
   });
   const waiting = state.tasks.filter((t) => t.status === 'bloqueada');
   const review = state.tasks.filter((t) => t.status === 'en_revision' && !t.discarded);
-  if (waiting.length > 0) lines.push(`Esperando: ${waiting.map((t) => t.id).join(', ')}`);
-  if (review.length > 0) lines.push(`Para revisar: ${review.map((t) => t.id).join(', ')}`);
+  if (waiting.length > 0) lines.push(s.waiting(waiting.map((x) => x.id).join(', ')));
+  if (review.length > 0) lines.push(s.toReview(review.map((x) => x.id).join(', ')));
   return lines.join('\n');
 }
 
@@ -79,10 +80,10 @@ function filesSummary(state: ClassroomState): string {
       const agent = state.agents.find((a) => a.id === task.agentId);
       const files = task.files.join(', ');
       return task.status === 'en_revision'
-        ? `${agent?.name ?? '?'} (${task.id}, entregada sin aprobar): ${files}`
+        ? s.deliveredFiles(agent?.name ?? '?', task.id, files)
         : `${agent?.name ?? '?'}: ${files}`;
     });
-  return lines.length > 0 ? lines.join('\n') : 'Ahora mismo nadie está tocando archivos.';
+  return lines.length > 0 ? lines.join('\n') : s.noFiles;
 }
 
 /** Minúsculas, sin tildes y sin signos de interrogación, exclamación o punto. */
@@ -90,7 +91,7 @@ function normalize(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[¿?¡!.]/g, '')
+    .replace(/[¿?¡!.']/g, '')
     .toLowerCase()
     .trim();
 }

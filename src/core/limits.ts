@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Usage } from './types';
+import { t } from '../i18n';
 
 /**
  * Los límites de uso de cada IA con suscripción: la ventana de 5 horas y la
@@ -190,26 +191,26 @@ const sameDay = (a: Date, b: Date) =>
 
 /** «a las 18:40», «mañana a las 9:00» o «el jue a las 10:00». */
 export function formatReset(resetsAt: number | null, now: number): string {
-  if (resetsAt === null) return 'sin hora de reinicio';
+  if (resetsAt === null) return t.core.noResetTime;
   const at = new Date(resetsAt);
-  const time = at.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const time = at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' });
   const today = new Date(now);
-  if (sameDay(at, today)) return `a las ${time}`;
+  if (sameDay(at, today)) return t.core.resetToday(time);
   const tomorrow = new Date(now + 24 * 3600 * 1000);
-  if (sameDay(at, tomorrow)) return `mañana a las ${time}`;
-  const day = at.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
-  return `el ${day} a las ${time}`;
+  if (sameDay(at, tomorrow)) return t.core.resetTomorrow(time);
+  const day = at.toLocaleDateString(t.locale, { weekday: 'short' }).replace('.', '');
+  return t.core.resetOn(day, time);
 }
 
 const tokensText = (n: number): string => {
   if (n < 1000) return String(n);
   if (n < 1_000_000)
-    return `${(n / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} mil`;
-  return `${(n / 1_000_000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} M`;
+    return `${(n / 1000).toLocaleString(t.locale, { maximumFractionDigits: 1 })} ${t.core.thousands}`;
+  return `${(n / 1_000_000).toLocaleString(t.locale, { maximumFractionDigits: 1 })} M`;
 };
 
 export const formatUsd = (usd: number): string =>
-  `~${usd.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  t.core.usd(usd.toLocaleString(t.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /**
  * Lo que gasta un alumno, en tres partes: tokens de la tarea, caché y coste.
@@ -221,23 +222,24 @@ export function describeUsage(
   usage: Usage | null,
   running: boolean,
 ): { task: string; cache: string; cost: string } {
-  const later = 'al finalizar';
+  const later = t.core.atTheEnd;
+  const noData = t.core.noData;
   if (!usage) {
-    const pending = running && providerId === 'codex' ? later : 'sin dato';
+    const pending = running && providerId === 'codex' ? later : noData;
     return {
       task: pending,
       cache: pending,
-      cost: providerId === 'codex' ? 'sin dato' : running ? later : 'sin dato',
+      cost: providerId === 'codex' ? noData : running ? later : noData,
     };
   }
   return {
-    task: `${tokensText(usage.inputTokens + usage.outputTokens)} tokens`,
-    cache: `${tokensText(usage.cachedTokens)} de caché`,
+    task: t.core.tokens(tokensText(usage.inputTokens + usage.outputTokens)),
+    cache: t.core.cached(tokensText(usage.cachedTokens)),
     cost:
       usage.costUsd !== null
         ? formatUsd(usage.costUsd)
         : providerId === 'claude' && running
           ? later
-          : 'sin dato',
+          : noData,
   };
 }

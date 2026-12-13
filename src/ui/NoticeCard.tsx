@@ -4,6 +4,9 @@ import { PermissionBox } from './PermissionBox';
 import { NOTICE_TITLES, isPending, resolvedLabel, type Notice } from '../core/notices';
 import type { ClassroomState } from '../core/types';
 import styles from './NoticeCard.module.css';
+import { t } from '../i18n';
+
+const s = t.notices;
 
 /** Lo que se puede hacer desde una tarjeta, sin salir del chat. */
 export interface NoticeHandlers {
@@ -42,9 +45,7 @@ export function NoticeCard({ notices, handlers }: { notices: Notice[]; handlers:
               {notices[0] && resolvedLabel(state, notices[0])}
             </>
           ) : (
-            <>
-              {notices.length} avisos respondidos: {summary}
-            </>
+            s.answered(notices.length, summary)
           )}
         </span>
       </p>
@@ -52,10 +53,8 @@ export function NoticeCard({ notices, handlers }: { notices: Notice[]; handlers:
   }
 
   return (
-    <section className={styles.card} aria-label="Avisos de los alumnos" data-testid="avisos">
-      <p className={styles.kicker}>
-        {notices.length === 1 ? 'Aviso de un alumno' : `Avisos de los alumnos · ${notices.length}`}
-      </p>
+    <section className={styles.card} aria-label={s.label} data-testid="avisos">
+      <p className={styles.kicker}>{notices.length === 1 ? s.one : s.many(notices.length)}</p>
       <ul className={styles.rows}>
         {notices.map((notice) => (
           <NoticeRow key={notice.key} notice={notice} handlers={handlers} />
@@ -74,7 +73,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
     <>
       {agent && <Avatar animal={agent.animal} size={18} />}
       <span className={styles.line}>
-        <strong>{agent?.name ?? 'Un alumno'}</strong> · {notice.taskId}{' '}
+        <strong>{agent?.name ?? s.aStudent}</strong> · {notice.taskId}{' '}
         {pending ? NOTICE_TITLES[notice.kind] : `· ${resolvedLabel(state, notice)}`}
       </span>
     </>
@@ -108,7 +107,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
         <p className={styles.detail}>{task.failure}</p>
       )}
       {notice.kind === 'revision' && task.denied && (
-        <p className={styles.detail}>Se le denegó: {task.denied}. Siguió sin ello.</p>
+        <p className={styles.detail}>{s.deniedButContinued(task.denied)}</p>
       )}
       {notice.kind !== 'permiso' && notice.kind !== 'interrumpida' && (
         <div className={styles.actions}>
@@ -119,7 +118,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
                 className={styles.primary}
                 onClick={() => handlers.onReview(task.id)}
               >
-                Revisar →
+                {s.review}
               </button>
             </>
           )}
@@ -130,16 +129,16 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
                 className={styles.primary}
                 onClick={() => handlers.onRetry(task.id)}
               >
-                Reintentar
+                {s.retry}
               </button>
               <button type="button" onClick={() => handlers.onDiscard(task.id)}>
-                Descartar
+                {s.discard}
               </button>
             </>
           )}
           {handlers.onAskTeacher && (
             <button type="button" onClick={() => handlers.onAskTeacher?.(task.id)}>
-              ¿Qué opinas, profe?
+              {s.askTeacher}
             </button>
           )}
         </div>
@@ -150,5 +149,5 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
 
 function taskTitle(state: ClassroomState, taskId: string | undefined): string {
   const title = state.tasks.find((t) => t.id === taskId)?.title;
-  return title ? `«${title}»` : '';
+  return title ? s.quoted(title) : '';
 }

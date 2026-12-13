@@ -1,5 +1,6 @@
 import type { Classroom } from '../useClassroom';
 import styles from './TopBar.module.css';
+import { t } from '../i18n';
 
 /**
  * Barra de arriba: la marca y los mandos de toda la clase. Pausar vive aquí
@@ -16,6 +17,7 @@ export function TopBar({
   onSchool?: () => void;
 }) {
   const { paused, setPaused } = classroom;
+  const s = t.topBar;
   return (
     <header className={styles.top}>
       <h1 className={styles.brand}>
@@ -38,10 +40,10 @@ export function TopBar({
           className={paused ? styles.chip : `${styles.chip} ${styles.on}`}
           aria-pressed={!paused}
           onClick={() => setPaused(!paused)}
-          title={paused ? 'Reanudar la clase' : 'Pausar la clase'}
+          title={paused ? s.resumeClass : s.pauseClass}
         >
           <span className={styles.led} aria-hidden="true" />
-          {paused ? 'Clase en pausa · ▶ Reanudar' : 'Clase en marcha · ⏸ Pausar'}
+          {paused ? s.pausedChip : s.runningChip}
         </button>
         {onSchool && (
           <button
@@ -49,10 +51,10 @@ export function TopBar({
             className={schoolOpen ? `${styles.chip} ${styles.on}` : styles.chip}
             aria-pressed={schoolOpen}
             onClick={onSchool}
-            title="Ajustes de la escuela: límites de uso, consumo de los alumnos y tu editor"
+            title={s.settingsHint}
             data-testid="abrir-ajustes-escuela"
           >
-            ⚙ Ajustes
+            {s.settings}
           </button>
         )}
       </div>

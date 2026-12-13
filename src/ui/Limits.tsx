@@ -9,23 +9,21 @@ import {
 import { REAL_PROVIDERS, type RealProvider } from '../core/live';
 import type { Provider } from '../core/types';
 import styles from './Limits.module.css';
+import { t } from '../i18n';
 
 /** De dónde sale el dato de cada IA, para explicarlo cuando no lo hay. */
-export const LIMIT_SOURCES: Record<RealProvider, string> = {
-  codex:
-    'Codex lo apunta en sus sesiones guardadas (~/.codex/sessions) cada vez que trabaja, aquí o en tu terminal.',
-  claude:
-    'Claude Code lo cuenta cada vez que trabaja un alumno o el profesor de Claude; la app guarda lo último que dijo.',
-};
+export const LIMIT_SOURCES: Record<RealProvider, string> = t.limits.sources;
+
+const s = t.limits;
 
 /** «hace 3 min», «hace 2 h», «hace 2 días». */
 export function ago(at: number, now: number): string {
   const minutes = Math.max(0, Math.round((now - at) / 60_000));
-  if (minutes < 1) return 'ahora mismo';
-  if (minutes < 60) return `hace ${minutes} min`;
+  if (minutes < 1) return s.justNow;
+  if (minutes < 60) return s.minutesAgo(minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 48) return `hace ${hours} h`;
-  return `hace ${Math.round(hours / 24)} días`;
+  if (hours < 48) return s.hoursAgo(hours);
+  return s.daysAgo(Math.round(hours / 24));
 }
 
 interface Props {
@@ -90,12 +88,12 @@ export function LimitChips({ snapshot, now, providers }: Props) {
               data-level={worst}
               data-testid={`limite-${id}`}
               aria-expanded={open === id}
-              title={`Límite de 5 horas de ${name}. Pulsa para ver el semanal.`}
+              title={s.chipHint(name)}
               onClick={() => setOpen(open === id ? null : id)}
               style={{ '--color': provider?.color ?? 'var(--tiza)' } as CSSProperties}
             >
               <i className={styles.dot} aria-hidden="true" />
-              {name} 5 h{' '}
+              {name} {s.fiveHourShort}{' '}
               {fiveHour ? (
                 <>
                   {worst !== 'ok' && '⚠ '}
@@ -105,21 +103,26 @@ export function LimitChips({ snapshot, now, providers }: Props) {
                   </span>
                 </>
               ) : (
-                <span className={styles.none}>sin dato</span>
+                <span className={styles.none}>{s.noData}</span>
               )}
             </button>
             {open === id && (
               <span
                 className={styles.popover}
                 role="dialog"
-                aria-label={`Límites de ${name}`}
+                aria-label={s.popoverLabel(name)}
                 data-testid={`semana-${id}`}
               >
                 <strong>{name}</strong>
-                <LimitLine label="5 horas" window={fiveHour} now={now} color={provider?.color} />
-                <LimitLine label="Semana" window={weekly} now={now} color={provider?.color} />
+                <LimitLine
+                  label={s.fiveHours}
+                  window={fiveHour}
+                  now={now}
+                  color={provider?.color}
+                />
+                <LimitLine label={s.week} window={weekly} now={now} color={provider?.color} />
                 <small>
-                  {limits ? `Dato de ${ago(limits.seenAt, now)}. ` : 'Aún sin dato. '}
+                  {limits ? s.dataFrom(ago(limits.seenAt, now)) : s.noDataYet}
                   {LIMIT_SOURCES[id]}
                 </small>
               </span>
@@ -147,7 +150,7 @@ export function LimitLine({
       <span className={styles.line}>
         <span className={styles.name}>{label}</span>
         <span className={styles.bar} />
-        <em className={styles.none}>sin dato</em>
+        <em className={styles.none}>{s.noData}</em>
         <small className={styles.reset}>&nbsp;</small>
       </span>
     );
@@ -167,10 +170,10 @@ export function LimitLine({
         />
       </span>
       <em>
-        {level !== 'ok' && <span aria-label="Aviso">⚠ </span>}
+        {level !== 'ok' && <span aria-label={s.warning}>⚠ </span>}
         {Math.round(window.usedPercent)} %
       </em>
-      <small className={styles.reset}>reinicia {formatReset(window.resetsAt, now)}</small>
+      <small className={styles.reset}>{s.resets(formatReset(window.resetsAt, now))}</small>
     </span>
   );
 }

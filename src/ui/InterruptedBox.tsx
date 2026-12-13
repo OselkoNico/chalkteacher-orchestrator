@@ -1,6 +1,7 @@
 import type { Task } from '../core/types';
 import styles from './PermissionBox.module.css';
 import own from './InterruptedBox.module.css';
+import { t } from '../i18n';
 
 /**
  * Una tarea real que se cortó al cerrar la app. Su carpeta y la sesión de su
@@ -19,26 +20,22 @@ export function InterruptedBox({
   compact?: boolean;
 }) {
   if (task.interruption !== 'esperando') return null;
+  const s = t.interrupted;
   return (
     <div
       className={`${styles.box} ${own.box} ${compact ? styles.compact : ''}`}
       data-testid={`interrumpida-${task.id}`}
       role="alert"
     >
-      <p className={`${styles.kicker} ${own.kicker}`}>Se quedó a medias</p>
-      <p className={styles.title}>La app se cerró mientras trabajaba</p>
-      {!compact && (
-        <p className={styles.note}>
-          Lo que llevaba sigue en su carpeta y su CLI recuerda la conversación. Si la reanudas,
-          sigue donde lo dejó.
-        </p>
-      )}
+      <p className={`${styles.kicker} ${own.kicker}`}>{s.kicker}</p>
+      <p className={styles.title}>{s.title}</p>
+      {!compact && <p className={styles.note}>{s.note}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.allow} onClick={() => onResume(task.id)}>
-          Reanudar
+          {s.resume}
         </button>
         <button type="button" className={styles.deny} onClick={() => onAbandon(task.id)}>
-          Dejarla en ideas
+          {s.abandon}
         </button>
       </div>
     </div>

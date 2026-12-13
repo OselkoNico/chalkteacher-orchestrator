@@ -11,6 +11,7 @@ import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import styles from './CodeEditor.module.css';
+import { t } from '../i18n';
 
 /**
  * El editor de la columna central, con CodeMirror 6: ligero (sin workers ni
@@ -66,10 +67,10 @@ export function CodeEditor({ path, content, original, readOnly, onChange, onSave
           languageFor(path),
           chalkTheme,
           syntaxHighlighting(chalkHighlight),
-          SPANISH,
+          PHRASES,
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
-          EditorView.contentAttributes.of({ 'aria-label': `Contenido de ${path}` }),
+          EditorView.contentAttributes.of({ 'aria-label': t.codeEditor.content(path) }),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             text.current = update.state.doc.toString();
@@ -185,25 +186,5 @@ const chalkHighlight = HighlightStyle.define([
   { tag: tags.invalid, color: 'var(--tiza-rosa)' },
 ]);
 
-/** Los textos de CodeMirror que se ven (buscar, plegar, cambios), en español. */
-const SPANISH = EditorState.phrases.of({
-  Find: 'Buscar',
-  Replace: 'Reemplazar',
-  next: 'siguiente',
-  previous: 'anterior',
-  all: 'todas',
-  'match case': 'mayúsculas',
-  regexp: 'expresión regular',
-  'by word': 'palabra entera',
-  replace: 'reemplazar',
-  'replace all': 'reemplazar todas',
-  close: 'cerrar',
-  'Go to line': 'Ir a la línea',
-  go: 'ir',
-  'Folded lines': 'Líneas plegadas',
-  'Fold line': 'Plegar',
-  'Unfold line': 'Desplegar',
-  'folded code': 'código plegado',
-  unfold: 'desplegar',
-  '$ unchanged lines': '$ líneas sin cambios',
-});
+/** Los textos de CodeMirror que se ven (buscar, plegar, cambios), en el idioma de la app. */
+const PHRASES = EditorState.phrases.of(t.codeEditor.phrases);

@@ -9,6 +9,9 @@ import { PHASE_LABELS, taskPhase } from '../core/delivery';
 import { teacherTitle, type TeacherAnimal } from '../core/teacherBrain';
 import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
+import { t } from '../i18n';
+
+const s = t.agentList;
 
 /** Qué se ve en el centro: el chat del profesor, la pizarra o un alumno (su id). */
 export type View = 'profesor' | 'pizarra' | 'ajustes' | 'escuela' | 'alumnos' | (string & {});
@@ -57,18 +60,18 @@ export function AgentList({
     />
   ) : null;
   return (
-    <nav className={styles.sidebar} aria-label="Agentes">
+    <nav className={styles.sidebar} aria-label={s.label}>
       {vacant ? (
         <div className={styles.vacant} data-testid="se-busca-profesor">
           <span className={styles.owl}>
             <WantedSign />
           </span>
           <span className={styles.body}>
-            <span className={styles.teacherName}>Se busca profesor</span>
-            <span className={styles.sub}>Este proyecto aún no tiene</span>
+            <span className={styles.teacherName}>{s.wanted}</span>
+            <span className={styles.sub}>{s.noTeacherYet}</span>
           </span>
           <button type="button" className={styles.hireButton} onClick={() => onSelect('ajustes')}>
-            Contratar profesor
+            {s.hire}
           </button>
           {project}
         </div>
@@ -87,7 +90,7 @@ export function AgentList({
                 <span
                   className={styles.noticeBadge}
                   data-testid="avisos-profesor"
-                  title={`${waiting} ${waiting === 1 ? 'aviso' : 'avisos'} de los alumnos en el chat del profesor`}
+                  title={s.noticesHint(waiting)}
                 >
                   {waiting}
                 </span>
@@ -105,8 +108,8 @@ export function AgentList({
             <button
               type="button"
               className={styles.gear}
-              aria-label="Ajustes del profesor"
-              title="Ajustes del profesor: cambiarlo, su IA, su modelo y su memoria"
+              aria-label={s.teacherSettings}
+              title={s.teacherSettingsHint}
               aria-current={view === 'ajustes' ? 'page' : undefined}
               onClick={() => onSelect('ajustes')}
             >
@@ -130,15 +133,15 @@ export function AgentList({
       <div className={styles.trays}>
         <TrayButton
           icon={<ChestIcon />}
-          label="Baúl de ideas"
+          label={s.ideas}
           count={state.tasks.filter((t) => t.status === 'idea' && !t.archived).length}
-          detail="sin arrancar"
+          detail={s.ideasDetail}
           current={view === 'ideas'}
           onSelect={() => onSelect('ideas')}
         />
         <TrayButton
           icon={<ClockIcon />}
-          label="Programadas"
+          label={s.scheduled}
           count={state.tasks.filter((t) => t.status === 'programada' && !t.archived).length}
           detail={nextScheduled(state)}
           current={view === 'programadas'}
@@ -147,17 +150,17 @@ export function AgentList({
       </div>
 
       <h2 className={styles.heading}>
-        <span>Alumnos</span>
+        <span>{s.students}</span>
         <span className={styles.headingTools}>
-          {state.agents.length} pupitres
+          {s.seats(state.agents.length)}
           <button
             type="button"
             className={styles.pick}
             aria-current={view === 'alumnos' ? 'page' : undefined}
             onClick={() => onSelect('alumnos')}
-            title="Elegir qué animales salen y en qué orden"
+            title={s.pickHint}
           >
-            Elegir
+            {s.pick}
           </button>
         </span>
       </h2>
@@ -180,13 +183,13 @@ export function AgentList({
 
 /** Columnas de la pizarra agrupadas para que quepan en la barra. */
 const MINI_COLUMNS: { label: string; statuses: TaskStatus[] }[] = [
-  { label: 'lista', statuses: ['lista'] },
-  { label: 'marcha', statuses: ['en_marcha'] },
-  { label: 'bloq.', statuses: ['bloqueada'] },
-  { label: 'revisar', statuses: ['en_revision'] },
+  { label: s.miniColumns.ready, statuses: ['lista'] },
+  { label: s.miniColumns.working, statuses: ['en_marcha'] },
+  { label: s.miniColumns.blocked, statuses: ['bloqueada'] },
+  { label: s.miniColumns.review, statuses: ['en_revision'] },
 ];
 
-const nextFormat = new Intl.DateTimeFormat('es-ES', {
+const nextFormat = new Intl.DateTimeFormat(t.locale, {
   weekday: 'short',
   hour: '2-digit',
   minute: '2-digit',
@@ -197,7 +200,7 @@ function nextScheduled(state: ClassroomState): string {
   const next = state.tasks
     .filter((t) => t.status === 'programada' && !t.archived && t.scheduledAt !== null)
     .reduce<number | null>((min, t) => Math.min(min ?? Infinity, t.scheduledAt ?? Infinity), null);
-  return next === null ? 'ninguna en cola' : nextFormat.format(next);
+  return next === null ? s.noneQueued : nextFormat.format(next);
 }
 
 /** Un baúl abierto y lleno de cosas, dibujado a tiza. */
@@ -280,7 +283,7 @@ function TrayButton({
           <span>{label}</span>
           <span className={count === 0 ? styles.zero : styles.trayCount}>{count}</span>
         </span>
-        <small>{count === 0 ? 'vacío' : detail}</small>
+        <small>{count === 0 ? s.empty : detail}</small>
       </span>
     </button>
   );
@@ -307,8 +310,8 @@ function MiniBoard({
       onClick={onSelect}
     >
       <span className={styles.miniHead}>
-        <span>Pizarra</span>
-        <small>{open} tareas</small>
+        <span>{s.board}</span>
+        <small>{s.tasks(open)}</small>
       </span>
       <span className={styles.miniGrid} aria-hidden="true">
         <span />
@@ -329,7 +332,11 @@ function MiniBoard({
               <span
                 key={`${provider.id}-${c.label}`}
                 className={
-                  n === 0 ? styles.zero : c.label === 'revisar' ? styles.review : undefined
+                  n === 0
+                    ? styles.zero
+                    : c.statuses.includes('en_revision')
+                      ? styles.review
+                      : undefined
                 }
               >
                 {n}
@@ -362,16 +369,16 @@ function ProjectSection({
         <span className={styles.projectIcon} aria-hidden="true">
           ▤
         </span>
-        {name ?? 'Sin proyecto'}
+        {name ?? s.noProject}
       </span>
       {real.repoError && <span className={styles.projectPath}>{real.repoError}</span>}
       <button
         type="button"
         className={styles.projectButton}
-        title={real.repo ? 'Cambiar de proyecto' : 'Elegir la carpeta del repositorio'}
+        title={real.repo ? s.changeProjectHint : s.chooseRepoHint}
         onClick={onTransfer}
       >
-        {real.repo ? 'Trasladar al profesor' : 'Elegir proyecto…'}
+        {real.repo ? s.transfer : s.chooseProject}
       </button>
       {error && (
         <span className={styles.projectBlocked} role="status">
@@ -412,7 +419,7 @@ function StudentRow({
         className={styles.student}
         style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
-        aria-label={`Pupitre ${seat}: ${agent.name}`}
+        aria-label={s.seat(seat, agent.name)}
         title={agentLabel(
           agent,
           provider?.name,
@@ -486,9 +493,9 @@ function Ring({ value }: { value: number }) {
 
 function summary(state: ClassroomState): string {
   const count = (status: string) => state.tasks.filter((t) => boardStatus(t) === status).length;
-  const parts = [`${count('en_marcha')} trabajando`];
+  const parts = [s.working(count('en_marcha'))];
   const waiting = count('bloqueada');
-  if (waiting > 0) parts.push(`${waiting} esperando`);
+  if (waiting > 0) parts.push(s.waiting(waiting));
   return parts.join(' · ');
 }
 

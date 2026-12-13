@@ -8,7 +8,10 @@ import type { Agent, ClassroomState, Task } from '../core/types';
 import { describeUsage } from '../core/limits';
 import type { RealAgents } from '../useRealAgents';
 import styles from './StudentTranscript.module.css';
+import { t } from '../i18n';
 import { PHASE_LABELS, taskPhase } from '../core/delivery';
+
+const s = t.transcript;
 
 const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️', Buscar: '🔎', Otra: '🧩' } as const;
 
@@ -34,7 +37,7 @@ export function StudentTranscript({
   onAbandon,
 }: Props) {
   return (
-    <section className={styles.transcript} aria-label={`Lo que hace ${agent.name}`}>
+    <section className={styles.transcript} aria-label={s.label(agent.name)}>
       <CliBar state={state} agent={agent} real={real} />
       <RealSession
         state={state}
@@ -56,20 +59,24 @@ function CliBar({ state, agent, real }: { state: ClassroomState; agent: Agent; r
   const provider = state.providers.find((p) => p.id === agent.providerId);
   const cli = isRealProvider(agent.providerId) ? real.clis?.[agent.providerId] : undefined;
   const blocker = !real.available
-    ? 'Los alumnos solo trabajan en la app de escritorio.'
+    ? s.onlyDesktop
     : !isRealProvider(agent.providerId)
-      ? `${provider?.name ?? 'Esta IA'} todavía no tiene CLI en Chalkteacher.`
+      ? s.noCliYet(provider?.name)
       : !cli?.version
-        ? `No encuentro el CLI de ${provider?.name ?? agent.providerId}. Instálalo e inicia sesión en tu terminal.`
+        ? s.cliMissing(provider?.name ?? agent.providerId)
         : !real.repo
-          ? 'Elige el repositorio del proyecto en la barra lateral.'
+          ? s.chooseRepo
           : null;
 
   return (
     <div className={styles.modeBar} data-testid="cli-alumno">
       <span className={styles.modeInfo}>
         {blocker ??
-          `${provider?.name} CLI ${cli?.version ?? ''} · ${agentModel(agent, real.clis, null, lastModel(state.tasks, agent.id))} · trabaja en una rama aparte de tu repositorio`}
+          s.cliInfo(
+            provider?.name,
+            cli?.version ?? '',
+            agentModel(agent, real.clis, null, lastModel(state.tasks, agent.id)),
+          )}
       </span>
     </div>
   );
@@ -103,12 +110,7 @@ function RealSession({
   return (
     <>
       <ol ref={listRef} className={styles.entries} data-testid="transcripcion">
-        {tasks.length === 0 && (
-          <li className={styles.empty}>
-            {agent.name} está esperando. Cuando el profesor le dé una tarea, aquí verás en vivo lo
-            que hace su CLI.
-          </li>
-        )}
+        {tasks.length === 0 && <li className={styles.empty}>{s.waiting(agent.name)}</li>}
         {tasks.map((task) => (
           <li key={task.id} className={styles.taskBlock}>
             <p className={styles.taskTitle}>
@@ -144,9 +146,9 @@ function RealSession({
                 ) : event.kind === 'resultado' ? (
                   <li key={id} className={styles.tool} data-tool="Terminal" data-ok={event.ok}>
                     <span aria-hidden="true">{event.ok ? '✓' : '✗'}</span>
-                    <span className={styles.toolName}>Salió</span>
+                    <span className={styles.toolName}>{s.exited}</span>
                     <code className={styles.target}>{event.command}</code>
-                    <span className={styles.detail}>{event.ok ? 'bien' : 'falló'}</span>
+                    <span className={styles.detail}>{event.ok ? s.ok : s.failed}</span>
                   </li>
                 ) : event.kind === 'aviso' ? (
                   <li key={id} className={styles.notice}>
@@ -155,7 +157,7 @@ function RealSession({
                 ) : event.kind === 'nota' ? (
                   <li key={id} className={styles.cliNote}>
                     <details>
-                      <summary>Aviso del CLI, no es un error</summary>
+                      <summary>{s.cliNote}</summary>
                       {event.text}
                     </details>
                   </li>
@@ -173,26 +175,23 @@ function RealSession({
                     style={{ background: agent.color }}
                     aria-hidden="true"
                   />
-                  Trabajando en {task.id}
+                  {s.workingOn(task.id)}
                   {phaseSuffix(task)}…
                   <button type="button" className={styles.stop} onClick={() => real.stop(task.id)}>
-                    Parar
+                    {s.stop}
                   </button>
                 </div>
               )}
             {task.failure && task.status === 'idea' && (
               <p className={styles.failure}>
-                {task.denied ? 'Permiso denegado. ' : 'No pudo terminar: '}
+                {task.denied ? s.permissionDenied : s.couldNotFinish}
                 {task.failure}
               </p>
             )}
           </li>
         ))}
       </ol>
-      <p className={styles.realNote}>
-        A un alumno no se le escribe mientras trabaja: lo que necesite, pídeselo al profesor como
-        tarea nueva.
-      </p>
+      <p className={styles.realNote}>{s.noWritingWhileWorking}</p>
     </>
   );
 }
@@ -201,11 +200,7 @@ function RealSession({
 function TaskSpend({ providerId, task }: { providerId: string; task: Task }) {
   const spent = describeUsage(providerId, task.usage, task.status === 'en_marcha');
   return (
-    <span
-      className={styles.usage}
-      data-testid="gasto-tarea"
-      title="Tokens de la tarea (entrada nueva y salida) · leídos de caché (mucho más baratos) · coste que estima el CLI"
-    >
+    <span className={styles.usage} data-testid="gasto-tarea" title={s.spendHint}>
       {spent.task} · {spent.cache} · {spent.cost}
     </span>
   );

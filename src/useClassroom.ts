@@ -9,6 +9,7 @@ import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
 import { activeNotices, isPending, type Notice } from './core/notices';
+import { t } from './i18n';
 
 /** Cada cuánto avanza el reloj de la clase. */
 export const TICK_MS = 1000;
@@ -46,7 +47,7 @@ function welcome(now: number): ChatMessage[] {
     {
       id: 1,
       from: 'profesor',
-      text: '¡Hola, Osel! Cuéntame qué quieres hacer en el proyecto.',
+      text: t.teacherLines.welcome,
       at: now,
     },
   ];
@@ -158,14 +159,14 @@ export function useClassroom() {
     const now = Date.now();
     send({ type: 'load', now, state: saved.success ? saved.data : emptyClassroom(state) });
     teacher.forget();
-    const name = picked.path.split('/').filter(Boolean).at(-1) ?? 'el proyecto nuevo';
-    const who = teacher.config ? teacherTitle(teacher.config) : 'el profesor';
+    const name = picked.path.split('/').filter(Boolean).at(-1) ?? t.teacherLines.newProject;
+    const who = teacher.config ? teacherTitle(teacher.config) : t.teacherLines.someTeacher;
     restartChat([
       {
         from: 'profesor',
         text: picked.teacherMoved
-          ? `Ya estoy en ${name}, director. Soy el ${who}: cuéntame qué quieres hacer aquí.`
-          : `Ya estás en ${name}.${saved.success ? ' Su pizarra está como la dejaste.' : ''}`,
+          ? t.teacherLines.movedWithTeacher(name, who)
+          : t.teacherLines.moved(name, saved.success),
       },
     ]);
   }, [real, state, teacher, restartChat]);
@@ -275,9 +276,7 @@ export function useClassroom() {
           { from: 'tu', text: text.trim() },
           {
             from: 'profesor',
-            text: real.repo
-              ? 'Todavía no hay profesor en este proyecto: contrátalo en su despacho y hablamos.'
-              : 'Antes de nada, elige el proyecto con «Elegir proyecto…», en la barra de la izquierda. Ahí es donde trabajaremos.',
+            text: real.repo ? t.teacherLines.noTeacher : t.teacherLines.chooseProject,
           },
         ]);
         return;

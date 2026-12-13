@@ -3,6 +3,9 @@ import { studentCatalog } from '../core/avatars';
 import type { ClassroomState } from '../core/types';
 import { Avatar } from './Avatar';
 import styles from './StudentPicker.module.css';
+import { t } from '../i18n';
+
+const s = t.studentPicker;
 
 /** Tipo propio para lo que se arrastra: así no se mezcla con texto u otros arrastres. */
 const DRAG_TYPE = 'application/x-chalk-alumno';
@@ -20,12 +23,8 @@ export function StudentPicker({ state, onChange }: Props) {
   /** Dónde caería lo que se arrastra: la IA y la posición en su lista. */
   const [over, setOver] = useState<{ ia: string; at: number } | null>(null);
   return (
-    <section className={styles.page} aria-label="Elegir alumnos" data-testid="elegir-alumnos">
-      <p className={styles.lead}>
-        Para cada IA, los animales que salen como alumnos y en qué orden: el primer pupitre de esa
-        IA lleva el primero, y así. Arrástralos para cambiarlos de sitio. Solo cambia su retrato y
-        su nombre.
-      </p>
+    <section className={styles.page} aria-label={s.label} data-testid="elegir-alumnos">
+      <p className={styles.lead}>{s.lead}</p>
       {state.providers.map((provider) => {
         const catalog = studentCatalog(provider.id);
         const seats = state.agents.filter((a) => a.providerId === provider.id).length;
@@ -72,9 +71,7 @@ export function StudentPicker({ state, onChange }: Props) {
           <div key={provider.id} className={styles.ia} data-testid={`orden-${provider.id}`}>
             <h3>
               {provider.name}
-              <small>
-                {seats} {seats === 1 ? 'pupitre' : 'pupitres'}
-              </small>
+              <small>{s.seats(seats)}</small>
             </h3>
             <ol className={styles.list}>
               {order.map((id, i) => (
@@ -91,7 +88,7 @@ export function StudentPicker({ state, onChange }: Props) {
                   onDrop={(e) => drop(e, i)}
                   onDragEnd={() => setOver(null)}
                   data-testid={`animal-${id}`}
-                  title="Arrástralo para cambiarlo de sitio"
+                  title={s.dragHint}
                 >
                   <span className={styles.grip} aria-hidden="true">
                     ⠿
@@ -99,13 +96,13 @@ export function StudentPicker({ state, onChange }: Props) {
                   <span className={styles.place}>{i + 1}</span>
                   <Avatar animal={id} size={40} />
                   <span className={styles.name}>{name(id)}</span>
-                  {i < seats && <span className={styles.tag}>en pupitre</span>}
+                  {i < seats && <span className={styles.tag}>{s.seated}</span>}
                   <span className={styles.tools}>
                     <button
                       type="button"
                       disabled={i === 0}
                       onClick={() => move(i, i - 1)}
-                      aria-label={`Subir ${name(id)}`}
+                      aria-label={s.up(name(id))}
                     >
                       ↑
                     </button>
@@ -113,7 +110,7 @@ export function StudentPicker({ state, onChange }: Props) {
                       type="button"
                       disabled={i === order.length - 1}
                       onClick={() => move(i, i + 1)}
-                      aria-label={`Bajar ${name(id)}`}
+                      aria-label={s.down(name(id))}
                     >
                       ↓
                     </button>
@@ -126,12 +123,8 @@ export function StudentPicker({ state, onChange }: Props) {
                           order.filter((o) => o !== id),
                         )
                       }
-                      aria-label={`Quitar ${name(id)}`}
-                      title={
-                        order.length <= seats
-                          ? 'Hacen falta al menos tantos como pupitres'
-                          : 'Quitar de la lista'
-                      }
+                      aria-label={s.remove(name(id))}
+                      title={order.length <= seats ? s.needAsManyAsSeats : s.removeFromList}
                     >
                       ✕
                     </button>
@@ -141,16 +134,16 @@ export function StudentPicker({ state, onChange }: Props) {
             </ol>
             {rest.length > 0 && (
               <div className={styles.rest}>
-                <span>Fuera de la lista:</span>
+                <span>{s.outOfList}</span>
                 {rest.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     draggable
                     onDragStart={(e) => drag(e, c.id)}
-                    title="Púlsalo para añadirlo al final o arrástralo a su sitio"
+                    title={s.addHint}
                     onClick={() => onChange(provider.id, [...order, c.id])}
-                    aria-label={`Añadir ${c.name}`}
+                    aria-label={s.add(c.name)}
                   >
                     <Avatar animal={c.id} size={28} /> {c.name}
                   </button>

@@ -6,6 +6,9 @@ import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
+import { changeLanguage, language, LANGUAGES, t, type Language } from '../i18n';
+
+const s = t.schoolSettings;
 
 interface Props {
   state: ClassroomState;
@@ -40,23 +43,18 @@ export function SchoolSettings({
     provider: state.providers.find((p) => p.id === id),
   })).filter((row) => row.provider);
 
-  return (
-    <section
-      className={styles.page}
-      aria-label="Ajustes de la escuela"
-      data-testid="ajustes-escuela"
-    >
-      <div className={styles.box}>
-        <p className={styles.kicker}>Eres el director de la escuela</p>
-        <h3 className={styles.title}>Ajustes de la escuela</h3>
+  // Cambiar de idioma recarga la ventana: mejor no hacerlo con alumnos trabajando.
+  const busy = state.tasks.some((task) => task.status === 'en_marcha');
 
-        <h4 className={styles.section}>Límites de uso</h4>
-        <p className={styles.note}>
-          Salen de lo que cada CLI ya guarda o cuenta en tu ordenador. Leerlos no llama a ningún
-          modelo, y si no hay dato pone «sin dato» en vez de inventar un número. Avisa al 80 % y al
-          95 %.
-        </p>
-        {!limits.available && <p className={styles.note}>Solo en la app de escritorio.</p>}
+  return (
+    <section className={styles.page} aria-label={s.label} data-testid="ajustes-escuela">
+      <div className={styles.box}>
+        <p className={styles.kicker}>{s.kicker}</p>
+        <h3 className={styles.title}>{s.label}</h3>
+
+        <h4 className={styles.section}>{s.limits}</h4>
+        <p className={styles.note}>{s.limitsNote}</p>
+        {!limits.available && <p className={styles.note}>{s.onlyDesktop}</p>}
         {limits.available && (
           <div className={styles.cards}>
             {providers.map(({ id, provider }) => {
@@ -65,19 +63,19 @@ export function SchoolSettings({
                 <div key={id} className={styles.card} data-testid={`ajustes-limite-${id}`}>
                   <strong>{provider?.name ?? id}</strong>
                   <LimitLine
-                    label="5 horas"
+                    label={t.limits.fiveHours}
                     window={currentWindow(found?.fiveHour ?? null, limits.now)}
                     now={limits.now}
                     color={provider?.color}
                   />
                   <LimitLine
-                    label="Semana"
+                    label={t.limits.week}
                     window={currentWindow(found?.weekly ?? null, limits.now)}
                     now={limits.now}
                     color={provider?.color}
                   />
                   <small>
-                    {found ? `Dato de ${ago(found.seenAt, limits.now)}. ` : 'Aún sin dato. '}
+                    {found ? t.limits.dataFrom(ago(found.seenAt, limits.now)) : t.limits.noDataYet}
                     {LIMIT_SOURCES[id]}
                   </small>
                 </div>
@@ -86,20 +84,16 @@ export function SchoolSettings({
           </div>
         )}
 
-        <h4 className={styles.section}>Consumo de los alumnos</h4>
-        <p className={styles.note}>
-          En esta aula. «Tarea» son los tokens nuevos de entrada más los de salida; «caché», los que
-          el modelo relee de su caché, que cuestan mucho menos. El coste es el que estima el CLI:
-          Claude Code lo da al terminar cada turno y Codex no lo da.
-        </p>
+        <h4 className={styles.section}>{s.usage}</h4>
+        <p className={styles.note}>{s.usageNote}</p>
         <table className={styles.table} data-testid="consumo">
           <thead>
             <tr>
-              <th>IA</th>
-              <th>Tareas</th>
-              <th>Tarea</th>
-              <th>Caché</th>
-              <th>Coste</th>
+              <th>{s.columns.ai}</th>
+              <th>{s.columns.tasks}</th>
+              <th>{s.columns.task}</th>
+              <th>{s.columns.cache}</th>
+              <th>{s.columns.cost}</th>
             </tr>
           </thead>
           <tbody>
@@ -114,22 +108,17 @@ export function SchoolSettings({
                     {provider.name}
                   </td>
                   <td>{totals.tasks}</td>
-                  <td>{totals.tasks ? formatTokens(totals.taskTokens) : 'sin dato'}</td>
-                  <td>{totals.tasks ? formatTokens(totals.cachedTokens) : 'sin dato'}</td>
-                  <td>{totals.costUsd !== null ? formatUsd(totals.costUsd) : 'sin dato'}</td>
+                  <td>{totals.tasks ? formatTokens(totals.taskTokens) : s.noData}</td>
+                  <td>{totals.tasks ? formatTokens(totals.cachedTokens) : s.noData}</td>
+                  <td>{totals.costUsd !== null ? formatUsd(totals.costUsd) : s.noData}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
 
-        <h4 className={styles.section}>Modelo y esfuerzo por nivel</h4>
-        <p className={styles.note}>
-          El profesor solo elige el nivel de cada tarea (bajo, medio o alto). Esta tabla lo traduce
-          al modelo y al esfuerzo de cada IA, y la ficha te enseña lo que tocará antes de apuntarla.
-          Deja el modelo vacío para usar el de tu CLI. Una tarea que ya ha empezado sigue con lo que
-          tenía al lanzarse.
-        </p>
+        <h4 className={styles.section}>{s.levels}</h4>
+        <p className={styles.note}>{s.levelsNote}</p>
         <LevelSettings
           levels={levels}
           onChange={onChangeLevels}
@@ -137,15 +126,31 @@ export function SchoolSettings({
           clis={clis}
         />
 
-        <h4 className={styles.section}>Editor de código</h4>
-        <p className={styles.note}>
-          Con el que se abre el código al pulsar «Abrir en tu editor». Solo salen los que tienes
-          instalados.
-        </p>
+        <h4 className={styles.section}>{s.language}</h4>
+        <p className={styles.note}>{s.languageNote}</p>
+        <label className={styles.field}>
+          <span>{s.language}</span>
+          <select
+            data-testid="idioma"
+            value={language}
+            disabled={busy}
+            onChange={(event) => changeLanguage(event.target.value as Language)}
+          >
+            {LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.id}>
+                {lang.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {busy && <p className={styles.note}>{s.languageBusy}</p>}
+
+        <h4 className={styles.section}>{s.editor}</h4>
+        <p className={styles.note}>{s.editorNote}</p>
         {editors ? (
           editors.installed.length ? (
             <label className={styles.field}>
-              <span>Abrir con</span>
+              <span>{s.openWith}</span>
               <select
                 data-testid="ajustes-editor"
                 value={
@@ -154,7 +159,7 @@ export function SchoolSettings({
                 onChange={(event) => event.target.value && onChooseEditor(event.target.value)}
               >
                 <option value="" disabled>
-                  Preguntar la primera vez
+                  {s.askFirstTime}
                 </option>
                 {editors.installed.map((app) => (
                   <option key={app} value={app}>
@@ -164,35 +169,31 @@ export function SchoolSettings({
               </select>
             </label>
           ) : (
-            <p className={styles.note}>
-              No he encontrado ninguno: el código se abre con su programa de siempre.
-            </p>
+            <p className={styles.note}>{s.noEditors}</p>
           )
         ) : (
-          <p className={styles.note}>Solo en la app de escritorio.</p>
+          <p className={styles.note}>{s.onlyDesktop}</p>
         )}
 
-        <h4 className={styles.section}>CLI instalados</h4>
-        <p className={styles.note}>
-          Los alumnos y el profesor usan los CLI oficiales de tu ordenador, con tu suscripción.
-        </p>
+        <h4 className={styles.section}>{s.clis}</h4>
+        <p className={styles.note}>{s.clisNote}</p>
         {clis ? (
           <table className={styles.table} data-testid="versiones-cli">
             <tbody>
               <tr>
                 <td>Codex CLI</td>
-                <td>{clis.codex.version ?? 'no instalado'}</td>
-                <td>{clis.codex.model ?? 'modelo por defecto'}</td>
+                <td>{clis.codex.version ?? s.notInstalled}</td>
+                <td>{clis.codex.model ?? s.defaultModel}</td>
               </tr>
               <tr>
                 <td>Claude Code</td>
-                <td>{clis.claude.version ?? 'no instalado'}</td>
-                <td>{clis.claude.model ?? 'modelo por defecto'}</td>
+                <td>{clis.claude.version ?? s.notInstalled}</td>
+                <td>{clis.claude.model ?? s.defaultModel}</td>
               </tr>
             </tbody>
           </table>
         ) : (
-          <p className={styles.note}>Solo en la app de escritorio.</p>
+          <p className={styles.note}>{s.onlyDesktop}</p>
         )}
       </div>
     </section>

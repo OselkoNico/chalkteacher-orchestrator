@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BudgetSchema, EffortSchema, type Budget, type Effort, type Task } from './types';
+import { t } from '../i18n';
 
 /** Las IAs con alumnos reales (las mismas que REAL_PROVIDERS en live.ts, sin importarlo para no hacer un ciclo). */
 type RealProvider = 'codex' | 'claude';
@@ -41,17 +42,9 @@ export type LevelTable = z.infer<typeof LevelTableSchema>;
 
 export const LEVELS: readonly Budget[] = BudgetSchema.options;
 
-export const LEVEL_WORDS: Record<Budget, string> = {
-  bajo: 'Bajo',
-  medio: 'Medio',
-  alto: 'Alto',
-};
+export const LEVEL_WORDS: Record<Budget, string> = t.labels.levels;
 
-export const EFFORT_WORDS: Record<Effort, string> = {
-  baja: 'bajo',
-  media: 'medio',
-  alta: 'alto',
-};
+export const EFFORT_WORDS: Record<Effort, string> = t.labels.efforts;
 
 /**
  * De serie, cada nivel usa el modelo de tu CLI y solo cambia el esfuerzo:
@@ -119,6 +112,6 @@ export function taskPlan(task: Pick<Task, 'plan' | 'budget' | 'providerId'>, tab
 
 /** «medio · sonnet · esfuerzo medio»: lo que enseña la ficha en su fila «Nivel». */
 export function planLabel(level: Budget, plan: LevelPlan, cliModel: string | null = null): string {
-  const model = plan.model ?? cliModel ?? 'modelo de tu CLI';
-  return `${LEVEL_WORDS[level].toLowerCase()} · ${model} · esfuerzo ${EFFORT_WORDS[plan.effort]}`;
+  const model = plan.model ?? cliModel ?? t.ficha.cliModel;
+  return t.ficha.plan(LEVEL_WORDS[level].toLowerCase(), model, EFFORT_WORDS[plan.effort]);
 }

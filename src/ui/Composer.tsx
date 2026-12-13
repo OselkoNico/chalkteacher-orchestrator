@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import styles from './Composer.module.css';
+import { t } from '../i18n';
 
 interface Props {
   label: string;
@@ -36,8 +37,13 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           }}
         />
         <div className={styles.tools}>
-          <span className={styles.hint}>Intro envía · Mayúsculas + Intro, nueva línea</span>
-          <button type="submit" className={styles.send} aria-label="Enviar" title="Enviar">
+          <span className={styles.hint}>{t.composer.hint}</span>
+          <button
+            type="submit"
+            className={styles.send}
+            aria-label={t.composer.send}
+            title={t.composer.send}
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"

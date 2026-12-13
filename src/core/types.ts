@@ -3,6 +3,7 @@ import { legacyAnimal } from './avatars';
 import { CheckSchema, MAX_CHECKS, PhaseSchema } from './delivery';
 import { PermissionSchema } from './permissions';
 import { DEFAULT_POLICY, PermissionPolicySchema } from './policy';
+import { t } from '../i18n';
 
 /**
  * Tipos del aula. Cada tipo nace de un esquema de Zod, así el mismo código
@@ -23,15 +24,7 @@ export const TASK_STATUSES = [
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 
-export const STATUS_LABELS: Record<TaskStatus, string> = {
-  idea: 'Idea',
-  programada: 'Programada',
-  lista: 'Lista',
-  en_marcha: 'En marcha',
-  bloqueada: 'Bloqueada',
-  en_revision: 'En revisión',
-  terminada: 'Terminada',
-};
+export const STATUS_LABELS: Record<TaskStatus, string> = t.labels.taskStatus;
 
 /**
  * Nivel de una tarea: lo único que elige el profesor. Tu tabla de Ajustes

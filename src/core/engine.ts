@@ -19,6 +19,7 @@ import {
   type Task,
   type Usage,
 } from './types';
+import { t } from '../i18n';
 
 /**
  * El motor del aula: funciones puras que reciben el estado y una acción y
@@ -811,12 +812,7 @@ export function boardStatus(task: Task): Task['status'] {
 
 export type AgentStatus = 'trabajando' | 'para_revisar' | 'esperando' | 'libre';
 
-export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
-  trabajando: 'Trabajando',
-  para_revisar: 'Para revisar',
-  esperando: 'Esperando',
-  libre: 'Libre',
-};
+export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = t.labels.agentStatus;
 
 /**
  * Estado de un alumno para la barra lateral, de más a menos urgente para ti:

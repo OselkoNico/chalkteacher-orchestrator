@@ -6,6 +6,9 @@ import {
 } from '../core/policy';
 import type { PolicyHandlers } from '../useClassroom';
 import styles from './PermissionSettings.module.css';
+import { t } from '../i18n';
+
+const s = t.permissionSettings;
 
 /**
  * Las reglas que te propone la app al ver que apruebas lo mismo varias veces.
@@ -21,36 +24,32 @@ export function RuleProposals({
   if (policy.proposals.length === 0) return null;
   return (
     <section
-      aria-label="Reglas propuestas"
+      aria-label={s.proposalsLabel}
       data-testid="reglas-propuestas"
       className={styles.section}
     >
-      <h3 className={styles.heading}>Te propongo una regla</h3>
+      <h3 className={styles.heading}>{s.proposalTitle}</h3>
       {policy.proposals.map((proposal) => (
         <div key={proposal.key} className={styles.proposal}>
           <p className={styles.text}>
-            Has aprobado <strong>{proposal.count} veces</strong> «{proposal.label}». ¿Lo apruebo
-            solo a partir de ahora?
+            {s.approvedTimes} <strong>{s.times(proposal.count)}</strong>{' '}
+            {s.proposalQuestion(proposal.label)}
           </p>
-          {policy.level === 'estricto' && (
-            <p className={styles.note}>
-              Con el nivel Estricto se sigue preguntando: la regla vale en Smart y Confiado.
-            </p>
-          )}
+          {policy.level === 'estricto' && <p className={styles.note}>{s.strictNote}</p>}
           <div className={styles.actions}>
             <button
               type="button"
               className={styles.yes}
               onClick={() => handlers.accept(proposal.key)}
             >
-              Crear regla
+              {s.createRule}
             </button>
             <button
               type="button"
               className={styles.no}
               onClick={() => handlers.dismiss(proposal.key)}
             >
-              Seguir preguntando
+              {s.keepAsking}
             </button>
           </div>
         </div>
@@ -71,13 +70,9 @@ export function PermissionSettings({
   handlers: PolicyHandlers;
 }) {
   return (
-    <section
-      aria-label="Permisos de los alumnos"
-      data-testid="ajustes-permisos"
-      className={styles.section}
-    >
-      <h3 className={styles.heading}>Permisos de los alumnos</h3>
-      <div className={styles.levels} role="radiogroup" aria-label="Nivel de permisos">
+    <section aria-label={s.title} data-testid="ajustes-permisos" className={styles.section}>
+      <h3 className={styles.heading}>{s.title}</h3>
+      <div className={styles.levels} role="radiogroup" aria-label={s.levelLabel}>
         {PermissionLevelSchema.options.map((level) => (
           <button
             key={level}
@@ -92,14 +87,10 @@ export function PermissionSettings({
         ))}
       </div>
       <p className={styles.note}>{LEVEL_HELP[policy.level]}</p>
-      <p className={styles.note}>
-        La lista negra no cambia con el nivel: lo prohibido nunca se permite.
-      </p>
-      <h4 className={styles.subheading}>Tus reglas</h4>
+      <p className={styles.note}>{s.blacklistNote}</p>
+      <h4 className={styles.subheading}>{s.yourRules}</h4>
       {policy.rules.length === 0 ? (
-        <p className={styles.note}>
-          Ninguna todavía. Si apruebas lo mismo dos veces, te propondré no volver a preguntarlo.
-        </p>
+        <p className={styles.note}>{s.noRules}</p>
       ) : (
         <ul className={styles.rules}>
           {policy.rules.map((rule) => (
@@ -108,10 +99,10 @@ export function PermissionSettings({
               <button
                 type="button"
                 className={styles.no}
-                aria-label={`Quitar la regla ${rule.label}`}
+                aria-label={s.removeRuleLabel(rule.label)}
                 onClick={() => handlers.remove(rule.key)}
               >
-                Quitar
+                {s.remove}
               </button>
             </li>
           ))}

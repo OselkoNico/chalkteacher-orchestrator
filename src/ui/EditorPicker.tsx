@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './EditorPicker.module.css';
+import { t } from '../i18n';
 
 interface Props {
   /** Los editores de código que hay en tu ordenador. */
@@ -16,6 +17,7 @@ interface Props {
  * de la escuela.
  */
 export function EditorPicker({ editors, path, onChoose }: Props) {
+  const s = t.editorPicker;
   const dialog = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState(editors[0] ?? '');
   useEffect(() => {
@@ -42,15 +44,12 @@ export function EditorPicker({ editors, path, onChoose }: Props) {
           onChoose(picked || null);
         }}
       >
-        <p className={styles.kicker}>Primera vez</p>
+        <p className={styles.kicker}>{s.kicker}</p>
         <h3 id="elegir-editor-titulo" className={styles.title}>
-          ¿Con qué editor abro el código?
+          {s.title}
         </h3>
-        <p className={styles.note}>
-          Estos son los que tienes instalados. Lo recordaré para la próxima vez; puedes cambiarlo
-          cuando quieras en Ajustes de la escuela.
-        </p>
-        <div className={styles.list} role="radiogroup" aria-label="Editores instalados">
+        <p className={styles.note}>{s.note}</p>
+        <div className={styles.list} role="radiogroup" aria-label={s.listLabel}>
           {editors.map((app) => (
             <label key={app} className={app === picked ? `${styles.row} ${styles.on}` : styles.row}>
               <input
@@ -65,14 +64,14 @@ export function EditorPicker({ editors, path, onChoose }: Props) {
           ))}
         </div>
         <p className={styles.file} title={path}>
-          Abrirá <code>{path}</code>
+          {s.willOpen} <code>{path}</code>
         </p>
         <div className={styles.actions}>
           <button type="button" onClick={() => onChoose(null)}>
-            Ahora no
+            {s.notNow}
           </button>
           <button type="submit" className={styles.primary} disabled={!picked}>
-            Abrir con {picked || '…'}
+            {s.openWith(picked)}
           </button>
         </div>
       </form>

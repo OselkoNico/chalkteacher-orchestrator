@@ -3,7 +3,7 @@ import { briefsFor } from './notices';
 import { validateNewTask } from './engine';
 import { REQUEST_MAX } from './odd';
 import { RealProviderSchema, SessionIdSchema } from './live';
-import { EFFORT_WORDS, planLabel, resolveLevel, type LevelTable } from './levels';
+import { EFFORT_WORDS, LEVEL_WORDS, planLabel, resolveLevel, type LevelTable } from './levels';
 import {
   BudgetSchema,
   EffortSchema,
@@ -11,6 +11,7 @@ import {
   type ClassroomState,
   type NewTaskInput,
 } from './types';
+import { t } from '../i18n';
 
 /**
  * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
@@ -217,6 +218,14 @@ export const ModelOptionSchema = z.object({
   label: z.string().max(120),
 });
 export type ModelOption = z.infer<typeof ModelOptionSchema>;
+
+/** Los alias de Claude Code, que siempre apuntan al último modelo de cada familia. */
+const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku'];
+
+/** El nombre de un modelo en la interfaz: «Opus (el último)» para los alias. */
+export function modelLabel(option: ModelOption): string {
+  return CLAUDE_ALIASES.includes(option.value) ? t.ficha.latest(option.label) : option.label;
+}
 export const TeacherModelsSchema = z.object({
   claude: z.array(ModelOptionSchema).max(50),
   codex: z.array(ModelOptionSchema).max(50),
@@ -447,15 +456,17 @@ export function isLocalCommand(text: string): boolean {
   const plain = text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[¿?¡!.]/g, '')
+    .replace(/[¿?¡!.']/g, '')
     .toLowerCase()
     .trim();
   return (
     plain === '' ||
-    /^(ayuda|que puedes hacer|que sabes hacer)$/.test(plain) ||
-    /^(como va|estado|resumen|que hacen)$/.test(plain) ||
-    /^(que archivos tocan|archivos)$/.test(plain) ||
-    /^(aprueba|activa)\s+t\d+$/.test(plain)
+    /^(ayuda|que puedes hacer|que sabes hacer|help|what can you do)$/.test(plain) ||
+    /^(como va|estado|resumen|que hacen|hows it going|how is it going|status|summary)$/.test(
+      plain,
+    ) ||
+    /^(que archivos tocan|archivos|which files do they touch|files)$/.test(plain) ||
+    /^(aprueba|activa|approve|activate)\s+t\d+$/.test(plain)
   );
 }
 
@@ -464,7 +475,7 @@ export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
   if (agent) return `${agent.name}`;
   const provider = state.providers.find((p) => p.id === ficha.providerId);
-  return provider ? `el primero libre de ${provider.name}` : 'el primero libre';
+  return provider ? t.ficha.firstFreeOf(provider.name) : t.ficha.firstFree;
 }
 
 /**
@@ -494,14 +505,19 @@ export function fichaPlan(
   const each = providers.map((provider) => {
     const plan = resolveLevel(levels, provider, ficha.budget);
     const name = state.providers.find((p) => p.id === provider)?.name ?? provider;
-    return `${name}: ${plan.model ?? cliModel(provider) ?? 'modelo de tu CLI'}, esfuerzo ${EFFORT_WORDS[plan.effort]}`;
+    return t.ficha.providerPlan(
+      name,
+      plan.model ?? cliModel(provider) ?? t.ficha.cliModel,
+      EFFORT_WORDS[plan.effort],
+    );
   });
-  return `${ficha.budget}${each.length ? ` · ${each.join(' · ')}` : ''}`;
+  const level = LEVEL_WORDS[ficha.budget].toLowerCase();
+  return `${level}${each.length ? ` · ${each.join(' · ')}` : ''}`;
 }
 
 /** «Profesor León». Sin profesor contratado todavía, el búho de siempre. */
 export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
-  return `Profesor ${animalName(config?.animal ?? 'buho')}`;
+  return t.teacherLines.title(animalName(config?.animal ?? 'buho'));
 }
 
 /**
