@@ -10,6 +10,7 @@ import type { RealAgents } from '../useRealAgents';
 import styles from './StudentTranscript.module.css';
 import { t } from '../i18n';
 import { PHASE_LABELS, taskPhase } from '../core/delivery';
+import { studentName } from '../core/avatars';
 
 const s = t.transcript;
 
@@ -37,7 +38,7 @@ export function StudentTranscript({
   onAbandon,
 }: Props) {
   return (
-    <section className={styles.transcript} aria-label={s.label(agent.name)}>
+    <section className={styles.transcript} aria-label={s.label(studentName(agent))}>
       <CliBar state={state} agent={agent} real={real} />
       <RealSession
         state={state}
@@ -110,7 +111,7 @@ function RealSession({
   return (
     <>
       <ol ref={listRef} className={styles.entries} data-testid="transcripcion">
-        {tasks.length === 0 && <li className={styles.empty}>{s.waiting(agent.name)}</li>}
+        {tasks.length === 0 && <li className={styles.empty}>{s.waiting(studentName(agent))}</li>}
         {tasks.map((task) => (
           <li key={task.id} className={styles.taskBlock}>
             <p className={styles.taskTitle}>

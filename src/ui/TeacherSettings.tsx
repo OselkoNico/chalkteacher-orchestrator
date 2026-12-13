@@ -87,7 +87,7 @@ export function TeacherSettings({ teacher, hireable, project, onClose }: Props) 
               onClick={() => setDraft({ ...draft, animal: h.id })}
             >
               <Avatar animal={h.id} size={56} />
-              <span>{h.name}</span>
+              <span>{animalName(h.id)}</span>
             </button>
           ))}
         </fieldset>

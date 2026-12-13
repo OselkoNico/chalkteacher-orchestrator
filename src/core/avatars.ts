@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /**
  * Los animales de los alumnos, con su retrato (src/assets/avatares/<ia>/<id>.webp).
  * Cada IA tiene su catálogo: un alumno de Claude sale del de Claude y uno de
@@ -50,6 +52,16 @@ const LEGACY: Record<string, string> = {
   '🐼': 'panda',
   '🐸': 'rana',
 };
+
+/** El nombre de un animal en el idioma elegido; si no está traducido, el de reserva. */
+export function animalLabel(id: string, fallback: string = id): string {
+  return (t.animals as Record<string, string | undefined>)[id] ?? fallback;
+}
+
+/** El nombre de un alumno en el idioma elegido: sale de su animal, no del nombre guardado. */
+export function studentName(agent: { animal: string; name: string }): string {
+  return animalLabel(agent.animal, agent.name);
+}
 
 export function legacyAnimal(value: string): string {
   return LEGACY[value] ?? value;

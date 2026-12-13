@@ -12,6 +12,7 @@ import {
   type NewTaskInput,
 } from './types';
 import { t } from '../i18n';
+import { animalLabel, studentName } from './avatars';
 
 /**
  * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
@@ -185,14 +186,13 @@ export type TeacherAnimal = z.infer<typeof TeacherAnimalSchema>;
  * profesor de otro proyecto.
  */
 export function hireableAnimals(state: ClassroomState, otherTeachers: readonly string[] = []) {
-  const students = new Set(state.agents.map((a) => a.name.toLowerCase()));
-  return TEACHER_ANIMALS.filter(
-    (t) => !students.has(t.name.toLowerCase()) && !otherTeachers.includes(t.id),
-  );
+  // Se compara por id, que no cambia con el idioma.
+  const students = new Set<string>(state.agents.map((a) => a.animal));
+  return TEACHER_ANIMALS.filter((x) => !students.has(x.id) && !otherTeachers.includes(x.id));
 }
 
 export function animalName(animal: TeacherAnimal): string {
-  return TEACHER_ANIMALS.find((t) => t.id === animal)?.name ?? 'Búho';
+  return animalLabel(animal, TEACHER_ANIMALS.find((x) => x.id === animal)?.name ?? 'Búho');
 }
 
 /** El profesor de un proyecto: su animal y con qué piensa (IA, modelo y esfuerzo). */
@@ -473,7 +473,7 @@ export function isLocalCommand(text: string): boolean {
 /** «Zorro» o «el primero libre de Claude», para enseñar en la ficha. */
 export function fichaWho(state: ClassroomState, ficha: Ficha): string {
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId);
-  if (agent) return `${agent.name}`;
+  if (agent) return studentName(agent);
   const provider = state.providers.find((p) => p.id === ficha.providerId);
   return provider ? t.ficha.firstFreeOf(provider.name) : t.ficha.firstFree;
 }

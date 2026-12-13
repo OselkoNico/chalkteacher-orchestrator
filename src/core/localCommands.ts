@@ -1,5 +1,6 @@
 import { STATUS_LABELS, type ClassroomState } from './types';
 import { t } from '../i18n';
+import { studentName } from './avatars';
 
 /**
  * Lo que el chat del profesor contesta con código, sin preguntar al modelo ni
@@ -58,7 +59,8 @@ function activateFromChat(state: ClassroomState, taskId: string): LocalAnswer {
 function classSummary(state: ClassroomState): string {
   const lines = state.agents.map((agent) => {
     const task = state.tasks.find((t) => t.id === agent.currentTaskId);
-    return task ? s.onTask(agent.name, task.id, task.title) : s.free(agent.name);
+    const name = studentName(agent);
+    return task ? s.onTask(name, task.id, task.title) : s.free(name);
   });
   const waiting = state.tasks.filter((t) => t.status === 'bloqueada');
   const review = state.tasks.filter((t) => t.status === 'en_revision' && !t.discarded);
@@ -80,8 +82,8 @@ function filesSummary(state: ClassroomState): string {
       const agent = state.agents.find((a) => a.id === task.agentId);
       const files = task.files.join(', ');
       return task.status === 'en_revision'
-        ? s.deliveredFiles(agent?.name ?? '?', task.id, files)
-        : `${agent?.name ?? '?'}: ${files}`;
+        ? s.deliveredFiles(agent ? studentName(agent) : '?', task.id, files)
+        : `${agent ? studentName(agent) : '?'}: ${files}`;
     });
   return lines.length > 0 ? lines.join('\n') : s.noFiles;
 }

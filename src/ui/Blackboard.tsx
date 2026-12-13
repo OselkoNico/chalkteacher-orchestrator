@@ -9,6 +9,7 @@ import { PermissionBox } from './PermissionBox';
 import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
 import { t } from '../i18n';
+import { studentName } from '../core/avatars';
 
 const s = t.blackboard;
 
@@ -112,7 +113,7 @@ export function Blackboard({
               <small>
                 {state.agents
                   .filter((a) => a.providerId === provider.id)
-                  .map((a) => a.name)
+                  .map((a) => studentName(a))
                   .join(' · ') || s.noStudentsYet}
               </small>
             </h2>
@@ -228,7 +229,7 @@ function TaskCard({
         {showProvider && provider && `${provider.name} · `}
         {worker ? (
           <>
-            <Avatar animal={worker.animal} size={16} /> {worker.name}
+            <Avatar animal={worker.animal} size={16} /> {studentName(worker)}
           </>
         ) : (
           s.firstFree

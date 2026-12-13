@@ -4,6 +4,7 @@ import type { ClassroomState } from '../core/types';
 import { Avatar } from './Avatar';
 import styles from './StudentPicker.module.css';
 import { t } from '../i18n';
+import { animalLabel } from '../core/avatars';
 
 const s = t.studentPicker;
 
@@ -39,7 +40,7 @@ export function StudentPicker({ state, onChange }: Props) {
           ...catalog.map((c) => c.id).filter((id) => !current.includes(id)),
         ];
         const rest = catalog.filter((c) => !order.includes(c.id));
-        const name = (id: string) => catalog.find((c) => c.id === id)?.name ?? id;
+        const name = (id: string) => animalLabel(id, catalog.find((c) => c.id === id)?.name);
         const move = (from: number, to: number) => {
           const next = [...order];
           const [item] = next.splice(from, 1);
@@ -143,9 +144,9 @@ export function StudentPicker({ state, onChange }: Props) {
                     onDragStart={(e) => drag(e, c.id)}
                     title={s.addHint}
                     onClick={() => onChange(provider.id, [...order, c.id])}
-                    aria-label={s.add(c.name)}
+                    aria-label={s.add(animalLabel(c.id, c.name))}
                   >
-                    <Avatar animal={c.id} size={28} /> {c.name}
+                    <Avatar animal={c.id} size={28} /> {animalLabel(c.id, c.name)}
                   </button>
                 ))}
               </div>
