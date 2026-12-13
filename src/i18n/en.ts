@@ -77,9 +77,9 @@ export const en: Strings = {
   },
 
   agentList: {
+    newTeacher: '+ Another teacher',
+    newTeacherHint: 'Hire another teacher, then choose their project',
     otherClassrooms: 'Other classrooms',
-    newClassroom: '+ Another classroom',
-    newClassroomHint: 'Open another project, with its own teacher',
     onVacation: 'On vacation',
     openClassroom: (title: string, project: string) => `Go to ${title}'s classroom (${project})`,
     full: (n: number) => `There are already ${n} teachers: retire one to hire another.`,
@@ -362,6 +362,10 @@ export const en: Strings = {
   },
 
   teacherSettings: {
+    titleHireNew: 'Hire another teacher',
+    hireNewNote:
+      "Next you'll choose the folder of the project they'll teach; it gets its own classroom.",
+    hireAndChoose: (name: string) => `Hire ${name} and choose their project…`,
     classroom: 'Their classroom',
     vacation: 'Send the classroom on vacation',
     backFromVacation: 'Back from vacation',
@@ -604,6 +608,8 @@ export const en: Strings = {
     withEffort: (who: string, effort: string) => `${who} · ${effort} effort`,
   },
   teacherLines: {
+    alreadyHasTeacher: (project: string) =>
+      `${project} already had a teacher: you keep that one. To bring another, retire them first.`,
     otherClassroom: (project: string) => `You're in the ${project} classroom.`,
     busyClassroom: (ids: string[]) =>
       `You can't leave this classroom yet: ${ids.join(', ')} ${ids.length === 1 ? 'is' : 'are'} running. Once they finish, or if you stop them, you can switch.`,

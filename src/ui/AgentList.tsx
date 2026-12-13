@@ -37,7 +37,8 @@ interface Props {
   /** Las aulas con profesor: la actual y las demás. */
   classrooms?: ClassroomInfo[];
   onOpenClassroom?: (path: string) => void;
-  onNewClassroom?: () => void;
+  /** Contratar a otro profesor; su proyecto se elige después. */
+  onNewTeacher?: () => void;
 }
 
 /**
@@ -57,7 +58,7 @@ export function AgentList({
   transferError = null,
   classrooms = [],
   onOpenClassroom,
-  onNewClassroom,
+  onNewTeacher,
 }: Props) {
   const others = classrooms.filter((c) => !c.current && c.animal !== null);
   const vacation = classrooms.find((c) => c.current)?.vacation ?? false;
@@ -166,14 +167,14 @@ export function AgentList({
               </button>
             );
           })}
-          {canOpenMore && onNewClassroom && (
+          {canOpenMore && onNewTeacher && (
             <button
               type="button"
               className={styles.newClassroom}
-              title={s.newClassroomHint}
-              onClick={onNewClassroom}
+              title={s.newTeacherHint}
+              onClick={onNewTeacher}
             >
-              {s.newClassroom}
+              {s.newTeacher}
             </button>
           )}
         </div>

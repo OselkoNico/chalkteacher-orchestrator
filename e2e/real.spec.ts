@@ -613,3 +613,19 @@ test('las otras aulas salen en la barra lateral, y jubilar pide confirmación', 
   await expect.poll(asked).toContainEqual({ retire: true });
   await expect(page.getByTestId('se-busca-profesor')).toHaveCount(0);
 });
+
+test('«+ Otro profesor»: primero lo contratas y después eliges su proyecto', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ Otro profesor' }).click();
+  const office = page.getByTestId('ajustes-profesor');
+  await expect(office).toContainText('Contrata a otro profesor');
+  // Ni el Búho (ya es tu profesor) ni el Oso (es profesor de otra aula).
+  await expect(office.getByRole('button', { name: 'Búho', exact: true })).toHaveCount(0);
+  await office.getByRole('button', { name: 'León', exact: true }).click();
+  await office.getByRole('button', { name: 'Contratar a León y elegir su proyecto…' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
+    .toContainEqual({ chooseRepo: 'nueva', hire: 'leon' });
+  await expect(page.getByTestId('chat')).toContainText('Profesor León');
+});

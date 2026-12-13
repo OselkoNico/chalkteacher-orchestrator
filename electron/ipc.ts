@@ -22,6 +22,8 @@ export interface RepoChoice {
   error: string | null;
   state: unknown;
   teacherMoved: boolean;
+  /** Se ha quedado allí el profesor nuevo que acabas de contratar. */
+  hired?: boolean;
 }
 
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
@@ -86,6 +88,8 @@ export interface DesktopBridge {
     current?: ClassroomState,
     /** «nueva»: abre otra aula sin llevarse al profesor. Por defecto, lo traslada. */
     mode?: 'trasladar' | 'nueva',
+    /** Con «nueva»: el profesor que acabas de contratar para ese proyecto. */
+    hire?: TeacherConfig,
   ): Promise<RepoChoice>;
   /** Las aulas con profesor (y la actual), para la barra lateral. */
   listClassrooms(): Promise<unknown>;

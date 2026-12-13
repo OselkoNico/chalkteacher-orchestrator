@@ -322,7 +322,7 @@ function registerIpc(
    * proyecto nuevo no tiene profesor, el actual se va con él; si ya tiene, se
    * queda cada uno en el suyo. Un aula nueva nunca se lleva al profesor.
    */
-  handle(IPC.repoChoose, async (input, mode) => {
+  handle(IPC.repoChoose, async (input, mode, hire) => {
     const move = mode !== 'nueva';
     const leaving = classroom.getSetting('repo');
     const window = BrowserWindow.getFocusedWindow();
@@ -343,7 +343,16 @@ function registerIpc(
     const root = await repoRoot(folder);
     if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
     if (root === leaving) return same;
-    return switchClassroom(leaving, root, input, move);
+    const result = switchClassroom(leaving, root, input, move);
+    // Un profesor nuevo se queda en el proyecto que elijas, si aún no tiene uno.
+    const newTeacher = TeacherConfigSchema.safeParse(hire);
+    if (!move && newTeacher.success && !teacherConfig(classroom, root)) {
+      if (teacherCount(classroomList(classroom, root)) < MAX_TEACHERS) {
+        classroom.setSetting(teacherKey(root), JSON.stringify(newTeacher.data));
+        return { ...result, hired: true };
+      }
+    }
+    return { ...result, hired: false };
   });
 
   /** Las aulas con profesor, para la barra lateral. */

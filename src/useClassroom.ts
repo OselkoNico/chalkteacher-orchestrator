@@ -9,6 +9,7 @@ import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
+import type { TeacherConfig } from './core/teacherBrain';
 import { activeNotices, isPending, type Notice } from './core/notices';
 import { t } from './i18n';
 import { busyTasks, ClassroomInfoSchema, projectName, type ClassroomInfo } from './core/classrooms';
@@ -330,13 +331,32 @@ export function useClassroom() {
     [real, state, blockedByWork, flushConversation, arrive],
   );
 
-  /** Abrir un proyecto más, con el aula vacía: allí se contrata a su profesor. */
-  const newClassroom = useCallback(async () => {
-    const leaving = real.repo;
-    if (!leaving || blockedByWork()) return;
-    await flushConversation();
-    await arrive(await real.chooseRepo(state, 'nueva'), leaving, 'otra');
-  }, [real, state, blockedByWork, flushConversation, arrive]);
+  /**
+   * Contratar a otro profesor: ya elegido el animal y su IA, ahora se elige su
+   * proyecto. Se va allí con un aula nueva; si ese proyecto ya tenía profesor,
+   * te quedas con el que había.
+   */
+  const hireTeacher = useCallback(
+    async (config: TeacherConfig) => {
+      const leaving = real.repo;
+      if (!leaving || blockedByWork()) return false;
+      await flushConversation();
+      const picked = await real.chooseRepo(state, 'nueva', config);
+      if (!picked?.path || picked.path === leaving) return false;
+      await arrive(picked, leaving, 'otra');
+      const name = projectName(picked.path);
+      restartChat([
+        {
+          from: 'profesor',
+          text: picked.hired
+            ? t.teacherLines.hired(teacherTitle(config))
+            : t.teacherLines.alreadyHasTeacher(name),
+        },
+      ]);
+      return true;
+    },
+    [real, state, blockedByWork, flushConversation, arrive, restartChat],
+  );
 
   /** De vacaciones, el aula se queda en pausa (también al volver a abrirla). */
   const setVacation = useCallback(
@@ -522,7 +542,7 @@ export function useClassroom() {
     transferError,
     classrooms,
     openClassroom,
-    newClassroom,
+    hireTeacher,
     setVacation,
     retireTeacher,
     sendToTeacher,

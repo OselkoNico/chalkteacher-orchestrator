@@ -80,9 +80,9 @@ export const es = {
     resets: (when: string) => `reinicia ${when}`,
   },
   agentList: {
+    newTeacher: '+ Otro profesor',
+    newTeacherHint: 'Contratar a otro profesor y elegir después su proyecto',
     otherClassrooms: 'Otras aulas',
-    newClassroom: '+ Otra aula',
-    newClassroomHint: 'Abrir otro proyecto, con su propio profesor',
     onVacation: 'De vacaciones',
     openClassroom: (title: string, project: string) => `Ir al aula de ${title} (${project})`,
     full: (n: number) => `Ya hay ${n} profesores: jubila a uno para contratar otro.`,
@@ -358,6 +358,10 @@ export const es = {
     addToBoard: 'Apuntar en la pizarra',
   },
   teacherSettings: {
+    titleHireNew: 'Contrata a otro profesor',
+    hireNewNote:
+      'Después elegirás la carpeta del proyecto en el que dará clase; tendrá su propia aula.',
+    hireAndChoose: (name: string) => `Contratar a ${name} y elegir su proyecto…`,
     classroom: 'Su aula',
     vacation: 'Poner el aula de vacaciones',
     backFromVacation: 'Volver de vacaciones',
@@ -602,6 +606,8 @@ export const es = {
   },
   /** Lo que dice el profesor sin pasar por el modelo: saludos y respuestas de la app. */
   teacherLines: {
+    alreadyHasTeacher: (project: string) =>
+      `${project} ya tenía profesor: te quedas con él. Para traer a otro, jubílalo antes.`,
     otherClassroom: (project: string) => `Estás en el aula de ${project}.`,
     busyClassroom: (ids: string[]) =>
       `Todavía no puedes salir de esta aula: ${ids.join(', ')} ${ids.length === 1 ? 'está' : 'están'} en marcha. Cuando acaben, o si las paras, podrás cambiar.`,

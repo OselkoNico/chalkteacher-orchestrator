@@ -26,6 +26,7 @@ import {
   modelLabel,
   teacherTitle,
   type Ficha,
+  type TeacherConfig,
 } from './core/teacherBrain';
 import { t } from './i18n';
 import { MAX_TEACHERS, teacherCount } from './core/classrooms';
@@ -119,7 +120,9 @@ function Classroom() {
   const boardView = boardViews.find((v) => v === view);
   const { teacher } = classroom;
   /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
-  const settings = teacher.mustHire || (view === 'ajustes' && teacher.config !== null);
+  /** Contratando a otro profesor, que después irá a su propio proyecto. */
+  const hiringNew = !teacher.mustHire && view === 'contratar' && teacher.config !== null;
+  const settings = teacher.mustHire || hiringNew || (view === 'ajustes' && teacher.config !== null);
   const picking = !settings && view === 'alumnos';
   /** Los ajustes de la escuela: valen para todos los proyectos. */
   const school = !settings && view === 'escuela';
@@ -170,7 +173,7 @@ function Classroom() {
               setView('profesor');
               void classroom.openClassroom(path);
             }}
-            onNewClassroom={() => void classroom.newClassroom()}
+            onNewTeacher={() => setView('contratar')}
           />
         </aside>
         <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
@@ -280,9 +283,22 @@ function Classroom() {
             <div className={styles.paneBody}>
               {settings ? (
                 <TeacherSettings
-                  key={teacher.config?.animal ?? 'nuevo'}
+                  key={hiringNew ? 'contratar' : (teacher.config?.animal ?? 'nuevo')}
                   teacher={teacher}
-                  hireable={hireableAnimals(state, teacher.taken)}
+                  hireable={hireableAnimals(
+                    state,
+                    hiringNew && teacher.config
+                      ? [...teacher.taken, teacher.config.animal]
+                      : teacher.taken,
+                  )}
+                  {...(hiringNew
+                    ? {
+                        onHireNew: (config: TeacherConfig) =>
+                          void classroom.hireTeacher(config).then((done) => {
+                            if (done) setView('profesor');
+                          }),
+                      }
+                    : {})}
                   project={projectName(classroom.real.repo)}
                   onClose={() => setView('profesor')}
                   full={teacherCount(classroom.classrooms) >= MAX_TEACHERS}

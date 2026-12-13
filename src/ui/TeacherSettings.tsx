@@ -43,6 +43,11 @@ interface Props {
   onVacation?: (on: boolean) => void;
   /** Jubilar al profesor (pide confirmación en un diálogo del sistema). */
   onRetire?: () => void;
+  /**
+   * Contratar a otro profesor para otro proyecto: el formulario empieza vacío
+   * y, al contratarlo, se elige su proyecto.
+   */
+  onHireNew?: (config: TeacherConfig) => void;
 }
 
 /**
@@ -58,8 +63,9 @@ export function TeacherSettings({
   vacation = false,
   onVacation,
   onRetire,
+  onHireNew,
 }: Props) {
-  const current = teacher.config;
+  const current = onHireNew ? null : teacher.config;
   const [draft, setDraft] = useState<TeacherConfig>(() => {
     if (current) return current;
     const first = hireable[0]?.id ?? DEFAULT_TEACHER.animal;
@@ -90,9 +96,14 @@ export function TeacherSettings({
       <div className={styles.box}>
         <p className={styles.kicker}>{s.kicker}</p>
         <h3 className={styles.title}>
-          {current ? s.titleSettings(teacherTitle(current)) : s.titleHire(project)}
+          {current
+            ? s.titleSettings(teacherTitle(current))
+            : onHireNew
+              ? s.titleHireNew
+              : s.titleHire(project)}
         </h3>
         <p className={styles.lead}>{s.lead}</p>
+        {onHireNew && <p className={styles.note}>{s.hireNewNote}</p>}
 
         <fieldset className={styles.animals}>
           <legend>{current ? s.teacherLegend : s.candidates}</legend>
@@ -178,11 +189,19 @@ export function TeacherSettings({
             className={styles.primary}
             disabled={!changed || (current === null && (hireable.length === 0 || full))}
             onClick={() => {
+              if (onHireNew) {
+                onHireNew(draft);
+                return;
+              }
               teacher.setConfig(draft);
               onClose();
             }}
           >
-            {current ? s.saveChanges : s.hire(animalName(draft.animal))}
+            {current
+              ? s.saveChanges
+              : onHireNew
+                ? s.hireAndChoose(animalName(draft.animal))
+                : s.hire(animalName(draft.animal))}
           </button>
         </div>
 

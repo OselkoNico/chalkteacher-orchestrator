@@ -41,13 +41,16 @@ export async function mockBridge(page: Page) {
       },
       getRepo: () =>
         Promise.resolve(localStorage.getItem('repo') === 'ninguno' ? null : '/Users/osel/proyecto'),
-      chooseRepo: (current: unknown) => {
-        teacher.push({ chooseRepo: current !== undefined });
+      chooseRepo: (current: unknown, mode?: string, hire?: { animal: string }) => {
+        teacher.push(
+          hire ? { chooseRepo: mode, hire: hire.animal } : { chooseRepo: current !== undefined },
+        );
         return Promise.resolve({
           path: '/Users/osel/otro',
           error: null,
           state: null,
-          teacherMoved: true,
+          teacherMoved: !hire,
+          hired: Boolean(hire),
         });
       },
       // Dos aulas: la tuya y la del Oso en «web», de vacaciones.
