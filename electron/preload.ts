@@ -45,9 +45,8 @@ const bridge: DesktopBridge = {
   getLimits: () => ipcRenderer.invoke(IPC.limitsGet),
   onLimits: (listener) => subscribe(IPC.limitsChanged, listener),
   onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),
-  onAgentEvent: (listener) => subscribe(IPC.agentEvent, listener),
-  onAgentDone: (listener) => subscribe(IPC.agentDone, listener),
-  onAgentAsk: (listener) => subscribe(IPC.agentAsk, listener),
+  agentSnapshot: () => ipcRenderer.invoke(IPC.agentSnapshot),
+  onAgentFeed: (listener) => subscribe(IPC.agentFeed, listener),
 };
 
 contextBridge.exposeInMainWorld('chalk', bridge);

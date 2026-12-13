@@ -157,6 +157,14 @@ export const TaskSchema = z.object({
   checks: z.array(CheckSchema).max(MAX_CHECKS).default([]),
   /** En qué anda el alumno ahora (explorando, implementando, comprobando), según sus herramientas. */
   phase: PhaseSchema.nullable().default(null),
+  /**
+   * Lo último que se aplicó de lo que cuenta su alumno: en qué apertura de la app
+   * (`run`) y con qué número. Al recargar la ventana nada se aplica dos veces.
+   */
+  feed: z
+    .object({ run: z.string().max(40), seq: z.number().int().min(0) })
+    .nullable()
+    .default(null),
 });
 export type Task = z.infer<typeof TaskSchema>;
 

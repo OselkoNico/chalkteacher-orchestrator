@@ -336,3 +336,84 @@ describe('el encargo para el CLI', () => {
     expect(formatTokens(2_500_000)).toBe('2,5 M');
   });
 });
+
+describe('lo que cuentan los alumnos, en lotes numerados', () => {
+  const tool = (seq: number, target: string) => ({
+    seq,
+    taskId: 'T1',
+    type: 'evento' as const,
+    event: { kind: 'herramienta' as const, tool: 'Editar' as const, target, detail: '' },
+  });
+
+  it('aplica un lote entero y salta lo que ya tenía aplicado', () => {
+    const items = [tool(1, 'a.ts'), tool(2, 'b.ts')];
+    const once = run(realClassroom(), { type: 'realFeed', now: T0, run: 'r1', items });
+    expect(once.tasks[0]).toMatchObject({ progress: 6, files: ['a.ts', 'b.ts'] });
+    expect(once.tasks[0]?.feed).toEqual({ run: 'r1', seq: 2 });
+    // La ventana se recarga y le llega otra vez lo mismo, y algo nuevo.
+    const again = run(once, {
+      type: 'realFeed',
+      now: T0,
+      run: 'r1',
+      items: [...items, tool(3, 'c.ts')],
+    });
+    expect(again.tasks[0]).toMatchObject({ progress: 9, files: ['a.ts', 'b.ts', 'c.ts'] });
+  });
+
+  it('tras reabrir la app los números vuelven a empezar y no se pierde nada', () => {
+    const before = run(realClassroom(), {
+      type: 'realFeed',
+      now: T0,
+      run: 'r1',
+      items: [tool(5, 'a.ts')],
+    });
+    const after = run(before, { type: 'realFeed', now: T0, run: 'r2', items: [tool(1, 'b.ts')] });
+    expect(after.tasks[0]?.files).toEqual(['a.ts', 'b.ts']);
+  });
+
+  it('un lote con el fin del turno entrega la tarea', () => {
+    const state = run(realClassroom(), {
+      type: 'realFeed',
+      now: T0,
+      run: 'r1',
+      items: [tool(1, 'saludo.ts'), { seq: 2, taskId: 'T1', type: 'fin', result: ok }],
+    });
+    expect(state.tasks[0]?.status).toBe('en_revision');
+  });
+
+  it('un permiso repetido al recargar no se apunta dos veces', () => {
+    const request = { tool: 'Bash', command: 'npm install zod', reason: 'pruebas', what: '' };
+    const ask = { type: 'permiso' as const, taskId: 'T1', request };
+    const state = run(
+      realClassroom(),
+      { type: 'realFeed', now: T0, run: 'r1', items: [{ ...ask, seq: 1 }] },
+      // Otra apertura de la app con el mismo permiso aún delante.
+      { type: 'realFeed', now: T0, run: 'r2', items: [{ ...ask, seq: 1 }] },
+    );
+    expect(state.tasks[0]?.permission).toMatchObject({ state: 'pendiente', live: true });
+    expect(state.log.filter((l) => l.text.includes('npm install zod'))).toHaveLength(1);
+  });
+
+  it('un permiso que tu nivel aprueba no te pregunta', () => {
+    const request = { tool: 'Bash', command: 'npm install zod', reason: 'pruebas', what: '' };
+    const state = run(realClassroom(), {
+      type: 'realFeed',
+      now: T0,
+      run: 'r1',
+      items: [{ seq: 1, taskId: 'T1', type: 'permiso', request }],
+      approved: { 1: 'nivel confiado' },
+    });
+    expect(state.tasks[0]?.permission?.state).not.toBe('pendiente');
+  });
+
+  it('al recargar solo la ventana, una tarea cuyo CLI sigue no se da por cortada', () => {
+    const working = run(realClassroom(), {
+      type: 'realActivity',
+      now: T0,
+      taskId: 'T1',
+      event: { kind: 'sesion', sessionId: 'sesion-123' },
+    });
+    expect(interruptRealTasks(working, T0, new Set(['T1'])).tasks[0]?.interruption).toBeNull();
+    expect(interruptRealTasks(working, T0).tasks[0]?.interruption).toBe('esperando');
+  });
+});

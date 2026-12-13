@@ -15,8 +15,11 @@ import type { Page } from '@playwright/test';
 export async function mockBridge(page: Page) {
   await page.addInitScript(() => {
     type Listener = (message: unknown) => void;
-    const events: Listener[] = [];
-    const done: Listener[] = [];
+    // Como el proceso principal: todo numerado y en lotes (aquí, de uno en uno).
+    const feed: Listener[] = [];
+    let seq = 0;
+    const toFeed = (item: Record<string, unknown>) =>
+      feed.forEach((l) => l({ run: 'prueba', items: [{ seq: ++seq, ...item }] }));
     const calls: unknown[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
     // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
@@ -108,7 +111,7 @@ export async function mockBridge(page: Page) {
       startAgent: (request: { taskId: string }) => {
         calls.push(request);
         const { taskId } = request;
-        const say = (event: unknown) => events.forEach((l) => l({ taskId, event }));
+        const say = (event: unknown) => toFeed({ taskId, type: 'evento', event });
         // Como los CLI de verdad: lo primero que cuentan es su sesión.
         say({ kind: 'sesion', sessionId: 'sesion-abc-123' });
         // En modo lento el primer turno no termina nunca: la app se cierra a mitad.
@@ -134,30 +137,29 @@ export async function mockBridge(page: Page) {
           });
         }, 200);
         setTimeout(() => {
-          done.forEach((l) =>
-            l({
-              taskId,
-              result: {
-                ok: true,
-                // En modo permiso, el primer turno se para a pedir «npm install zod»
-                // (o la orden que diga la prueba).
-                ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
-                  ? {
-                      sessionId: 'sesion-abc-123',
-                      permission: {
-                        tool: 'Bash',
-                        command: localStorage.getItem('orden') ?? 'npm install zod',
-                        reason: 'para las pruebas',
-                      },
-                    }
-                  : {}),
-                summary: 'He arreglado el login con Enter.',
-                error: null,
-                usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
-                files: [{ path: 'src/login.ts', added: 4, removed: 1 }],
-              },
-            }),
-          );
+          toFeed({
+            taskId,
+            type: 'fin',
+            result: {
+              ok: true,
+              // En modo permiso, el primer turno se para a pedir «npm install zod»
+              // (o la orden que diga la prueba).
+              ...(localStorage.getItem('modo') === 'permiso' && calls.length === 1
+                ? {
+                    sessionId: 'sesion-abc-123',
+                    permission: {
+                      tool: 'Bash',
+                      command: localStorage.getItem('orden') ?? 'npm install zod',
+                      reason: 'para las pruebas',
+                    },
+                  }
+                : {}),
+              summary: 'He arreglado el login con Enter.',
+              error: null,
+              usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
+              files: [{ path: 'src/login.ts', added: 4, removed: 1 }],
+            },
+          });
         }, 600);
         return Promise.resolve();
       },
@@ -249,15 +251,11 @@ export async function mockBridge(page: Page) {
           ),
         );
       },
-      onAgentEvent: (listener: Listener) => {
-        events.push(listener);
+      onAgentFeed: (listener: Listener) => {
+        feed.push(listener);
         return () => undefined;
       },
-      onAgentDone: (listener: Listener) => {
-        done.push(listener);
-        return () => undefined;
-      },
-      onAgentAsk: () => () => undefined,
+      agentSnapshot: () => Promise.resolve({ run: 'prueba', running: [], items: [] }),
       answerAgent: () => Promise.resolve(),
       discardTask: () => Promise.resolve(),
     };

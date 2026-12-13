@@ -4,13 +4,7 @@ import type {
   FileWriteRequest,
   FileWriteResult,
 } from '../src/core/files';
-import type {
-  AgentAsk,
-  AgentDone,
-  AgentEventMessage,
-  CliStatus,
-  StartAgentRequest,
-} from '../src/core/live';
+import type { CliStatus, FeedBatch, FeedSnapshot, StartAgentRequest } from '../src/core/live';
 import type {
   TeacherActivity,
   TeacherConfig,
@@ -51,10 +45,9 @@ export const IPC = {
   teacherMemoryGet: 'profesor:memoria',
   teacherMemorySet: 'profesor:recordar',
   limitsGet: 'limites:obtener',
+  agentSnapshot: 'alumnos:estado',
   /** Del proceso principal a la ventana. */
-  agentEvent: 'alumno:evento',
-  agentDone: 'alumno:fin',
-  agentAsk: 'alumno:permiso',
+  agentFeed: 'alumnos:lote',
   teacherActivity: 'profesor:actividad',
   limitsChanged: 'limites:cambio',
 } as const;
@@ -143,7 +136,11 @@ export interface DesktopBridge {
   getLimits(): Promise<unknown>;
   onLimits(listener: (snapshot: unknown) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
-  onAgentEvent(listener: (message: AgentEventMessage) => void): () => void;
-  onAgentDone(listener: (message: AgentDone) => void): () => void;
-  onAgentAsk(listener: (message: AgentAsk) => void): () => void;
+  /**
+   * Al (re)cargar la ventana: qué tareas siguen con su CLI en marcha y lo último
+   * que contó cada alumno, numerado, para ponerse al día sin duplicar nada.
+   */
+  agentSnapshot(): Promise<FeedSnapshot>;
+  /** Lo que cuentan los alumnos (eventos, fin de turno, permisos), numerado y en lotes. */
+  onAgentFeed(listener: (batch: FeedBatch) => void): () => void;
 }

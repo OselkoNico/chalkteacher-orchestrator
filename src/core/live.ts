@@ -133,16 +133,61 @@ export const StartAgentRequestSchema = z.object({
 });
 export type StartAgentRequest = z.infer<typeof StartAgentRequestSchema>;
 
-export const AgentEventMessageSchema = z.object({ taskId: TaskIdSchema, event: LiveEventSchema });
-/** Un alumno pide permiso en vivo (instalar, descargar): espera tu respuesta. */
-export const AgentAskMessageSchema = z.object({
-  taskId: TaskIdSchema,
-  request: PermissionRequestSchema,
+/**
+ * Lo que cuentan los alumnos llega a la ventana numerado y en lotes. Cada
+ * elemento lleva su número (`seq`), que solo crece mientras la app sigue
+ * abierta; `run` cambia cada vez que se abre la app. Con los dos, la ventana
+ * sabe qué ya ha aplicado y nunca aplica nada dos veces.
+ */
+const FeedSeqSchema = z.number().int().positive();
+export const FeedItemSchema = z.discriminatedUnion('type', [
+  z.object({
+    seq: FeedSeqSchema,
+    taskId: TaskIdSchema,
+    type: z.literal('evento'),
+    event: LiveEventSchema,
+  }),
+  z.object({
+    seq: FeedSeqSchema,
+    taskId: TaskIdSchema,
+    type: z.literal('fin'),
+    result: RunResultSchema,
+  }),
+  z.object({
+    seq: FeedSeqSchema,
+    taskId: TaskIdSchema,
+    type: z.literal('permiso'),
+    request: PermissionRequestSchema,
+  }),
+]);
+export type FeedItem = z.infer<typeof FeedItemSchema>;
+export const FeedRunSchema = z.string().regex(/^[\w-]{1,40}$/);
+/** Un lote: varios elementos seguidos, en orden. Cada uno se valida por separado. */
+export const FeedBatchSchema = z.object({
+  run: FeedRunSchema,
+  items: z.array(z.unknown()).max(10_000),
 });
-export type AgentAsk = z.infer<typeof AgentAskMessageSchema>;
-export const AgentDoneMessageSchema = z.object({ taskId: TaskIdSchema, result: RunResultSchema });
-export type AgentEventMessage = z.infer<typeof AgentEventMessageSchema>;
-export type AgentDone = z.infer<typeof AgentDoneMessageSchema>;
+export interface FeedBatch {
+  run: string;
+  items: FeedItem[];
+}
+/** Lo que la ventana pide al (re)cargarse: qué tareas siguen en marcha y lo último de cada una. */
+export const FeedSnapshotSchema = FeedBatchSchema.extend({
+  running: z.array(TaskIdSchema).max(100),
+});
+export interface FeedSnapshot extends FeedBatch {
+  running: string[];
+}
+
+/** Valida cada elemento de un lote; uno roto no tira los demás. */
+export function feedItems(raw: unknown[]): FeedItem[] {
+  const items: FeedItem[] = [];
+  for (const item of raw) {
+    const parsed = FeedItemSchema.safeParse(item);
+    if (parsed.success) items.push(parsed.data);
+  }
+  return items;
+}
 
 export const CliInfoSchema = z.object({
   version: z.string().max(40).nullable(),

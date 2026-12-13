@@ -183,6 +183,9 @@ export function createGuard(deps: GuardDeps) {
       };
     },
 
+    /** Si esa tarea está parada esperando tu respuesta a un permiso en vivo. */
+    asking: (taskId: string): boolean => waiting.has(taskId),
+
     /** Tu respuesta desde la app. Devuelve si había algo esperando. */
     answer(taskId: string, allow: boolean, instruction?: string): boolean {
       const pending = waiting.get(taskId);

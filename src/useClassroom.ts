@@ -3,6 +3,7 @@ import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
 import { answerLocally } from './core/localCommands';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
+import { FeedSnapshotSchema, feedItems, type FeedSnapshot } from './core/live';
 import type { PermissionLevel } from './core/policy';
 import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
@@ -35,10 +36,11 @@ export interface ChatMessage {
 export const SAVE_DELAY_MS = 400;
 
 type HookAction =
-  Parameters<typeof reducer>[1] | { type: 'load'; now: number; state: ClassroomState };
+  | Parameters<typeof reducer>[1]
+  | { type: 'load'; now: number; state: ClassroomState; alive?: ReadonlySet<string> };
 
 function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
-  if (action.type === 'load') return interruptRealTasks(action.state, action.now);
+  if (action.type === 'load') return interruptRealTasks(action.state, action.now, action.alive);
   return reducer(state, action);
 }
 
@@ -65,29 +67,58 @@ export function useClassroom() {
   // El aula se recupera de SQLite al abrir y se guarda tras cada cambio. Sin la
   // app de escritorio no hay puente: la ventana solo enseña cómo abrirla.
   const [loaded, setLoaded] = useState(() => desktopBridge() === undefined);
+  /** Lo que el proceso principal tenía de los alumnos al abrir (o recargar) la ventana. */
+  const [snapshot, setSnapshot] = useState<FeedSnapshot | null>(null);
   useEffect(() => {
     const bridge = desktopBridge();
     if (!bridge) return;
-    bridge
-      .loadClassroom()
-      .then((saved) => {
+    Promise.all([bridge.loadClassroom(), bridge.agentSnapshot().catch(() => null)])
+      .then(([saved, rawSnapshot]) => {
+        const found = FeedSnapshotSchema.safeParse(rawSnapshot);
+        const current = found.success
+          ? { ...found.data, items: feedItems(found.data.items) }
+          : null;
+        // Si solo se recargó la ventana, sus CLI siguen trabajando (o acaban de
+        // terminar): esas tareas no se dan por cortadas.
+        const alive = new Set([
+          ...(current?.running ?? []),
+          ...(current?.items ?? []).filter((i) => i.type === 'fin').map((i) => i.taskId),
+        ]);
         const parsed = ClassroomStateSchema.safeParse(saved);
-        if (parsed.success) send({ type: 'load', now: Date.now(), state: parsed.data });
+        if (parsed.success) send({ type: 'load', now: Date.now(), state: parsed.data, alive });
+        setSnapshot(current);
       })
       .catch((error: unknown) => console.error('No se pudo recuperar el aula', error))
       .finally(() => setLoaded(true));
   }, []);
 
+  // Se guarda poco después de cada cambio, y como mucho cada SAVE_DELAY_MS: con
+  // alumnos trabajando sin parar, esperar a que haya calma sería no guardar nunca.
+  const latest = useRef(state);
+  const saveTimer = useRef<number | null>(null);
   useEffect(() => {
+    latest.current = state;
     const bridge = desktopBridge();
-    if (!bridge || !loaded) return;
-    const timer = window.setTimeout(() => {
-      bridge.saveClassroom(state).catch((error: unknown) => {
+    if (!bridge || !loaded || saveTimer.current !== null) return;
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      bridge.saveClassroom(latest.current).catch((error: unknown) => {
         console.error('No se pudo guardar el aula', error);
       });
     }, SAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
   }, [state, loaded]);
+  // Al cerrar la ventana no se queda nada sin guardar.
+  useEffect(
+    () => () => {
+      if (saveTimer.current === null) return;
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      void desktopBridge()
+        ?.saveClassroom(latest.current)
+        .catch(() => undefined);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (paused || !loaded) return;
@@ -99,7 +130,7 @@ export function useClassroom() {
     (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),
     [],
   );
-  const real = useRealAgents(state, send, loaded);
+  const real = useRealAgents(state, send, loaded, snapshot);
 
   /** Añade mensajes al chat, sin pasar del máximo. */
   const say = useCallback((lines: TeacherLine[]) => {

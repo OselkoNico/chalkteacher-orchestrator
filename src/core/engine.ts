@@ -1,4 +1,4 @@
-import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider } from './live';
+import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider, type FeedItem } from './live';
 import { studentCatalog } from './avatars';
 import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
 import { neverAllowed, PermissionRequestSchema } from './permissions';
@@ -44,6 +44,17 @@ export type Action =
     }
   | { type: 'retryWith'; now: number; taskId: string; condition: string }
   | { type: 'realAsk'; now: number; taskId: string; request: unknown }
+  /**
+   * Un lote de lo que cuentan los alumnos, numerado. Lo ya aplicado se salta.
+   * `approved`: permisos de este lote que tu nivel o una regla tuya ya aprobó.
+   */
+  | {
+      type: 'realFeed';
+      now: number;
+      run: string;
+      items: FeedItem[];
+      approved?: Record<number, string>;
+    }
   /** Un permiso en vivo que tu nivel o una regla tuya ha aprobado sin preguntarte. */
   | { type: 'realAutoApproved'; now: number; taskId: string; request: unknown; why: string }
   | { type: 'setPermissionLevel'; now: number; level: unknown }
@@ -92,6 +103,9 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'realAsk':
       realAsk(draft, action.taskId, action.request, action.now);
+      break;
+    case 'realFeed':
+      realFeed(draft, action.run, action.items, action.approved ?? {}, action.now);
       break;
     case 'realAutoApproved':
       realAutoApproved(draft, action.taskId, action.request, action.why, action.now);
@@ -232,6 +246,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     interruption: null,
     checks: [],
     phase: null,
+    feed: null,
   };
   draft.tasks.push(task);
 
@@ -415,6 +430,33 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
 // ---------------------------------------------------------------------------
 
 // --- Alumnos reales -------------------------------------------------------
+
+/**
+ * Aplica un lote de lo que cuentan los alumnos, en orden, de una sola vez: con
+ * 5 alumnos a la vez el aula se copia una vez por lote y no una vez por línea.
+ * Lo que la tarea ya tenía aplicado (mismo `run`, número menor o igual) se salta.
+ */
+function realFeed(
+  draft: ClassroomState,
+  run: string,
+  items: FeedItem[],
+  approved: Record<number, string>,
+  now: number,
+): void {
+  for (const item of items) {
+    const task = draft.tasks.find((t) => t.id === item.taskId);
+    if (!task) continue;
+    if (task.feed?.run === run && item.seq <= task.feed.seq) continue;
+    task.feed = { run, seq: item.seq };
+    if (item.type === 'evento') realActivity(draft, item.taskId, item.event);
+    else if (item.type === 'fin') realFinished(draft, item.taskId, item.result, now);
+    else {
+      const why = approved[item.seq];
+      if (why) realAutoApproved(draft, item.taskId, item.request, why, now);
+      else realAsk(draft, item.taskId, item.request, now);
+    }
+  }
+}
 
 /** Lo que va contando el alumno real mientras trabaja. */
 function realActivity(draft: ClassroomState, taskId: string, input: unknown): void {
@@ -681,6 +723,10 @@ function realAsk(draft: ClassroomState, taskId: string, input: unknown, now: num
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!request.success || !task || task.status !== 'en_marcha') return;
   if (neverAllowed(request.data.command) !== null) return;
+  // Ya lo tenías delante (la ventana se recargó): no se apunta dos veces.
+  const current = task.permission;
+  if (current?.state === 'pendiente' && current.live && current.command === request.data.command)
+    return;
   task.permission = { ...request.data, state: 'pendiente', live: true, instruction: null };
   const name = draft.agents.find((a) => a.id === task.agentId)?.name ?? 'El alumno';
   addLog(
@@ -719,9 +765,15 @@ const OLD_NO_CHANGES = 'Terminó sin cambiar ningún archivo.';
  * con su alumno y su carpeta a que pulses «Reanudar» (o las dejes en ideas);
  * si no, vuelven a ideas. Nunca se relanzan solas.
  */
-export function interruptRealTasks(state: ClassroomState, now: number): ClassroomState {
+export function interruptRealTasks(
+  state: ClassroomState,
+  now: number,
+  alive: ReadonlySet<string> = new Set(),
+): ClassroomState {
   const draft = structuredClone(state);
   for (const task of draft.tasks) {
+    // Solo se recargó la ventana: su CLI sigue trabajando, no se ha cortado nada.
+    if (task.status === 'en_marcha' && alive.has(task.id)) continue;
     // Esperando tu permiso no hay ningún CLI trabajando: sigue esperando.
     // (En vivo sí: el CLI que esperaba la respuesta ya no existe.)
     if (
