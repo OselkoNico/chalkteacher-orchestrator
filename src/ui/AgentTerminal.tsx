@@ -49,7 +49,13 @@ export function AgentTerminal({ id, taskId }: { id: string; taskId: string | nul
       const message = ExitSchema.safeParse(raw);
       if (message.success && message.data.id === id && live) setEnded(true);
     });
-    const typing = term.onData((data) => void bridge.writeTerminal(id, data));
+    // Al repintar lo que ya mostraba, xterm contesta otra vez a las preguntas
+    // que la shell hizo entonces (su color de fondo, qué terminal es): esas
+    // respuestas no se mandan, o aparecerían escritas en la línea de órdenes.
+    let replaying = false;
+    const typing = term.onData((data) => {
+      if (!replaying) void bridge.writeTerminal(id, data);
+    });
     const resizing = term.onResize(({ cols, rows }) => void bridge.resizeTerminal(id, cols, rows));
     const observer = new ResizeObserver(() => fit.fit());
     observer.observe(host);
@@ -58,7 +64,12 @@ export function AgentTerminal({ id, taskId }: { id: string; taskId: string | nul
       .openTerminal({ id, taskId, cols: term.cols, rows: term.rows })
       .then(({ replay, cwd: folder }) => {
         if (!live) return;
-        if (replay) term.write(replay);
+        if (replay) {
+          replaying = true;
+          term.write(replay, () => {
+            replaying = false;
+          });
+        }
         setCwd(folder);
         setError(null);
         setEnded(false);
