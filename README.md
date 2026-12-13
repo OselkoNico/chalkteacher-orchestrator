@@ -217,18 +217,18 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 - ~~**Demo mode removed.** The app always starts for real, with an empty classroom: no simulated teacher or students, no Simulated/Real switch, no Reset button and no "Add another AI" (it created fake students). Fake students now live only in tests, and classrooms saved with the demo are cleaned up when opened.~~ Branch `chore/quitar-modo-demo`.
 - ~~**Model and effort by level.** The teacher only picks the task level (low, medium or high) and a table you edit in School settings maps it, for each AI, to a model and an effort. The app does the mapping, spending no tokens; the task card shows level, model and effort before it is added, and a started task keeps what it was launched with. Per-task token limits stay for now.~~ PR 24.
 - ~~**Groundwork for languages (i18n), and English.** Every interface text in a Spanish strings file and its English translation, with a language picker in School settings. The README screenshots are in English.~~ PR 29.
+- ~~**A window that never freezes.** Measured with 5 students at once: events are now numbered and applied in batches every 50 ms (60 fps where it used to drop frames). If the window reloads, it asks for the state of running tasks and catches up without duplicating anything, and those tasks are no longer marked as cut off. See `docs/adr/0002`.~~ PR NN.
 
 ### Up next, in order
 
-1. **A window that never freezes.** Measure with 4 or 5 students at once and, if needed, apply their events in batches. Number events and, if the window reloads, request the state of running tasks without duplicating anything.
-2. **Session history and editable memory** with a size cap.
-3. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
-4. **Chat or terminal per agent.** Decision gates.
-5. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
-6. **See ports, update the AI CLIs and keep the computer awake.**
-7. **Automations and cron.**
-8. **Built-in browser with area selection.**
-9. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
+1. **Session history and editable memory** with a size cap.
+2. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
+3. **Chat or terminal per agent.** Decision gates.
+4. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
+5. **See ports, update the AI CLIs and keep the computer awake.**
+6. **Automations and cron.**
+7. **Built-in browser with area selection.**
+8. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, Linear and Jira, Slack and Telegram bots, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
