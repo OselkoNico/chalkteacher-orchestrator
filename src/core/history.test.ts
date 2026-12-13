@@ -24,7 +24,8 @@ describe('historial de conversaciones', () => {
         { from: 'profesor', text: '**Vale**', at: 4, markdown: true, meta: 'opus · 1 mil tokens' },
       ],
     });
-    expect(summarize(session!)).toMatchObject({ id: 'a', count: 3 });
+    if (!session) throw new Error('sin sesión');
+    expect(summarize(session)).toMatchObject({ id: 'a', count: 3 });
   });
 
   it('recorta los títulos largos y los mensajes de más', () => {
