@@ -615,6 +615,12 @@ function answerPermission(
   }
   // Se paró a esperarlo: sin ese permiso no ha terminado. No va a revisar (nada que
   // aprobar), sino a ideas con el motivo; su carpeta se queda para reintentar o descartar.
+  if (task.permission.tool === GATE_TOOL) {
+    // Paras en la puerta del plan: no ha tocado nada, vuelve a ideas con su plan.
+    task.permission = null;
+    finishReal(draft, task, 'La paraste en la puerta del plan, sin cambiar nada.', now);
+    return;
+  }
   task.permission = null;
   task.denied = what;
   finishReal(draft, task, `Le denegaste: ${what}. Sin ese permiso no ha terminado.`, now);

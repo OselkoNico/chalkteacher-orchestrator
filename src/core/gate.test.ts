@@ -49,4 +49,43 @@ describe('puertas de decisión', () => {
     expect(buildPrompt(task)).toContain('PLAN LISTO');
     expect(buildPrompt({ ...task, gate: 'abierta' })).not.toContain('PLAN LISTO');
   });
+
+  it('al parar en la puerta no cuenta como permiso denegado', () => {
+    let state = reducer(createClassroom(), {
+      type: 'createTask',
+      now: 1,
+      input: {
+        title: 'login con Enter',
+        gate: true,
+        providerId: 'codex',
+        assignedAgentId: null,
+        dependsOn: [],
+        zone: 'login',
+        start: 'ahora',
+        scheduledAt: null,
+      },
+    });
+    const task = state.tasks[0];
+    if (!task) throw new Error('sin tarea');
+    state = {
+      ...state,
+      tasks: [
+        {
+          ...task,
+          status: 'en_marcha',
+          permission: {
+            ...(extractGate('PLAN LISTO').request as NonNullable<
+              ReturnType<typeof extractGate>['request']
+            >),
+            state: 'pendiente',
+            live: false,
+            instruction: null,
+          },
+        },
+      ],
+    };
+    state = reducer(state, { type: 'answerPermission', now: 2, taskId: 'T1', allow: false });
+    expect(state.tasks[0]?.denied).toBeNull();
+    expect(state.tasks[0]?.failure).toContain('puerta del plan');
+  });
 });
