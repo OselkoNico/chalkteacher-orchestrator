@@ -52,7 +52,8 @@ export const es = {
     pauseClass: 'Pausar la clase',
     pausedChip: 'Clase en pausa · ▶ Reanudar',
     runningChip: 'Clase en marcha · ⏸ Pausar',
-    settingsHint: 'Ajustes de la escuela: límites de uso, consumo de los alumnos y tu editor',
+    settingsHint:
+      'Ajustes de la escuela: límites de uso, consumo de los alumnos, idioma y tu editor',
     settings: '⚙ Ajustes',
   },
 
@@ -399,6 +400,10 @@ export const es = {
     clisNote:
       'Los alumnos y el profesor usan los CLI oficiales de tu ordenador, con tu suscripción.',
     notInstalled: 'no instalado',
+    language: 'Idioma',
+    languageNote:
+      'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que te digan el profesor y los alumnos sigue en castellano.',
+    languageBusy: 'Espera a que no haya alumnos trabajando para cambiarlo.',
     defaultModel: 'modelo por defecto',
   },
   projectPanel: {
@@ -483,7 +488,7 @@ export const es = {
     schoolSettings: 'Ajustes de la escuela',
     principal: 'Eres el director de la escuela',
     pickStudentsMeta: 'Qué animales salen y en qué orden, por IA',
-    schoolMeta: 'Límites, consumo, niveles y tu editor, para todos los proyectos',
+    schoolMeta: 'Límites, consumo, niveles, idioma y tu editor, para todos los proyectos',
     noBranch: 'sin rama',
     backTo: (path: string) => `Volver a ${path}`,
     hidePanel: 'Ocultar proyecto',
@@ -539,5 +544,36 @@ export const es = {
       confiado:
         'Aprueba casi todo. Sigue preguntando borrar carpetas, órdenes encadenadas, cambiar un archivo de otra tarea y pasarse del presupuesto.',
     },
+  },
+  /** Textos que arma `core/` y se ven en la interfaz. */
+  core: {
+    resolved: {
+      gone: 'ya no está en la pizarra',
+      discarded: 'descartada',
+      permissionDenied: 'permiso denegado',
+      permissionAnswered: 'permiso respondido',
+      resumed: 'reanudada',
+      leftInIdeas: 'dejada en ideas',
+      approved: 'aprobada',
+      sentBack: 'devuelta con cambios',
+      retrying: 'reintentando',
+      resolved: 'resuelto',
+    },
+    noResetTime: 'sin hora de reinicio',
+    resetToday: (time: string) => `a las ${time}`,
+    resetTomorrow: (time: string) => `mañana a las ${time}`,
+    resetOn: (day: string, time: string) => `el ${day} a las ${time}`,
+    thousands: 'mil',
+    usd: (amount: string) => `~${amount} $`,
+    atTheEnd: 'al finalizar',
+    noData: 'sin dato',
+    tokens: (n: string) => `${n} tokens`,
+    cached: (n: string) => `${n} de caché`,
+    noChecks: 'No ejecutó ninguna prueba.',
+    times: (n: number) => (n === 1 ? '1 vez' : `${n} veces`),
+    lastCounts: (times: string) => ` (${times}, cuenta la última)`,
+    checksRun: (list: string) => `Pruebas que ejecutó: ${list}`,
+    defaultModel: 'modelo por defecto (se verá al trabajar)',
+    withEffort: (who: string, effort: string) => `${who} · esfuerzo ${effort}`,
   },
 };

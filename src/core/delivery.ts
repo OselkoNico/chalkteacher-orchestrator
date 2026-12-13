@@ -144,7 +144,7 @@ export function nextPhase(phase: Phase | null, event: LiveEvent): Phase | null {
 
 /** Plural sencillo: «1 vez», «3 veces». */
 function times(n: number): string {
-  return n === 1 ? '1 vez' : `${n} veces`;
+  return t.core.times(n);
 }
 
 /**
@@ -155,16 +155,16 @@ export function checksSummary(checks: readonly Check[]): {
   text: string;
   tone: 'bien' | 'mal' | 'nada';
 } {
-  if (checks.length === 0) return { text: 'No ejecutó ninguna prueba.', tone: 'nada' };
+  if (checks.length === 0) return { text: t.core.noChecks, tone: 'nada' };
   const parts = checks.map((c) => {
     const mark = c.ok === true ? '✓' : c.ok === false ? '✗' : '?';
-    const runs = c.runs > 1 ? ` (${times(c.runs)}, cuenta la última)` : '';
+    const runs = c.runs > 1 ? t.core.lastCounts(times(c.runs)) : '';
     return `${mark} ${c.command}${runs}`;
   });
   const failed = checks.some((c) => c.ok === false);
   // Con alguna sin resultado conocido (su salida iba a otra orden), no se da por buena.
   const unknown = checks.some((c) => c.ok === null);
-  const text = `Pruebas que ejecutó: ${parts.join(' · ')}`;
+  const text = t.core.checksRun(parts.join(' · '));
   return { text, tone: failed ? 'mal' : unknown ? 'nada' : 'bien' };
 }
 

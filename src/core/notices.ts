@@ -51,22 +51,23 @@ export function isPending(state: ClassroomState, notice: Notice): boolean {
 
 /** Lo que dice la tarjeta plegada: en qué quedó el aviso. */
 export function resolvedLabel(state: ClassroomState, notice: Notice): string {
-  const task = state.tasks.find((t) => t.id === notice.taskId);
-  if (!task) return 'ya no está en la pizarra';
-  if (task.discarded) return 'descartada';
+  const r = t.core.resolved;
+  const task = state.tasks.find((x) => x.id === notice.taskId);
+  if (!task) return r.gone;
+  if (task.discarded) return r.discarded;
   if (notice.kind === 'permiso') {
-    if (task.denied && task.status !== 'en_marcha') return 'permiso denegado';
-    return 'permiso respondido';
+    if (task.denied && task.status !== 'en_marcha') return r.permissionDenied;
+    return r.permissionAnswered;
   }
   if (notice.kind === 'interrumpida') {
-    if (task.status === 'en_marcha' || task.status === 'en_revision') return 'reanudada';
-    if (task.status === 'idea') return 'dejada en ideas';
+    if (task.status === 'en_marcha' || task.status === 'en_revision') return r.resumed;
+    if (task.status === 'idea') return r.leftInIdeas;
   }
-  if (task.status === 'terminada') return 'aprobada';
-  if (task.changesRequested !== null) return 'devuelta con cambios';
+  if (task.status === 'terminada') return r.approved;
+  if (task.changesRequested !== null) return r.sentBack;
   if (task.status === 'en_marcha' || task.status === 'lista' || task.status === 'bloqueada')
-    return notice.kind === 'revision' ? 'devuelta con cambios' : 'reintentando';
-  return 'resuelto';
+    return notice.kind === 'revision' ? r.sentBack : r.retrying;
+  return r.resolved;
 }
 
 /** El título corto de cada clase de aviso. */

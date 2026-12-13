@@ -6,7 +6,7 @@ import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
-import { t } from '../i18n';
+import { changeLanguage, language, LANGUAGES, t, type Language } from '../i18n';
 
 const s = t.schoolSettings;
 
@@ -42,6 +42,9 @@ export function SchoolSettings({
     id,
     provider: state.providers.find((p) => p.id === id),
   })).filter((row) => row.provider);
+
+  // Cambiar de idioma recarga la ventana: mejor no hacerlo con alumnos trabajando.
+  const busy = state.tasks.some((task) => task.status === 'en_marcha');
 
   return (
     <section className={styles.page} aria-label={s.label} data-testid="ajustes-escuela">
@@ -122,6 +125,25 @@ export function SchoolSettings({
           providers={providers}
           clis={clis}
         />
+
+        <h4 className={styles.section}>{s.language}</h4>
+        <p className={styles.note}>{s.languageNote}</p>
+        <label className={styles.field}>
+          <span>{s.language}</span>
+          <select
+            data-testid="idioma"
+            value={language}
+            disabled={busy}
+            onChange={(event) => changeLanguage(event.target.value as Language)}
+          >
+            {LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.id}>
+                {lang.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {busy && <p className={styles.note}>{s.languageBusy}</p>}
 
         <h4 className={styles.section}>{s.editor}</h4>
         <p className={styles.note}>{s.editorNote}</p>

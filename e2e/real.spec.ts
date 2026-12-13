@@ -547,3 +547,20 @@ test('la tabla de niveles de Ajustes decide el modelo y el esfuerzo de cada tare
   await page.getByTestId('abrir-ajustes-escuela').click();
   await expect(page.getByTestId('nivel-codex-medio-modelo')).toHaveValue('gpt-6.2-mini');
 });
+
+test('el idioma se cambia a inglés en Ajustes de la escuela y se recuerda', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await expect(page.getByTestId('barra-estado')).toContainText('Clase en marcha');
+  await page.getByTestId('abrir-ajustes-escuela').click();
+
+  // Cambiar el idioma recarga la ventana con todos los textos en inglés.
+  await page.getByTestId('idioma').selectOption('en');
+  await expect(page.getByTestId('barra-estado')).toContainText('Class running');
+  await expect(page.getByTestId('abrir-ajustes-escuela')).toHaveText('⚙ Settings');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  // Y sigue en inglés al volver a abrir la app.
+  await page.reload();
+  await expect(page.getByTestId('barra-estado')).toContainText('Class running');
+});

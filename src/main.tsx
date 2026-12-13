@@ -8,6 +8,9 @@ import '@fontsource/kalam/400.css';
 import '@fontsource/kalam/700.css';
 import '@fontsource/cabin-sketch/700.css';
 import './global.css';
+import { language } from './i18n';
+
+document.documentElement.lang = language;
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta el elemento #root en index.html');
