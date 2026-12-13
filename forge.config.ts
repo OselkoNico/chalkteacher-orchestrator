@@ -3,14 +3,35 @@ import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { cpSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Módulos nativos que Vite deja fuera del paquete (vite.main.config.ts): se
+ * copian tal cual a la app (y se sacan del asar en packagerConfig).
+ */
+const NATIVE_MODULES = ['node-pty'];
 
 const config: ForgeConfig = {
   packagerConfig: {
     name: 'Chalkteacher',
     appBundleId: 'dev.oselkonico.chalkteacher',
-    asar: true,
+    // node-pty entero fuera del asar: su `spawn-helper` hay que poder ejecutarlo.
+    asar: { unpack: '**/node_modules/node-pty/**' },
   },
+  // node-pty trae binarios N-API ya compilados, que valen para Electron sin
+  // recompilar: compilarlo otra vez fallaría sin sus cabeceras.
+  rebuildConfig: { ignoreModules: NATIVE_MODULES },
   makers: [new MakerZIP({}, ['darwin'])],
+  hooks: {
+    packageAfterCopy: async (_config, buildPath) => {
+      for (const name of NATIVE_MODULES) {
+        cpSync(path.resolve('node_modules', name), path.join(buildPath, 'node_modules', name), {
+          recursive: true,
+        });
+      }
+    },
+  },
   plugins: [
     new VitePlugin({
       build: [

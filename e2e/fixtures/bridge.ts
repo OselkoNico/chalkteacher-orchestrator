@@ -71,6 +71,16 @@ export async function mockBridge(page: Page) {
         teacher.push({ retire: true });
         return Promise.resolve(localStorage.getItem('jubilar') === 'sí');
       },
+      // La terminal de mentira solo dice dónde se abriría.
+      openTerminal: () => {
+        teacher.push({ terminal: 'profesor' });
+        return Promise.resolve({ replay: 'hola\r\n', cwd: '/Users/osel/proyecto' });
+      },
+      writeTerminal: () => Promise.resolve(),
+      resizeTerminal: () => Promise.resolve(),
+      closeTerminal: () => Promise.resolve(),
+      onTerminalData: () => () => undefined,
+      onTerminalExit: () => () => undefined,
       cliStatus: () =>
         Promise.resolve({
           codex: { version: '0.174.0', model: 'gpt-6.2-sol' },

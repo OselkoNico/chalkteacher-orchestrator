@@ -49,6 +49,7 @@ import { createFeed, type Feed } from './agents/feed';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
+import { createTerminals, type Terminals } from './terminal';
 import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
 import { pendingFiles } from '../src/core/delivery';
@@ -81,12 +82,46 @@ let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
 let feed: Feed | null = null;
+let terminals: Terminals | null = null;
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send(channel, message);
   }
+}
+
+const TerminalSizeSchema = z.object({
+  cols: z.number().int().min(2).max(500),
+  rows: z.number().int().min(2).max(300),
+});
+/** El profesor tiene una sola terminal. */
+const TEACHER_TERMINAL = 'profesor';
+
+/**
+ * La terminal del profesor: una shell en el repositorio del proyecto. La
+ * ventana no elige la carpeta; la decide este proceso.
+ */
+function registerTerminals(repo: () => string | null): void {
+  const live = createTerminals({
+    onData: (_id, data) => toWindow(IPC.terminalData, { data }),
+    onExit: () => toWindow(IPC.terminalExit, {}),
+  });
+  terminals = live;
+  handle(IPC.terminalOpen, (input) => {
+    const { cols, rows } = TerminalSizeSchema.parse(input);
+    const cwd = repo();
+    if (!cwd) throw new Error('Elige primero el repositorio del proyecto.');
+    return live.open(TEACHER_TERMINAL, cwd, cols, rows);
+  });
+  handle(IPC.terminalInput, (data) => {
+    live.write(TEACHER_TERMINAL, z.string().max(100_000).parse(data));
+  });
+  handle(IPC.terminalResize, (cols, rows) => {
+    const size = TerminalSizeSchema.parse({ cols, rows });
+    live.resize(TEACHER_TERMINAL, size.cols, size.rows);
+  });
+  handle(IPC.terminalClose, () => live.close(TEACHER_TERMINAL));
 }
 
 function rendererRoot(): string {
@@ -642,6 +677,7 @@ if (!app.requestSingleInstanceLock()) {
     handle(IPC.agentSnapshot, () =>
       studentFeed.snapshot(manager.runningTasks(), (taskId) => studentGuard.asking(taskId)),
     );
+    registerTerminals(() => classroom.getSetting('repo'));
     limits.start();
     void adoptLoginShellPath();
     createWindow();
@@ -696,6 +732,7 @@ if (!app.requestSingleInstanceLock()) {
     teacher?.stop();
     limits?.stop();
     feed?.close();
+    terminals?.closeAll();
     store?.close();
     store = null;
   });

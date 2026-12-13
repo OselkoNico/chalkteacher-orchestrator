@@ -291,6 +291,9 @@ export const en: Strings = {
   },
 
   transcript: {
+    terminalIn: (folder: string) => `Terminal in ${folder}`,
+    terminalOpening: 'Opening the terminal…',
+    terminalRestart: 'Open another',
     label: (name: string) => `What ${name} is doing`,
     onlyDesktop: 'Students only work in the desktop app.',
     noCliYet: (provider: string | undefined) =>
@@ -439,7 +442,7 @@ export const en: Strings = {
   },
 
   projectPanel: {
-    tabs: { review: 'Review', project: 'Project', history: 'History' },
+    tabs: { review: 'Review', project: 'Project', history: 'History', terminal: 'Terminal' },
     label: 'Project',
     tabsLabel: 'Project panel',
     permissions: 'Permissions',

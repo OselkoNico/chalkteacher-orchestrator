@@ -288,6 +288,9 @@ export const es = {
     add: (name: string) => `Añadir ${name}`,
   },
   transcript: {
+    terminalIn: (folder: string) => `Terminal en ${folder}`,
+    terminalOpening: 'Abriendo la terminal…',
+    terminalRestart: 'Abrir otra',
     label: (name: string) => `Lo que hace ${name}`,
     onlyDesktop: 'Los alumnos solo trabajan en la app de escritorio.',
     noCliYet: (provider: string | undefined) =>
@@ -435,7 +438,7 @@ export const es = {
     defaultModel: 'modelo por defecto',
   },
   projectPanel: {
-    tabs: { review: 'Revisar', project: 'Proyecto', history: 'Historial' },
+    tabs: { review: 'Revisar', project: 'Proyecto', history: 'Historial', terminal: 'Terminal' },
     label: 'Proyecto',
     tabsLabel: 'Panel del proyecto',
     permissions: 'Permisos',

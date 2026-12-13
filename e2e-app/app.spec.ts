@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { DesktopBridge } from '../electron/ipc';
 import { createClassroom } from '../src/core/classroom';
 import { reducer } from '../src/core/engine';
+import { openStore } from '../electron/store';
 
 declare global {
   interface Window {
@@ -35,6 +36,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'askTeacher',
       'chooseRepo',
       'cliStatus',
+      'closeTerminal',
       'confirmTask',
       'discardTask',
       'getConversation',
@@ -50,10 +52,14 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'onAgentFeed',
       'onLimits',
       'onTeacherActivity',
+      'onTerminalData',
+      'onTerminalExit',
       'openClassroom',
       'openFile',
+      'openTerminal',
       'readFile',
       'repoFiles',
+      'resizeTerminal',
       'retireTeacher',
       'saveClassroom',
       'saveConversation',
@@ -69,6 +75,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'teacherModels',
       'teachersTaken',
       'writeFile',
+      'writeTerminal',
     ]);
 
     // Arranca con el aula vacía, sin datos de ejemplo.
@@ -135,5 +142,40 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
     await app.close();
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('la terminal real (node-pty) funciona en la app empaquetada', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
+  const project = mkdtempSync(join(tmpdir(), 'chalkteacher-repo-'));
+  const store = openStore(join(dataDir, 'chalkteacher.db'));
+  store.setSetting('repo', project);
+  store.close();
+  const app = await electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  try {
+    const page = await app.firstWindow();
+    const opened = await page.evaluate(async () => {
+      const bridge = window.chalk;
+      if (!bridge) return 'sin puente';
+      const seen: string[] = [];
+      (window as unknown as { __seen: string[] }).__seen = seen;
+      bridge.onTerminalData((m) => seen.push(m.data));
+      const { cwd } = await bridge.openTerminal({ cols: 80, rows: 24 });
+      await bridge.writeTerminal('echo "pty-$((40+2))"\r');
+      return cwd;
+    });
+    expect(opened).toBe(project);
+    await expect
+      .poll(
+        () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen.join('')),
+        {
+          timeout: 15_000,
+        },
+      )
+      .toContain('pty-42');
+  } finally {
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(project, { recursive: true, force: true });
   }
 });

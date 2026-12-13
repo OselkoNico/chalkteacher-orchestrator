@@ -45,6 +45,14 @@
   font: 600 10px/16px var(--letra-mono);
 }
 
+/* La terminal ocupa todo el panel, sin el margen de las otras pestañas. */
+.terminal {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .body {
   flex: 1;
   min-height: 0;

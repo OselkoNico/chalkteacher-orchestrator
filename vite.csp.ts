@@ -8,7 +8,9 @@ import type { Plugin } from 'vite';
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self'",
+  // La terminal (xterm.js) crea sus estilos en <style>: sin scripts de fuera ni
+  // conexiones, un estilo en línea no puede sacar nada de la app.
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'none'",
