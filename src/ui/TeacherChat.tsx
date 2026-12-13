@@ -14,18 +14,14 @@ const timeFormat = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '
 /** Lo que se contesta con código, sin gastar tokens. */
 const SUGGESTIONS = ['¿Cómo va?', '¿Qué archivos tocan?'];
 
-const BUDGET_WORDS: Record<Ficha['budget'], string> = {
-  bajo: 'poco',
-  medio: 'normal',
-  alto: 'mucho',
-};
-
 interface Props {
   chat: ChatMessage[];
   onSend: (text: string) => void;
   teacher: Teacher;
   /** Alumnos del aula, para enseñar quién hará la ficha. */
   who: (ficha: Ficha) => string;
+  /** Nivel, modelo y esfuerzo con los que trabajará, según tu tabla. */
+  plan: (ficha: Ficha) => string;
   /** Lo que hace falta para pintar y responder las tarjetas de avisos. */
   notices?: NoticeHandlers;
 }
@@ -35,7 +31,7 @@ interface Props {
  * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
  * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({ chat, onSend, teacher, who, notices }: Props) {
+export function TeacherChat({ chat, onSend, teacher, who, plan, notices }: Props) {
   const ready = teacher.available;
   const config = teacher.config;
   const title = teacherTitle(config);
@@ -119,6 +115,7 @@ export function TeacherChat({ chat, onSend, teacher, who, notices }: Props) {
             ficha={teacher.ficha}
             ready={teacher.ready}
             who={who(teacher.ficha)}
+            plan={plan(teacher.ficha)}
             request={teacher.request}
             onConfirm={teacher.confirm}
             onCancel={teacher.cancel}
@@ -142,6 +139,7 @@ function FichaCard({
   ficha,
   ready,
   who,
+  plan,
   request,
   onConfirm,
   onCancel,
@@ -149,6 +147,7 @@ function FichaCard({
   ficha: Ficha;
   ready: boolean;
   who: string;
+  plan: string;
   /** Tus palabras literales: le llegan al alumno tal cual. */
   request: string | null;
   onConfirm: () => void;
@@ -169,10 +168,7 @@ function FichaCard({
     ['Para', `${who}${ficha.zone ? `, zona «${ficha.zone}»` : ''}`],
     ['Archivos', ficha.files?.join(', ') ?? 'los que hagan falta en la zona'],
     ['Límites', ficha.limits || 'ninguno'],
-    [
-      'Esfuerzo',
-      `${BUDGET_WORDS[ficha.budget]}${long ? ' · tarea larga, con ficha para retomarla' : ''}`,
-    ],
+    ['Nivel', `${plan}${long ? ' · tarea larga, con ficha para retomarla' : ''}`],
     ...(ficha.dependsOn.length > 0
       ? [['Espera a', ficha.dependsOn.join(', ')] as [string, string]]
       : []),

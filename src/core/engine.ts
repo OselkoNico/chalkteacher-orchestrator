@@ -217,6 +217,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     changes: [],
     summary: null,
     model: null,
+    plan: null,
     archived: false,
     sessionId: null,
     permission: null,
@@ -398,6 +399,7 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
     task.usage = null;
     task.changes = [];
     task.sessionId = null;
+    task.plan = null;
     task.permission = null;
     task.usageBefore = null;
     task.denied = null;
@@ -421,6 +423,7 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
 
   if (event.data.kind === 'uso') task.usage = withBefore(task, event.data.usage);
   if (event.data.kind === 'modelo') task.model = event.data.model;
+  if (event.data.kind === 'nivel') task.plan = event.data.plan;
   if (event.data.kind === 'sesion') task.sessionId = event.data.sessionId;
   // La fase y las pruebas salen de sus herramientas: sin preguntar al modelo.
   task.phase = nextPhase(task.phase, event.data);

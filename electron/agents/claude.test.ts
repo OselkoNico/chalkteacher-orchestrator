@@ -15,6 +15,13 @@ describe('Claude Code', () => {
     expect(args[args.indexOf('--disallowedTools') + 1]).toContain('Bash(git commit *)');
     expect(args).not.toContain('--bare'); // --bare no usa la sesión de tu suscripción
     expect(args).not.toContain('--dangerously-skip-permissions');
+    expect(args).not.toContain('--model');
+  });
+
+  it('con el modelo de su nivel, se lo pasa al CLI', () => {
+    const args = claudeArgs('alta', null, null, 'opus');
+    expect(args[args.indexOf('--model') + 1]).toBe('opus');
+    expect(args.join(' ')).toContain('--effort high');
   });
 
   it('cuenta si una orden de terminal salió bien o falló', () => {

@@ -24,8 +24,15 @@ const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'hi
 export function codexArgs(
   effort: Effort,
   resume: { sessionId: string; permission: PermissionRequest | null } | null = null,
+  model: string | null = null,
 ): string[] {
-  const common = ['--json', '-c', `model_reasoning_effort="${EFFORT[effort]}"`];
+  // El modelo ya viene validado (ModelNameSchema: sin comillas ni espacios).
+  const common = [
+    '--json',
+    '-c',
+    `model_reasoning_effort="${EFFORT[effort]}"`,
+    ...(model ? ['-c', `model="${model}"`] : []),
+  ];
   if (resume) {
     // Al aprobarle un permiso, la orden ya la ha ejecutado la app (approved.ts):
     // sigue su misma sesión con el mismo sandbox de siempre, sin red.

@@ -234,7 +234,7 @@ function TaskCard({
           'El primero libre'
         )}
         {' · '}
-        {taskEffort(task)}
+        nivel {task.budget}
         {tokens !== null && ` · ${formatTokens(tokens)}`}
       </p>
       {task.status === 'programada' && (task.scheduledAt !== null || task.dependsOn.length > 0) && (

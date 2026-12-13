@@ -75,6 +75,15 @@ export async function mockBridge(page: Page) {
         localStorage.setItem('editor', app);
         return Promise.resolve();
       },
+      getLevels: () => {
+        const saved = localStorage.getItem('niveles');
+        return Promise.resolve(saved ? (JSON.parse(saved) as unknown) : null);
+      },
+      setLevels: (table: unknown) => {
+        localStorage.setItem('niveles', JSON.stringify(table));
+        teacher.push({ setLevels: table });
+        return Promise.resolve();
+      },
       // Dos archivos: README.md sin cambios y src/login.ts cambiado desde el último commit.
       readFile: (source: { path: string; taskId: string | null }) => {
         teacher.push({ readFile: source });

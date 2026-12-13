@@ -32,6 +32,7 @@ import {
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
+import { LevelTableSchema, parseLevels } from '../src/core/levels';
 import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { insideRepo, listFiles, repoRoot } from './agents/git';
@@ -352,6 +353,10 @@ function registerIpc(
     // Solo uno de los que hay: nunca un nombre cualquiera que llegue de la ventana.
     if (!detectEditors().includes(app)) throw new Error('Ese editor no está instalado.');
     classroom.setSetting('editor', app);
+  });
+  handle(IPC.levelsGet, () => parseLevels(classroom.getSetting('niveles')));
+  handle(IPC.levelsSet, (input) => {
+    classroom.setSetting('niveles', JSON.stringify(LevelTableSchema.parse(input)));
   });
 
   handle(IPC.clis, () => cliStatus());

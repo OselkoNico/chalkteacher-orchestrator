@@ -7,7 +7,7 @@ import { mockBridge } from './fixtures/bridge';
  * propias pruebas.
  */
 /** El profesor apunta una tarea de login para Codex: la coge Capibara, la primera libre. */
-async function loginTask(page: Page) {
+async function loginTask(page: Page, level = 'medio · gpt-6.2-sol · esfuerzo medio') {
   await page.goto('/');
   const input = page.getByLabel('Mensaje para el profesor');
   await expect(page.getByTestId('sin-profesor')).toHaveCount(0);
@@ -18,6 +18,7 @@ async function loginTask(page: Page) {
   await expect(page.getByTestId('ficha')).toContainText(
     'Tu petición, literalQuiero que el login funcione con Enter',
   );
+  await expect(page.getByTestId('ficha')).toContainText(`Nivel${level}`);
   await expect(page.getByTestId('chat')).toContainText('claude-opus-5-5');
   await page.getByRole('button', { name: 'Apuntar en la pizarra' }).click();
   await expect(page.getByTestId('chat')).toContainText('Apuntada en la pizarra');
@@ -40,8 +41,13 @@ test('un alumno real recibe la tarea, cuenta lo que hace y se aprueba con su dif
   await expect(transcript).toContainText('src/login.ts');
 
   const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
-  // El esfuerzo es el que se pidió en la tarea («normal»).
-  expect(calls[0]).toMatchObject({ taskId: 'T1', providerId: 'codex', effort: 'media' });
+  // Nivel medio con la tabla de serie: el modelo de tu CLI y esfuerzo medio.
+  expect(calls[0]).toMatchObject({
+    taskId: 'T1',
+    providerId: 'codex',
+    effort: 'media',
+    model: null,
+  });
   expect(JSON.stringify(calls[0])).toContain('No hagas commit');
   // ODD: el encargo cita literalmente lo que pediste, sin resumirlo.
   expect(JSON.stringify(calls[0])).toContain(
@@ -507,4 +513,37 @@ test('la primera vez eliges tu editor entre los instalados, y se queda en Ajuste
   await select.selectOption('Zed');
   await expect(select).toHaveValue('Zed');
   expect(await page.evaluate(() => localStorage.getItem('editor'))).toBe('Zed');
+});
+
+test('la tabla de niveles de Ajustes decide el modelo y el esfuerzo de cada tarea', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  const levels = page.getByTestId('niveles-codex');
+  await expect(levels).toContainText('Medio');
+
+  // Un nombre con espacios no se guarda.
+  const model = page.getByTestId('nivel-codex-medio-modelo');
+  await model.fill('gpt 6');
+  await model.press('Enter');
+  await expect(levels).toContainText('Sin espacios ni comillas');
+
+  await model.fill('gpt-6.2-mini');
+  await model.press('Enter');
+  await expect(levels).not.toContainText('Sin espacios ni comillas');
+  await page.getByTestId('nivel-codex-medio-esfuerzo').selectOption('alta');
+  await page.getByTestId('cerrar-vista').click();
+
+  // La ficha enseña lo que tocará antes de apuntarla, y el alumno se lanza con ello.
+  await loginTask(page, 'medio · gpt-6.2-mini · esfuerzo alto');
+  await page.getByRole('button', { name: 'Pupitre 2: Capibara' }).click();
+  await expect(page.getByTestId('transcripcion')).toContainText('He arreglado el login con Enter.');
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(calls[0]).toMatchObject({ taskId: 'T1', model: 'gpt-6.2-mini', effort: 'alta' });
+
+  // Y se queda guardada para la próxima vez.
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  await expect(page.getByTestId('nivel-codex-medio-modelo')).toHaveValue('gpt-6.2-mini');
 });

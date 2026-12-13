@@ -3,6 +3,8 @@ import { formatTokens, REAL_PROVIDERS, type CliStatus } from '../core/live';
 import type { ClassroomState } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
+import { LevelSettings } from './LevelSettings';
+import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
 
 interface Props {
@@ -13,6 +15,9 @@ interface Props {
   /** Tus editores de código instalados y el elegido (solo en la app). */
   editors: { installed: string[]; chosen: string | null } | null;
   onChooseEditor: (app: string) => void;
+  /** Qué modelo y esfuerzo usa cada IA en cada nivel de tarea. */
+  levels: LevelTable;
+  onChangeLevels: (table: LevelTable) => void;
 }
 
 /**
@@ -21,7 +26,15 @@ interface Props {
  * reales de esta aula (tokens de la tarea, caché y coste) y con qué editor
  * se abre el código.
  */
-export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }: Props) {
+export function SchoolSettings({
+  state,
+  limits,
+  clis,
+  editors,
+  onChooseEditor,
+  levels,
+  onChangeLevels,
+}: Props) {
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -109,6 +122,20 @@ export function SchoolSettings({ state, limits, clis, editors, onChooseEditor }:
             })}
           </tbody>
         </table>
+
+        <h4 className={styles.section}>Modelo y esfuerzo por nivel</h4>
+        <p className={styles.note}>
+          El profesor solo elige el nivel de cada tarea (bajo, medio o alto). Esta tabla lo traduce
+          al modelo y al esfuerzo de cada IA, y la ficha te enseña lo que tocará antes de apuntarla.
+          Deja el modelo vacío para usar el de tu CLI. Una tarea que ya ha empezado sigue con lo que
+          tenía al lanzarse.
+        </p>
+        <LevelSettings
+          levels={levels}
+          onChange={onChangeLevels}
+          providers={providers}
+          clis={clis}
+        />
 
         <h4 className={styles.section}>Editor de código</h4>
         <p className={styles.note}>
