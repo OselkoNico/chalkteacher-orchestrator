@@ -41,14 +41,35 @@ export async function mockBridge(page: Page) {
       },
       getRepo: () =>
         Promise.resolve(localStorage.getItem('repo') === 'ninguno' ? null : '/Users/osel/proyecto'),
-      chooseRepo: (current: unknown) => {
-        teacher.push({ chooseRepo: current !== undefined });
+      chooseRepo: (current: unknown, mode?: string, hire?: { animal: string }) => {
+        teacher.push(
+          hire ? { chooseRepo: mode, hire: hire.animal } : { chooseRepo: current !== undefined },
+        );
         return Promise.resolve({
           path: '/Users/osel/otro',
           error: null,
           state: null,
-          teacherMoved: true,
+          teacherMoved: !hire,
+          hired: Boolean(hire),
         });
+      },
+      // Dos aulas: la tuya y la del Oso en «web», de vacaciones.
+      listClassrooms: () =>
+        Promise.resolve([
+          { path: '/Users/osel/proyecto', animal: 'buho', vacation: false, current: true },
+          { path: '/Users/osel/web', animal: 'oso', vacation: true, current: false },
+        ]),
+      openClassroom: (path: string) => {
+        teacher.push({ openClassroom: path });
+        return Promise.resolve({ path, error: null, state: null, teacherMoved: false });
+      },
+      setVacation: (on: boolean) => {
+        teacher.push({ vacation: on });
+        return Promise.resolve();
+      },
+      retireTeacher: () => {
+        teacher.push({ retire: true });
+        return Promise.resolve(localStorage.getItem('jubilar') === 'sí');
       },
       cliStatus: () =>
         Promise.resolve({

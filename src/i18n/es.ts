@@ -80,6 +80,12 @@ export const es = {
     resets: (when: string) => `reinicia ${when}`,
   },
   agentList: {
+    newTeacher: '+ Otro profesor',
+    newTeacherHint: 'Contratar a otro profesor y elegir después su proyecto',
+    otherClassrooms: 'Otras aulas',
+    onVacation: 'De vacaciones',
+    openClassroom: (title: string, project: string) => `Ir al aula de ${title} (${project})`,
+    full: (n: number) => `Ya hay ${n} profesores: jubila a uno para contratar otro.`,
     label: 'Agentes',
     wanted: 'Se busca profesor',
     noTeacherYet: 'Este proyecto aún no tiene',
@@ -352,6 +358,18 @@ export const es = {
     addToBoard: 'Apuntar en la pizarra',
   },
   teacherSettings: {
+    titleHireNew: 'Contrata a otro profesor',
+    hireNewNote:
+      'Después elegirás la carpeta del proyecto en el que dará clase; tendrá su propia aula.',
+    hireAndChoose: (name: string) => `Contratar a ${name} y elegir su proyecto…`,
+    classroom: 'Su aula',
+    vacation: 'Poner el aula de vacaciones',
+    backFromVacation: 'Volver de vacaciones',
+    vacationNote:
+      'De vacaciones, el aula se queda en pausa, también al volver a abrirla: ninguna tarea empieza hasta que vuelvas.',
+    retire: 'Jubilar al profesor…',
+    retireNote:
+      'Te pedirá confirmación. Se borra él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan.',
     efforts: { baja: 'Bajo', media: 'Medio', alta: 'Alto' },
     label: 'Ajustes del profesor',
     kicker: 'Eres el director de la escuela',
@@ -588,6 +606,13 @@ export const es = {
   },
   /** Lo que dice el profesor sin pasar por el modelo: saludos y respuestas de la app. */
   teacherLines: {
+    alreadyHasTeacher: (project: string) =>
+      `${project} ya tenía profesor: te quedas con él. Para traer a otro, jubílalo antes.`,
+    otherClassroom: (project: string) => `Estás en el aula de ${project}.`,
+    busyClassroom: (ids: string[]) =>
+      `Todavía no puedes salir de esta aula: ${ids.join(', ')} ${ids.length === 1 ? 'está' : 'están'} en marcha. Cuando acaben, o si las paras, podrás cambiar.`,
+    retired:
+      'El profesor se ha jubilado. Este proyecto se queda sin profesor: contrata a otro cuando quieras.',
     title: (animal: string) => `Profesor ${animal}`,
     someTeacher: 'el profesor',
     welcome: '¡Hola, Osel! Cuéntame qué quieres hacer en el proyecto.',

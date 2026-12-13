@@ -509,3 +509,51 @@
 .hireButton:hover {
   background: rgb(244 224 122 / 14%);
 }
+
+/* Las otras aulas: una fila compacta por profesor, debajo del actual. */
+.classrooms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.classroomsTitle {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--texto-suave);
+}
+
+.classroom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  color: var(--texto);
+}
+
+.classroom:hover {
+  background: var(--superficie-2);
+}
+
+.classroomName {
+  font-size: 13px;
+}
+
+.newClassroom {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.newClassroom:hover {
+  color: var(--texto);
+  background: var(--superficie);
+}

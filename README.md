@@ -168,6 +168,8 @@ The project sits on the same card, under a divider. **Transferring the teacher**
 
 The model list comes from what the CLIs already know: for Codex, `~/.codex/models_cache.json` (the ones its picker shows); for Claude Code, its aliases (`opus`, `sonnet`, `haiku`) plus any extra ones for your account in `~/.claude.json`. Only names are read, never credentials.
 
+**Classrooms per project.** Up to 3 teachers, each in their own project's classroom. The sidebar lists the other classrooms under the current one, and one click takes you there (its blackboard, tasks and latest conversation come back as you left them). "+ Another teacher" first hires the new teacher (animal, AI, model and effort) and then asks for the folder of the project they will teach, which gets its own classroom; if that project already had a teacher, you keep that one. You can't leave a classroom while a student is working in it, because what they report would reach the wrong classroom; tasks waiting for review stay with their classroom. In the teacher's settings, "Send the classroom on vacation" keeps it paused, even when you open it again, until you bring it back; "Retire the teacher…" deletes the teacher, what they remember about the project, its blackboard, tasks and conversations, after a system dialog that only your click can accept (neither the teacher nor the window can confirm it). Your general memories and your code are untouched. Changing the teacher's AI warns that the current conversation won't carry over.
+
 **Teacher memory.** Two small layers, size-capped because they are paid for in every session: how you work (shared across all projects, 1,500 characters) and what the teacher knows about this project (2,500). The app stores them in SQLite, not the AI: switching AI or model doesn't lose them. They go in as a fixed snapshot at the start of each conversation (so the prompt cache stays valid). The teacher only writes down what you ask them to remember or make clear; if it doesn't fit, they say so and delete nothing. You can reorder them by hand in the same settings. Students don't receive it.
 
 **Conversation history.** Each conversation with the teacher is saved with its project (the last 30), and the app picks up the latest one when you reopen it. "New conversation" starts a fresh one, and "Past conversations" lists the earlier ones to reread them, read-only: the teacher doesn't continue them, because what it carries from one conversation to the next is its memory. Student notice cards are not saved; they belong to the class history.
@@ -224,7 +226,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 ### Up next, in order
 
 1. ~~**Session history and editable memory** with a size cap.~~ PR 32.
-2. **Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.
+2. ~~**Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.~~ PR 33.
 3. **Chat or terminal per agent.** Decision gates.
 4. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
 5. **See ports, update the AI CLIs and keep the computer awake.**

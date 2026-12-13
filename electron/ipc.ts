@@ -16,6 +16,16 @@ import type { ClassroomState } from '../src/core/types';
 import type { LevelTable } from '../src/core/levels';
 import type { ChatSession } from '../src/core/history';
 
+/** Lo que devuelve cambiar de proyecto: la carpeta, el aula guardada y si el profesor se fue con él. */
+export interface RepoChoice {
+  path: string | null;
+  error: string | null;
+  state: unknown;
+  teacherMoved: boolean;
+  /** Se ha quedado allí el profesor nuevo que acabas de contratar. */
+  hired?: boolean;
+}
+
 /** Los únicos canales de IPC entre la ventana y el proceso principal. */
 export const IPC = {
   load: 'aula:cargar',
@@ -48,6 +58,10 @@ export const IPC = {
   historyList: 'historial:lista',
   historyGet: 'historial:abrir',
   historySave: 'historial:guardar',
+  classroomsList: 'aulas:lista',
+  classroomOpen: 'aulas:abrir',
+  vacationSet: 'aulas:vacaciones',
+  teacherRetire: 'profesor:jubilar',
   limitsGet: 'limites:obtener',
   agentSnapshot: 'alumnos:estado',
   /** Del proceso principal a la ventana. */
@@ -70,12 +84,21 @@ export interface DesktopBridge {
    * actual con el suyo y devuelve la del nuevo (o null si es la primera vez),
    * y si el profesor se ha ido con él.
    */
-  chooseRepo(current?: ClassroomState): Promise<{
-    path: string | null;
-    error: string | null;
-    state: unknown;
-    teacherMoved: boolean;
-  }>;
+  chooseRepo(
+    current?: ClassroomState,
+    /** «nueva»: abre otra aula sin llevarse al profesor. Por defecto, lo traslada. */
+    mode?: 'trasladar' | 'nueva',
+    /** Con «nueva»: el profesor que acabas de contratar para ese proyecto. */
+    hire?: TeacherConfig,
+  ): Promise<RepoChoice>;
+  /** Las aulas con profesor (y la actual), para la barra lateral. */
+  listClassrooms(): Promise<unknown>;
+  /** Pasa a otra aula que ya tiene profesor, guardando la actual. */
+  openClassroom(path: string, current: ClassroomState): Promise<RepoChoice>;
+  /** Pone de vacaciones (o hace volver) el aula actual. */
+  setVacation(on: boolean): Promise<void>;
+  /** Jubila al profesor de esta aula, tras un diálogo que solo tu clic acepta. */
+  retireTeacher(): Promise<boolean>;
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;

@@ -9,8 +9,11 @@ import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
+import type { TeacherConfig } from './core/teacherBrain';
 import { activeNotices, isPending, type Notice } from './core/notices';
 import { t } from './i18n';
+import { busyTasks, ClassroomInfoSchema, projectName, type ClassroomInfo } from './core/classrooms';
+import type { RepoChoice } from '../electron/ipc';
 import {
   ChatSessionSchema,
   SessionSummarySchema,
@@ -176,33 +179,38 @@ export function useClassroom() {
   }, [chat, real.repo, flushConversation]);
   useEffect(() => () => void flushConversation(), [flushConversation]);
 
+  /** Sigue en la última conversación del proyecto, si no has escrito nada aún. */
+  const restoreLatest = useCallback(async () => {
+    const bridge = desktopBridge();
+    if (!bridge || latestChat.current.some((m) => m.from === 'tu')) return;
+    const list = SessionSummarySchema.array().safeParse(await bridge.listConversations());
+    const last = list.success ? list.data[0] : undefined;
+    if (!last) return;
+    const found = ChatSessionSchema.safeParse(await bridge.getConversation(last.id));
+    // Si mientras tanto ya has escrito algo, no se pisa.
+    if (!found.success || latestChat.current.some((m) => m.from === 'tu')) return;
+    conversationId.current = found.data.id;
+    setChat(
+      found.data.lines.map(({ from, text, at, markdown, meta }, i) => ({
+        id: i + 1,
+        from,
+        text,
+        at,
+        ...(markdown ? { markdown } : {}),
+        ...(meta ? { meta } : {}),
+      })),
+    );
+  }, []);
+
   // Al abrir la app con un proyecto, sigue en su última conversación.
   const restored = useRef(false);
   useEffect(() => {
-    const bridge = desktopBridge();
-    if (!bridge || !loaded || !real.repo || restored.current) return;
+    if (!loaded || !real.repo || restored.current) return;
     restored.current = true;
-    if (latestChat.current.some((m) => m.from === 'tu')) return;
-    void (async () => {
-      const list = SessionSummarySchema.array().safeParse(await bridge.listConversations());
-      const last = list.success ? list.data[0] : undefined;
-      if (!last) return;
-      const found = ChatSessionSchema.safeParse(await bridge.getConversation(last.id));
-      // Si mientras tanto ya has escrito algo, no se pisa.
-      if (!found.success || latestChat.current.some((m) => m.from === 'tu')) return;
-      conversationId.current = found.data.id;
-      setChat(
-        found.data.lines.map(({ from, text, at, markdown, meta }, i) => ({
-          id: i + 1,
-          from,
-          text,
-          at,
-          ...(markdown ? { markdown } : {}),
-          ...(meta ? { meta } : {}),
-        })),
-      );
-    })().catch((error: unknown) => console.error('No se pudo recuperar la conversación', error));
-  }, [loaded, real.repo]);
+    restoreLatest().catch((error: unknown) =>
+      console.error('No se pudo recuperar la conversación', error),
+    );
+  }, [loaded, real.repo, restoreLatest]);
 
   /** Avisos que ya tienen su tarjeta en el chat: ninguno sale dos veces. */
   const noticed = useRef(new Set<string>());
@@ -241,6 +249,61 @@ export function useClassroom() {
   /** Por qué no se ha podido trasladar al profesor, para enseñarlo en su recuadro. */
   const [transferError, setTransferError] = useState<string | null>(null);
 
+  // Las aulas de la barra lateral: se releen al cambiar de proyecto o de profesor.
+  const [classrooms, setClassrooms] = useState<ClassroomInfo[]>([]);
+  const refreshClassrooms = useCallback(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    bridge.listClassrooms().then(
+      (raw) => {
+        const parsed = ClassroomInfoSchema.array().safeParse(raw);
+        if (!parsed.success) return;
+        setClassrooms(parsed.data);
+        // Un aula de vacaciones se abre en pausa.
+        if (parsed.data.some((c) => c.current && c.vacation)) setPaused(true);
+      },
+      (error: unknown) => console.error('No se pudieron leer las aulas', error),
+    );
+  }, []);
+  useEffect(refreshClassrooms, [refreshClassrooms, real.repo, teacher.config]);
+
+  /** Trae el aula que ha devuelto el cambio de proyecto y empieza su chat. */
+  const arrive = useCallback(
+    async (picked: RepoChoice | null, leaving: string | null, kind: 'trasladar' | 'otra') => {
+      if (!picked || !leaving || picked.path === leaving || !picked.path) return;
+      const saved = ClassroomStateSchema.safeParse(picked.state);
+      send({
+        type: 'load',
+        now: Date.now(),
+        state: saved.success ? saved.data : emptyClassroom(state),
+      });
+      teacher.forget();
+      setPaused(false);
+      const name = projectName(picked.path);
+      const who = teacher.config ? teacherTitle(teacher.config) : t.teacherLines.someTeacher;
+      restartChat([
+        {
+          from: 'profesor',
+          text:
+            kind === 'otra'
+              ? t.teacherLines.otherClassroom(name)
+              : picked.teacherMoved
+                ? t.teacherLines.movedWithTeacher(name, who)
+                : t.teacherLines.moved(name, saved.success),
+        },
+      ]);
+      if (kind === 'otra') await restoreLatest();
+    },
+    [state, teacher, restartChat, restoreLatest],
+  );
+
+  /** Si hay alumnos trabajando, no se puede dejar esta aula: lo dice en su recuadro. */
+  const blockedByWork = useCallback(() => {
+    const busy = busyTasks(state);
+    setTransferError(busy.length > 0 ? t.teacherLines.busyClassroom(busy) : null);
+    return busy.length > 0;
+  }, [state]);
+
   /**
    * Elegir proyecto, o trasladar al profesor a otro: el aula que se deja se
    * guarda con su proyecto y se trae la del nuevo; el chat empieza de nuevo.
@@ -254,23 +317,70 @@ export function useClassroom() {
     }
     // La conversación se guarda en el proyecto que se deja, no en el nuevo.
     await flushConversation();
-    const picked = await real.chooseRepo(leaving ? state : undefined);
-    if (!picked || !leaving || picked.path === leaving || !picked.path) return;
-    const saved = ClassroomStateSchema.safeParse(picked.state);
-    const now = Date.now();
-    send({ type: 'load', now, state: saved.success ? saved.data : emptyClassroom(state) });
-    teacher.forget();
-    const name = picked.path.split('/').filter(Boolean).at(-1) ?? t.teacherLines.newProject;
-    const who = teacher.config ? teacherTitle(teacher.config) : t.teacherLines.someTeacher;
-    restartChat([
-      {
-        from: 'profesor',
-        text: picked.teacherMoved
-          ? t.teacherLines.movedWithTeacher(name, who)
-          : t.teacherLines.moved(name, saved.success),
-      },
-    ]);
-  }, [real, state, teacher, restartChat, flushConversation]);
+    await arrive(await real.chooseRepo(leaving ? state : undefined), leaving, 'trasladar');
+  }, [real, state, flushConversation, arrive]);
+
+  /** Pasar a otra aula de la barra lateral. */
+  const openClassroom = useCallback(
+    async (path: string) => {
+      const leaving = real.repo;
+      if (!leaving || path === leaving || blockedByWork()) return;
+      await flushConversation();
+      await arrive(await real.openClassroom(path, state), leaving, 'otra');
+    },
+    [real, state, blockedByWork, flushConversation, arrive],
+  );
+
+  /**
+   * Contratar a otro profesor: ya elegido el animal y su IA, ahora se elige su
+   * proyecto. Se va allí con un aula nueva; si ese proyecto ya tenía profesor,
+   * te quedas con el que había.
+   */
+  const hireTeacher = useCallback(
+    async (config: TeacherConfig) => {
+      const leaving = real.repo;
+      if (!leaving || blockedByWork()) return false;
+      await flushConversation();
+      const picked = await real.chooseRepo(state, 'nueva', config);
+      if (!picked?.path || picked.path === leaving) return false;
+      await arrive(picked, leaving, 'otra');
+      const name = projectName(picked.path);
+      restartChat([
+        {
+          from: 'profesor',
+          text: picked.hired
+            ? t.teacherLines.hired(teacherTitle(config))
+            : t.teacherLines.alreadyHasTeacher(name),
+        },
+      ]);
+      return true;
+    },
+    [real, state, blockedByWork, flushConversation, arrive, restartChat],
+  );
+
+  /** De vacaciones, el aula se queda en pausa (también al volver a abrirla). */
+  const setVacation = useCallback(
+    (on: boolean) => {
+      setPaused(on);
+      void desktopBridge()?.setVacation(on).then(refreshClassrooms);
+    },
+    [refreshClassrooms],
+  );
+
+  /**
+   * Jubilar al profesor: lo confirma un diálogo del sistema. Con alumnos
+   * trabajando no se puede: antes hay que pararlos.
+   */
+  const retireTeacher = useCallback(async () => {
+    const bridge = desktopBridge();
+    if (!bridge || blockedByWork()) return;
+    if (!(await bridge.retireTeacher())) return;
+    send({ type: 'load', now: Date.now(), state: emptyClassroom(state) });
+    teacher.retired();
+    setPaused(false);
+    restartChat([{ from: 'profesor', text: t.teacherLines.retired }]);
+    refreshClassrooms();
+  }, [state, teacher, blockedByWork, restartChat, refreshClassrooms]);
 
   /** Empieza otra conversación; la de ahora queda en el historial. */
   const newConversation = useCallback(() => {
@@ -430,6 +540,11 @@ export function useClassroom() {
     teacher,
     transferTeacher,
     transferError,
+    classrooms,
+    openClassroom,
+    hireTeacher,
+    setVacation,
+    retireTeacher,
     sendToTeacher,
     activateIdea,
     discard,

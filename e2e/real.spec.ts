@@ -593,3 +593,39 @@ test('una conversación nueva deja la anterior en el historial, en solo lectura'
   await page.getByRole('button', { name: 'Volver a la conversación actual' }).click();
   await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
 });
+
+test('las otras aulas salen en la barra lateral, y jubilar pide confirmación', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const others = page.getByTestId('otras-aulas');
+  await expect(others).toContainText('Profesor Oso');
+  await expect(others).toContainText('web · De vacaciones');
+  await others.getByRole('button', { name: /Profesor Oso/ }).click();
+  const asked = () =>
+    page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher);
+  await expect.poll(asked).toContainEqual({ openClassroom: '/Users/osel/web' });
+
+  // Sin confirmar en el diálogo del sistema, el profesor sigue.
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  await page.getByRole('button', { name: 'Poner el aula de vacaciones' }).click();
+  await expect.poll(asked).toContainEqual({ vacation: true });
+  await page.getByRole('button', { name: 'Jubilar al profesor…' }).click();
+  await expect.poll(asked).toContainEqual({ retire: true });
+  await expect(page.getByTestId('se-busca-profesor')).toHaveCount(0);
+});
+
+test('«+ Otro profesor»: primero lo contratas y después eliges su proyecto', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ Otro profesor' }).click();
+  const office = page.getByTestId('ajustes-profesor');
+  await expect(office).toContainText('Contrata a otro profesor');
+  // Ni el Búho (ya es tu profesor) ni el Oso (es profesor de otra aula).
+  await expect(office.getByRole('button', { name: 'Búho', exact: true })).toHaveCount(0);
+  await office.getByRole('button', { name: 'León', exact: true }).click();
+  await office.getByRole('button', { name: 'Contratar a León y elegir su proyecto…' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
+    .toContainEqual({ chooseRepo: 'nueva', hire: 'leon' });
+  await expect(page.getByTestId('chat')).toContainText('Profesor León');
+});

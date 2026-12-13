@@ -11,6 +11,7 @@ import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
 import { t } from '../i18n';
 import { studentName } from '../core/avatars';
+import { MAX_TEACHERS, projectName, teacherCount, type ClassroomInfo } from '../core/classrooms';
 
 const s = t.agentList;
 
@@ -33,6 +34,11 @@ interface Props {
   onTransfer?: () => void;
   /** Por qué no se ha podido trasladar, si no se ha podido. */
   transferError?: string | null;
+  /** Las aulas con profesor: la actual y las demás. */
+  classrooms?: ClassroomInfo[];
+  onOpenClassroom?: (path: string) => void;
+  /** Contratar a otro profesor; su proyecto se elige después. */
+  onNewTeacher?: () => void;
 }
 
 /**
@@ -50,7 +56,13 @@ export function AgentList({
   vacant = false,
   onTransfer,
   transferError = null,
+  classrooms = [],
+  onOpenClassroom,
+  onNewTeacher,
 }: Props) {
+  const others = classrooms.filter((c) => !c.current && c.animal !== null);
+  const vacation = classrooms.find((c) => c.current)?.vacation ?? false;
+  const canOpenMore = real?.available === true && teacherCount(classrooms) < MAX_TEACHERS;
   const clis = real?.clis ?? null;
   const waiting = activeNotices(state).length;
   const project = real?.available ? (
@@ -101,7 +113,7 @@ export function AgentList({
               <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
               <span className={styles.sub} data-testid="resumen-profesor">
                 <span className={styles.pulse} aria-hidden="true" />
-                {summary(state)}
+                {vacation ? s.onVacation : summary(state)}
               </span>
             </span>
           </button>
@@ -127,6 +139,44 @@ export function AgentList({
             </button>
           )}
           {project}
+        </div>
+      )}
+
+      {(others.length > 0 || canOpenMore) && (
+        <div className={styles.classrooms} data-testid="otras-aulas">
+          {others.length > 0 && <span className={styles.classroomsTitle}>{s.otherClassrooms}</span>}
+          {others.map((c) => {
+            const title = teacherTitle({ animal: c.animal ?? 'buho' });
+            const project = projectName(c.path);
+            return (
+              <button
+                key={c.path}
+                type="button"
+                className={styles.classroom}
+                title={s.openClassroom(title, project)}
+                onClick={() => onOpenClassroom?.(c.path)}
+              >
+                <Avatar animal={c.animal ?? 'buho'} size={28} />
+                <span className={styles.body}>
+                  <span className={styles.classroomName}>{title}</span>
+                  <span className={styles.sub}>
+                    {project}
+                    {c.vacation ? ` · ${s.onVacation}` : ''}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+          {canOpenMore && onNewTeacher && (
+            <button
+              type="button"
+              className={styles.newClassroom}
+              title={s.newTeacherHint}
+              onClick={onNewTeacher}
+            >
+              {s.newTeacher}
+            </button>
+          )}
         </div>
       )}
 

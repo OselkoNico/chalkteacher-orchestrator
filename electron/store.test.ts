@@ -112,3 +112,21 @@ describe('historial de conversaciones en SQLite', () => {
     store.close();
   });
 });
+
+describe('jubilar al profesor', () => {
+  it('borra los ajustes y las conversaciones de su proyecto, y nada más', () => {
+    const store = openStore(tempFile());
+    store.setSetting('profesor:/a', '{}');
+    store.setSetting('profesor:/b', '{}');
+    const lines = [{ from: 'tu' as const, text: 'hola', at: 1 }];
+    store.saveConversation('/a', { id: '1', title: 'a', startedAt: 1, updatedAt: 1, lines });
+    store.saveConversation('/b', { id: '2', title: 'b', startedAt: 1, updatedAt: 1, lines });
+    store.deleteSetting('profesor:/a');
+    store.deleteConversations('/a');
+    expect(store.getSetting('profesor:/a')).toBeNull();
+    expect(store.getSetting('profesor:/b')).toBe('{}');
+    expect(store.listConversations('/a')).toEqual([]);
+    expect(store.listConversations('/b')).toHaveLength(1);
+    store.close();
+  });
+});
