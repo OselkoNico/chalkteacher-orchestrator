@@ -119,6 +119,7 @@ function Classroom() {
   const boardViews = ['pizarra', 'ideas', 'programadas'] as const;
   const boardView = boardViews.find((v) => v === view);
   const { teacher } = classroom;
+  const [agentMode, setAgentMode] = useAgentMode();
   /** El despacho del director: abierto con la rueda, o solo si aún no hay profesor. */
   /** Contratando a otro profesor, que después irá a su propio proyecto. */
   const hiringNew = !teacher.mustHire && view === 'contratar' && teacher.config !== null;
@@ -329,6 +330,7 @@ function Classroom() {
                   onAnswerPermission={classroom.answerPermission}
                   onResume={classroom.resumeInterrupted}
                   onAbandon={classroom.abandonInterrupted}
+                  mode={agentMode}
                 />
               ) : onBoard ? (
                 <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
@@ -337,6 +339,8 @@ function Classroom() {
                   chat={classroom.chat}
                   history={classroom.history}
                   withTerminal={classroom.real.available && classroom.real.repo !== null}
+                  mode={agentMode}
+                  onMode={setAgentMode}
                   onSend={classroom.sendToTeacher}
                   notices={{
                     state,
@@ -441,4 +445,21 @@ function teacherMeta(teacher: Teacher, repo: string | null): string {
 /** «chalkteacher-orchestrator» de su ruta completa. */
 function projectName(repo: string | null): string {
   return repo?.split('/').filter(Boolean).at(-1) ?? s.thisProject;
+}
+
+const AGENT_MODE_KEY = 'chalk:vista-agentes';
+
+/**
+ * Chat o terminal: se elige en el profesor y lo heredan los alumnos. Se
+ * recuerda en este equipo.
+ */
+function useAgentMode() {
+  const [mode, setMode] = useState<'chat' | 'terminal'>(() =>
+    localStorage.getItem(AGENT_MODE_KEY) === 'terminal' ? 'terminal' : 'chat',
+  );
+  const choose = (next: 'chat' | 'terminal') => {
+    setMode(next);
+    localStorage.setItem(AGENT_MODE_KEY, next);
+  };
+  return [mode, choose] as const;
 }

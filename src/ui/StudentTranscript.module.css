@@ -195,28 +195,6 @@
   color: var(--texto-tenue);
 }
 
-/* Chat o terminal: dos pestañas discretas bajo la barra del CLI. */
-.modeSwitch {
-  display: flex;
-  gap: 6px;
-  padding: 6px max(20px, calc((100% - 700px) / 2));
-  border-bottom: 1px solid var(--linea);
-}
-
-.modeSwitch button {
-  padding: 3px 11px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12px;
-  color: var(--texto-suave);
-}
-
-.modeSwitch button[aria-selected='true'] {
-  color: var(--texto);
-  background: var(--superficie-2);
-}
-
 .terminal {
   flex: 1;
   min-height: 0;

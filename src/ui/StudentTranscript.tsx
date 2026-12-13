@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AgentTerminal } from './AgentTerminal';
 import { Avatar } from './Avatar';
 import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '../core/live';
@@ -24,6 +24,8 @@ interface Props {
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   onResume: (taskId: string) => void;
   onAbandon: (taskId: string) => void;
+  /** Chat o terminal: lo que elijas en el profesor vale también para los alumnos. */
+  mode?: 'chat' | 'terminal';
 }
 
 /**
@@ -37,8 +39,8 @@ export function StudentTranscript({
   onAnswerPermission,
   onResume,
   onAbandon,
+  mode = 'chat',
 }: Props) {
-  const [mode, setMode] = useState<'chat' | 'terminal'>('chat');
   // La terminal se abre en la carpeta de su tarea actual o de la última que hizo.
   const lastTask =
     agent.currentTaskId ??
@@ -47,21 +49,6 @@ export function StudentTranscript({
   return (
     <section className={styles.transcript} aria-label={s.label(studentName(agent))}>
       <CliBar state={state} agent={agent} real={real} />
-      {real.available && real.repo && (
-        <div className={styles.modeSwitch} role="tablist" aria-label={s.viewLabel}>
-          {(['chat', 'terminal'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-            >
-              {m === 'chat' ? s.chatTab : s.terminalTab}
-            </button>
-          ))}
-        </div>
-      )}
       {mode === 'terminal' && real.available && real.repo ? (
         <AgentTerminal key={agent.id} id={agent.id} taskId={lastTask} />
       ) : (

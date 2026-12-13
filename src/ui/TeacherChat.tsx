@@ -34,6 +34,9 @@ interface Props {
   history?: ChatHistoryApi;
   /** Hay proyecto en la app de escritorio: el profesor tiene su terminal. */
   withTerminal?: boolean;
+  /** Chat o terminal; los alumnos heredan lo que elijas aquí. */
+  mode?: 'chat' | 'terminal';
+  onMode?: (mode: 'chat' | 'terminal') => void;
 }
 
 /**
@@ -50,8 +53,9 @@ export function TeacherChat({
   notices,
   history,
   withTerminal = false,
+  mode = 'chat',
+  onMode,
 }: Props) {
-  const [mode, setMode] = useState<'chat' | 'terminal'>('chat');
   const terminal = withTerminal && mode === 'terminal';
   const ready = teacher.available;
   const config = teacher.config;
@@ -88,7 +92,7 @@ export function TeacherChat({
                   type="button"
                   role="tab"
                   aria-selected={mode === m}
-                  onClick={() => setMode(m)}
+                  onClick={() => onMode?.(m)}
                 >
                   {m === 'chat' ? t.transcript.chatTab : t.transcript.terminalTab}
                 </button>
