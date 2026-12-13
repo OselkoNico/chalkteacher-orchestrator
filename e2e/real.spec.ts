@@ -629,3 +629,29 @@ test('«+ Otro profesor»: primero lo contratas y después eliges su proyecto', 
     .toContainEqual({ chooseRepo: 'nueva', hire: 'leon' });
   await expect(page.getByTestId('chat')).toContainText('Profesor León');
 });
+
+test('cada alumno tiene su terminal real, en la carpeta de su tarea', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Zorro/ }).first().click();
+  await page.getByRole('tab', { name: 'Terminal' }).click();
+  await expect(page.getByTestId('terminal')).toContainText('Terminal en /Users/osel/proyecto');
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
+    .toContainEqual({ terminal: 'claude-1' });
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByTestId('terminal')).toHaveCount(0);
+});
+
+test('el profesor también tiene su terminal, en tu repositorio', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Terminal' }).click();
+  await expect(page.getByTestId('terminal')).toContainText('Terminal en /Users/osel/proyecto');
+  await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __teacher: unknown[] }).__teacher))
+    .toContainEqual({ terminal: 'profesor' });
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
+});

@@ -1,0 +1,89 @@
+import { existsSync } from 'node:fs';
+import { spawn, type IPty } from 'node-pty';
+
+/**
+ * Terminales reales, una por alumno: una shell de tu Mac (la tuya, con tu
+ * PATH) abierta en la carpeta donde trabaja. Las escribes tú; los alumnos no
+ * las usan. Siguen vivas al cambiar de vista y guardan lo último que
+ * mostraron, para pintarlo otra vez al volver.
+ */
+
+/** Lo que se guarda de cada terminal para repintarla: unos 200 KB. */
+export const SCROLLBACK_CHARS = 200_000;
+
+export interface TerminalDeps {
+  /** Manda a la ventana lo que escribe la terminal. */
+  onData: (id: string, data: string) => void;
+  onExit: (id: string) => void;
+  shell?: string;
+}
+
+interface Session {
+  pty: IPty;
+  cwd: string;
+  buffer: string;
+}
+
+export function createTerminals(deps: TerminalDeps) {
+  const sessions = new Map<string, Session>();
+  const shell = deps.shell ?? process.env['SHELL'] ?? '/bin/zsh';
+
+  return {
+    /**
+     * Abre (o reutiliza) la terminal `id` en `cwd`. Devuelve lo que ya
+     * mostraba, para que la ventana la repinte igual. Si cambió la carpeta
+     * (otra tarea del mismo alumno), empieza una nueva allí.
+     */
+    open(id: string, cwd: string, cols: number, rows: number): { replay: string; cwd: string } {
+      const current = sessions.get(id);
+      if (current && current.cwd === cwd) {
+        current.pty.resize(cols, rows);
+        return { replay: current.buffer, cwd };
+      }
+      if (current) this.close(id);
+      if (!existsSync(cwd)) throw new Error(`La carpeta ya no existe: ${cwd}`);
+      const pty = spawn(shell, ['-l'], {
+        name: 'xterm-256color',
+        cols,
+        rows,
+        cwd,
+        env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+      });
+      const session: Session = { pty, cwd, buffer: '' };
+      sessions.set(id, session);
+      pty.onData((data) => {
+        session.buffer = (session.buffer + data).slice(-SCROLLBACK_CHARS);
+        deps.onData(id, data);
+      });
+      pty.onExit(() => {
+        // Solo si sigue siendo esta: una terminal sustituida no avisa.
+        if (sessions.get(id) !== session) return;
+        sessions.delete(id);
+        deps.onExit(id);
+      });
+      return { replay: '', cwd };
+    },
+
+    write(id: string, data: string): void {
+      sessions.get(id)?.pty.write(data);
+    },
+
+    resize(id: string, cols: number, rows: number): void {
+      sessions.get(id)?.pty.resize(cols, rows);
+    },
+
+    close(id: string): void {
+      const session = sessions.get(id);
+      if (!session) return;
+      sessions.delete(id);
+      session.pty.kill();
+    },
+
+    /** Al salir de la app no se queda ninguna shell colgando. */
+    closeAll(): void {
+      for (const id of [...sessions.keys()]) this.close(id);
+    },
+  };
+}
+
+export type Terminals = ReturnType<typeof createTerminals>;

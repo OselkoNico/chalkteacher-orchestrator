@@ -291,6 +291,12 @@ export const en: Strings = {
   },
 
   transcript: {
+    viewLabel: 'View as',
+    chatTab: 'Chat',
+    terminalTab: 'Terminal',
+    terminalIn: (folder: string) => `Terminal in ${folder}`,
+    terminalOpening: 'Opening the terminal…',
+    terminalRestart: 'Open another',
     label: (name: string) => `What ${name} is doing`,
     onlyDesktop: 'Students only work in the desktop app.',
     noCliYet: (provider: string | undefined) =>

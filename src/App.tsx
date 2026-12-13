@@ -336,6 +336,7 @@ function Classroom() {
                 <TeacherChat
                   chat={classroom.chat}
                   history={classroom.history}
+                  withTerminal={classroom.real.available && classroom.real.repo !== null}
                   onSend={classroom.sendToTeacher}
                   notices={{
                     state,

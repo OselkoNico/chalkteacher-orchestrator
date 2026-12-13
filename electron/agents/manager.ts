@@ -317,6 +317,12 @@ export function createAgentManager(deps: ManagerDeps) {
   return {
     isRunning: (taskId: string) => running.has(taskId),
 
+    /** La carpeta de trabajo de una tarea en este proyecto (exista o no todavía). */
+    folderOf(taskId: string): string | null {
+      const repo = deps.repo();
+      return repo ? taskDir(repo, taskId) : null;
+    },
+
     start(request: StartAgentRequest): void {
       const repo = deps.repo();
       if (running.has(request.taskId)) return;

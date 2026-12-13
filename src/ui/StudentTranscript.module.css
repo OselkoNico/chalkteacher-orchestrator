@@ -194,3 +194,61 @@
   font-size: 12px;
   color: var(--texto-tenue);
 }
+
+/* Chat o terminal: dos pestañas discretas bajo la barra del CLI. */
+.modeSwitch {
+  display: flex;
+  gap: 6px;
+  padding: 6px max(20px, calc((100% - 700px) / 2));
+  border-bottom: 1px solid var(--linea);
+}
+
+.modeSwitch button {
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.modeSwitch button[aria-selected='true'] {
+  color: var(--texto);
+  background: var(--superficie-2);
+}
+
+.terminal {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminalBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px;
+  font-family: var(--letra-mono);
+  font-size: 11px;
+  color: var(--texto-suave);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.terminalError {
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--tiza-rosa);
+}
+
+.terminalScreen {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 6px 10px;
+  background: var(--fondo);
+}

@@ -62,12 +62,18 @@ export const IPC = {
   classroomOpen: 'aulas:abrir',
   vacationSet: 'aulas:vacaciones',
   teacherRetire: 'profesor:jubilar',
+  terminalOpen: 'terminal:abrir',
+  terminalInput: 'terminal:escribir',
+  terminalResize: 'terminal:tamano',
+  terminalClose: 'terminal:cerrar',
   limitsGet: 'limites:obtener',
   agentSnapshot: 'alumnos:estado',
   /** Del proceso principal a la ventana. */
   agentFeed: 'alumnos:lote',
   teacherActivity: 'profesor:actividad',
   limitsChanged: 'limites:cambio',
+  terminalData: 'terminal:salida',
+  terminalExit: 'terminal:fin',
 } as const;
 
 /**
@@ -99,6 +105,21 @@ export interface DesktopBridge {
   setVacation(on: boolean): Promise<void>;
   /** Jubila al profesor de esta aula, tras un diálogo que solo tu clic acepta. */
   retireTeacher(): Promise<boolean>;
+  /**
+   * La terminal de un alumno: una shell real en la carpeta de su tarea (o en
+   * el repositorio si no tiene). Devuelve lo que ya mostraba, para repintarla.
+   */
+  openTerminal(request: {
+    id: string;
+    taskId: string | null;
+    cols: number;
+    rows: number;
+  }): Promise<{ replay: string; cwd: string }>;
+  writeTerminal(id: string, data: string): Promise<void>;
+  resizeTerminal(id: string, cols: number, rows: number): Promise<void>;
+  closeTerminal(id: string): Promise<void>;
+  onTerminalData(listener: (message: { id: string; data: string }) => void): () => void;
+  onTerminalExit(listener: (message: { id: string }) => void): () => void;
   cliStatus(): Promise<CliStatus>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
