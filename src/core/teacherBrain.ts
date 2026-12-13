@@ -11,6 +11,7 @@ import {
   type ClassroomState,
   type NewTaskInput,
 } from './types';
+import { t } from '../i18n';
 
 /**
  * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
@@ -501,7 +502,7 @@ export function fichaPlan(
 
 /** «Profesor León». Sin profesor contratado todavía, el búho de siempre. */
 export function teacherTitle(config: Pick<TeacherConfig, 'animal'> | null): string {
-  return `Profesor ${animalName(config?.animal ?? 'buho')}`;
+  return t.teacherLines.title(animalName(config?.animal ?? 'buho'));
 }
 
 /**

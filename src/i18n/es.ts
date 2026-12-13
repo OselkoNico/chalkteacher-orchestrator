@@ -576,4 +576,34 @@ export const es = {
     defaultModel: 'modelo por defecto (se verá al trabajar)',
     withEffort: (who: string, effort: string) => `${who} · esfuerzo ${effort}`,
   },
+  /** Lo que dice el profesor sin pasar por el modelo: saludos y respuestas de la app. */
+  teacherLines: {
+    title: (animal: string) => `Profesor ${animal}`,
+    someTeacher: 'el profesor',
+    welcome: '¡Hola, Osel! Cuéntame qué quieres hacer en el proyecto.',
+    hired: (title: string) =>
+      `¡Gracias por contratarme, director! Soy el ${title}. Cuéntame qué quieres hacer en el proyecto y preparamos juntos la ficha de la tarea.`,
+    newProject: 'el proyecto nuevo',
+    movedWithTeacher: (project: string, title: string) =>
+      `Ya estoy en ${project}, director. Soy el ${title}: cuéntame qué quieres hacer aquí.`,
+    moved: (project: string, restored: boolean) =>
+      `Ya estás en ${project}.${restored ? ' Su pizarra está como la dejaste.' : ''}`,
+    noTeacher: 'Todavía no hay profesor en este proyecto: contrátalo en su despacho y hablamos.',
+    chooseProject:
+      'Antes de nada, elige el proyecto con «Elegir proyecto…», en la barra de la izquierda. Ahí es donde trabajaremos.',
+    forgotten: 'Vale, olvidamos esa tarea.',
+    cannotAdd: (errors: string) => `Todavía no puedo apuntarla: ${errors}. Dime qué cambiamos.`,
+    savedToIdeas: (id: string, title: string) =>
+      `Guardada en el baúl de ideas como ${id}: ${title}. Arrancará cuando la actives.`,
+    scheduled: (id: string, title: string, when: string) =>
+      `Programada como ${id}: ${title}. Pasará a la pizarra ${when}.`,
+    added: (id: string, title: string) =>
+      `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`,
+    notUnderstood: 'No he entendido la respuesta de mi agente. Prueba otra vez.',
+    remembered: 'lo apunto en mi memoria',
+    couldNotThink: (error: string | null | undefined) =>
+      `No he podido pensarlo: ${error ?? 'error desconocido'}`,
+    memoryFull: (items: string) =>
+      `Mi memoria está llena y no he podido guardar «${items}». Ordénala en los ajustes del profesor (la rueda de su recuadro).`,
+  },
 };

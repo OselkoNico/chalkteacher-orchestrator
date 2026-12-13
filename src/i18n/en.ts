@@ -579,4 +579,33 @@ export const en: Strings = {
     defaultModel: "default model (you'll see it when they work)",
     withEffort: (who: string, effort: string) => `${who} · ${effort} effort`,
   },
+  teacherLines: {
+    title: (animal: string) => `Teacher ${animal}`,
+    someTeacher: 'the teacher',
+    welcome: 'Hi, Osel! Tell me what you want to do in the project.',
+    hired: (title: string) =>
+      `Thanks for hiring me, principal! I'm ${title}. Tell me what you want to do in the project and we'll prepare the task card together.`,
+    newProject: 'the new project',
+    movedWithTeacher: (project: string, title: string) =>
+      `I'm in ${project} now, principal. I'm ${title}: tell me what you want to do here.`,
+    moved: (project: string, restored: boolean) =>
+      `You're in ${project} now.${restored ? ' Its blackboard is just as you left it.' : ''}`,
+    noTeacher: "There's no teacher in this project yet: hire one in their office and we'll talk.",
+    chooseProject:
+      'First of all, choose the project with "Choose project…" in the left sidebar. That\'s where we\'ll work.',
+    forgotten: "OK, let's forget that task.",
+    cannotAdd: (errors: string) => `I can't add it yet: ${errors}. Tell me what to change.`,
+    savedToIdeas: (id: string, title: string) =>
+      `Saved in the idea chest as ${id}: ${title}. It will start when you activate it.`,
+    scheduled: (id: string, title: string, when: string) =>
+      `Scheduled as ${id}: ${title}. It will move to the blackboard ${when}.`,
+    added: (id: string, title: string) =>
+      `Added to the blackboard as ${id}: ${title}. It starts as soon as someone is free.`,
+    notUnderstood: "I didn't understand my agent's answer. Try again.",
+    remembered: "I'm noting it in my memory",
+    couldNotThink: (error: string | null | undefined) =>
+      `I couldn't think it through: ${error ?? 'unknown error'}`,
+    memoryFull: (items: string) =>
+      `My memory is full and I couldn't save "${items}". Tidy it up in the teacher settings (the gear in their box).`,
+  },
 };
