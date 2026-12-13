@@ -311,6 +311,8 @@ describe('agente y modelo de cada alumno', () => {
     expect(agentModel(tortuga, clis, 'gpt-6.2-sol-mini')).toBe('gpt-6.2-sol-mini');
     expect(agentModel(zorro, clis)).toMatch(/^modelo por defecto/);
     expect(agentModel(zorro, clis, null, 'claude-opus-5-5')).toBe('claude-opus-5-5');
+    // Ya trabajó con el modelo de su nivel: enseña ese, no el de tu configuración.
+    expect(agentModel(tortuga, clis, null, 'gpt-6-luna')).toBe('gpt-6-luna');
   });
 });
 

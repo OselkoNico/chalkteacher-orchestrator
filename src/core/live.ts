@@ -247,8 +247,8 @@ export function lastModel(tasks: readonly Task[], agentId: string): string | nul
 
 /**
  * El modelo exacto de un alumno: el que contó su CLI en esa tarea; si no, el
- * de tu configuración del CLI (el que usará la próxima vez); si no hay, el
- * último que contó su CLI.
+ * último con el que trabajó de verdad (tu tabla de niveles puede darle otro
+ * que el de tu CLI); si aún no ha trabajado, el de tu configuración del CLI.
  */
 export function agentModel(
   agent: Agent,
@@ -257,7 +257,7 @@ export function agentModel(
   lastSeen: string | null = null,
 ): string {
   const configured = isRealProvider(agent.providerId) ? clis?.[agent.providerId].model : null;
-  return taskModel ?? configured ?? lastSeen ?? 'modelo por defecto (se verá al trabajar)';
+  return taskModel ?? lastSeen ?? configured ?? 'modelo por defecto (se verá al trabajar)';
 }
 
 /** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y, en una tarea, cuánto piensa. */
