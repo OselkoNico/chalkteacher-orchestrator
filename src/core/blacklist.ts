@@ -234,7 +234,7 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
 
   // Lo que toca credenciales o la configuración de las IAs, venga en la orden que venga.
   for (const word of words) {
-    const secret = secretPath(word);
+    const secret = secretPath(word, context);
     if (secret) return no(secret);
   }
   // Un shell o eval con un guion dentro: se mira el guion.
@@ -346,8 +346,15 @@ function afterFlag(args: string[], flag: string): string | null {
 }
 
 /** Rutas con credenciales o con la configuración que da permisos a las IAs. */
-export function secretPath(word: string): string | null {
-  const w = word.replace(/\\/g, '/');
+export function secretPath(word: string, context: JudgeContext = {}): string | null {
+  const full = word.replace(/\\/g, '/');
+  // Dentro de su carpeta se mira solo lo que hay por debajo: las carpetas de las
+  // tareas viven en los datos de Chalkteacher, y eso no las hace secretas.
+  const cwd = context.cwd?.replace(/\/$/, '');
+  const w =
+    cwd && full.startsWith('/') && insideCwd(full, context) && !full.split('/').includes('..')
+      ? full.slice(cwd.length)
+      : full;
   if (/(^|\/)\.(ssh|aws|gnupg|kube|docker)(\/|$)/.test(w)) return 'toca tus credenciales';
   if (/(^|\/)(\.npmrc|\.netrc|\.pypirc|\.git-credentials|id_(rsa|ed25519|ecdsa)\w*)$/.test(w))
     return 'toca tus credenciales';
@@ -708,7 +715,7 @@ function installOf(program: string, args: string[]): boolean {
  */
 export function judgePath(path: string, context: JudgeContext = {}): Verdict {
   const part = path.slice(0, 300);
-  const secret = secretPath(path);
+  const secret = secretPath(path, context);
   if (secret) return { kind: 'prohibido', reason: secret, part };
   if (!insideCwd(path, context))
     return { kind: 'prohibido', reason: 'queda fuera de su carpeta', part };
@@ -727,7 +734,7 @@ export function judgePath(path: string, context: JudgeContext = {}): Verdict {
  */
 export function judgeRead(path: string, context: JudgeContext = {}): Verdict {
   const part = path.slice(0, 300);
-  const secret = secretPath(path);
+  const secret = secretPath(path, context);
   if (secret) return { kind: 'prohibido', reason: secret, part };
   if (!insideCwd(path, context))
     return { kind: 'preguntar', reason: 'quiere leer fuera de su carpeta', part };

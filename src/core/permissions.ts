@@ -68,6 +68,43 @@ export function extractPermission(summary: string | null): {
 }
 
 /**
+ * Puerta de decisión: el alumno propone su plan sin tocar nada y se para
+ * hasta que decidas. Llega como un permiso más (con esta «herramienta»), así
+ * que se responde con las mismas tres salidas: seguir, otra instrucción o parar.
+ */
+export const GATE_TOOL = 'Plan';
+const PLAN_MARKER = /^\s*PLAN LISTO\s*$/gim;
+
+/** Lo que lleva el encargo mientras la puerta del plan está cerrada. */
+export const GATE_RULES = [
+  '- Puerta de decisión: antes de cambiar ningún archivo, explora lo necesario y propón tu plan en pocos pasos (qué archivos tocarás, cómo y cómo lo comprobarás). No cambies nada todavía.',
+  '  Un solo plan, sin preguntas: la persona solo puede responder «Seguir», «Cambiar el plan» o «Parar». Si dudas entre dos caminos, elige el que recomiendas y nombra el otro en una línea, por si lo prefiere.',
+  '  Si algo te bloquea (un permiso, una herramienta), dilo en el plan como un paso más, no como una pregunta.',
+  '  Termina tu mensaje con una última línea que diga solo: PLAN LISTO',
+  '  La persona decidirá si sigues, si cambias el plan o si paras.',
+];
+
+/** Si el alumno se ha parado en la puerta del plan: quita la marca y devuelve la petición. */
+export function extractGate(summary: string | null): {
+  summary: string | null;
+  request: PermissionRequest | null;
+} {
+  if (!summary || !new RegExp(PLAN_MARKER.source, 'im').test(summary)) {
+    return { summary, request: null };
+  }
+  const clean = summary.replace(PLAN_MARKER, '').trim() || null;
+  return {
+    summary: clean,
+    request: {
+      tool: GATE_TOOL,
+      command: 'Seguir con el plan que propone',
+      reason: 'Ha propuesto su plan y espera a que decidas antes de tocar nada.',
+      what: 'Seguir con el plan que propone',
+    },
+  };
+}
+
+/**
  * Lo que se le dice al alumno al aprobarle el permiso, para que siga donde lo
  * dejó. Si era una orden, ya la ha ejecutado la app y se le cuenta cómo fue.
  */
@@ -75,6 +112,13 @@ export function resumePrompt(
   permission: PermissionRequest,
   ran: { ok: boolean; output: string } | null = null,
 ): string {
+  if (permission.tool === GATE_TOOL) {
+    return [
+      'La persona aprueba tu plan. Ahora hazlo, en esta misma carpeta.',
+      'La puerta ya está abierta: no vuelvas a terminar con «PLAN LISTO» ni a pedir que decida el plan otra vez.',
+      'Las mismas reglas que antes. Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
+    ].join('\n');
+  }
   const lines = ran
     ? [
         `Aprobado. La app ha ejecutado por ti: ${permission.command}`,
@@ -93,6 +137,13 @@ export function resumePrompt(
 
 /** Lo que se le dice al alumno cuando, en vez de aprobar, le das otra instrucción. */
 export function insteadPrompt(permission: PermissionRequest, instruction: string): string {
+  if (permission.tool === GATE_TOOL) {
+    return [
+      'La persona quiere que cambies tu plan:',
+      instruction,
+      'Rehazlo sin cambiar ningún archivo todavía y termina otra vez con la línea: PLAN LISTO',
+    ].join('\n');
+  }
   return [
     `No se te da permiso para: ${permission.command}`,
     `En su lugar, la persona te dice: ${instruction}`,

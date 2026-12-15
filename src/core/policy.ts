@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { judgeCommand, splitCommand } from './blacklist';
-import type { PermissionRequest } from './permissions';
+import { GATE_TOOL, type PermissionRequest } from './permissions';
 import { t } from '../i18n';
 
 /**
@@ -214,6 +214,8 @@ function covers(rule: Rule, key: string): boolean {
  * si hay que preguntarte. Lo prohibido nunca llega aquí: lo para antes la lista negra.
  */
 export function autoDecision(policy: PermissionPolicy, request: PermissionRequest): string | null {
+  // Una puerta de decisión es tuya siempre: ningún nivel ni regla la pasa solo.
+  if (request.tool === GATE_TOOL) return null;
   // Por si acaso: lo que la lista negra prohíbe no se aprueba nunca, lo diga quien lo diga.
   if (request.tool === 'Bash' && judgeCommand(request.command).kind === 'prohibido') return null;
   const { category, rule } = classify(request);
@@ -231,6 +233,7 @@ export function noteApproval(
   policy: PermissionPolicy,
   request: PermissionRequest,
 ): PermissionPolicy {
+  if (request.tool === GATE_TOOL) return policy;
   const { category, rule } = classify(request);
   if (!rule || category === 'compuesta') return policy;
   if (levelAllows(policy.level === 'estricto' ? 'smart' : policy.level, request, category))

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Task } from '../core/types';
+import { GATE_TOOL } from '../core/permissions';
+import { Markdown } from './Markdown';
 import styles from './PermissionBox.module.css';
 import { t } from '../i18n';
 
@@ -26,6 +28,68 @@ export function PermissionBox({
   const permission = task.permission;
   if (!permission) return null;
   const waiting = permission.state === 'pendiente';
+  // Puerta de decisión: no pide una orden, enseña su plan y espera a que decidas.
+  const gate = permission.tool === GATE_TOOL;
+  if (gate) {
+    const g = t.gate;
+    return (
+      <div
+        className={compact ? `${styles.box} ${styles.compact}` : styles.box}
+        data-testid={`puerta-${task.id}`}
+        role={waiting ? 'alert' : undefined}
+      >
+        <p className={styles.kicker}>{waiting ? g.kicker : g.approved}</p>
+        <p className={styles.title}>{g.title}</p>
+        {task.summary && (
+          <div className={styles.reason}>
+            <Markdown text={task.summary} />
+          </div>
+        )}
+        {waiting && (
+          <div className={styles.actions}>
+            <button type="button" className={styles.allow} onClick={() => onAnswer(task.id, true)}>
+              {g.go}
+            </button>
+            <button
+              type="button"
+              className={styles.deny}
+              aria-expanded={writing}
+              onClick={() => setWriting((w) => !w)}
+            >
+              {g.change}
+            </button>
+            <button type="button" className={styles.deny} onClick={() => onAnswer(task.id, false)}>
+              {g.stop}
+            </button>
+          </div>
+        )}
+        {waiting && writing && (
+          <form
+            className={styles.instead}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!instruction.trim()) return;
+              onAnswer(task.id, false, instruction.trim());
+              setInstruction('');
+              setWriting(false);
+            }}
+          >
+            <textarea
+              value={instruction}
+              maxLength={500}
+              rows={2}
+              placeholder={g.changePlaceholder}
+              aria-label={g.changeLabel}
+              onChange={(event) => setInstruction(event.target.value)}
+            />
+            <button type="submit" className={styles.allow} disabled={!instruction.trim()}>
+              {g.send}
+            </button>
+          </form>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className={compact ? `${styles.box} ${styles.compact}` : styles.box}

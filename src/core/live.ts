@@ -11,7 +11,12 @@ import {
 import { ProviderLimitsSchema } from './limits';
 import { EFFORT_WORDS, LevelPlanSchema, ModelNameSchema } from './levels';
 import { isLongTask, notesPath, quoted, TESTS_RULE_FALLBACK } from './odd';
-import { LIVE_PERMISSION_RULES, PERMISSION_RULES, PermissionRequestSchema } from './permissions';
+import {
+  GATE_RULES,
+  LIVE_PERMISSION_RULES,
+  PERMISSION_RULES,
+  PermissionRequestSchema,
+} from './permissions';
 import { t } from '../i18n';
 
 /**
@@ -102,6 +107,8 @@ export const StartAgentRequestSchema = z.object({
    * pararse a pedir permiso para seguir. null: sin tope.
    */
   tokenLimit: z.number().int().positive().nullable().default(null),
+  /** Puerta de decisión cerrada: si termina con «PLAN LISTO», se para a que decidas. */
+  gate: z.boolean().default(false),
   /**
    * Ramas de las tareas de las que depende, ya aprobadas. Si la tarea empieza
    * de cero, su rama sale de tu HEAD con estas juntadas: así arranca con el
@@ -233,6 +240,7 @@ export function buildPrompt(task: Task): string {
         ]
       : []),
     ...(task.providerId === 'claude' ? LIVE_PERMISSION_RULES : PERMISSION_RULES),
+    ...(task.gate === 'cerrada' ? GATE_RULES : []),
     '- Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   );
   return lines.join('\n').slice(0, 8000);

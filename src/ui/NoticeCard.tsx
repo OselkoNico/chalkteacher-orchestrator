@@ -1,3 +1,4 @@
+import { GATE_TOOL } from '../core/permissions';
 import { Avatar } from './Avatar';
 import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
@@ -75,7 +76,11 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
       {agent && <Avatar animal={agent.animal} size={18} />}
       <span className={styles.line}>
         <strong>{agent ? studentName(agent) : s.aStudent}</strong> · {notice.taskId}{' '}
-        {pending ? NOTICE_TITLES[notice.kind] : `· ${resolvedLabel(state, notice)}`}
+        {pending
+          ? task?.permission?.tool === GATE_TOOL
+            ? t.gate.notice
+            : NOTICE_TITLES[notice.kind]
+          : `· ${resolvedLabel(state, notice)}`}
       </span>
     </>
   );

@@ -28,6 +28,7 @@ import {
   extractPermission,
   insteadPrompt,
   restartPrompt,
+  extractGate,
   resumePrompt,
 } from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
@@ -306,10 +307,14 @@ export function createAgentManager(deps: ManagerDeps) {
     // Si se paró a pedir permiso: la línea PERMISO de su mensaje o lo que el CLI le negó.
     const { denied, ...rest } = outcome;
     const asked = extractPermission(withoutDir(withoutDir(outcome.summary, cwd), dir));
+    // O se paró en la puerta del plan, a que decidas antes de tocar nada.
+    const gate = request.gate
+      ? extractGate(asked.summary)
+      : { summary: asked.summary, request: null };
     return {
       ...rest,
-      summary: asked.summary,
-      permission: asked.request ?? denied,
+      summary: gate.summary,
+      permission: asked.request ?? denied ?? gate.request,
       files,
     };
   }

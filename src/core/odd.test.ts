@@ -25,6 +25,7 @@ const ficha: Ficha = {
   files: null,
   limits: '',
   budget: 'bajo',
+  gate: false,
   dependsOn: [],
   providerId: 'claude',
   assignedAgentId: null,

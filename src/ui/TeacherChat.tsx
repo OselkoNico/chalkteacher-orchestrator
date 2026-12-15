@@ -162,6 +162,7 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
               request={teacher.request}
               onConfirm={teacher.confirm}
               onCancel={teacher.cancel}
+              onToggleGate={teacher.toggleGate}
             />
           ) : (
             <div className={styles.suggestions}>
@@ -187,6 +188,7 @@ function FichaCard({
   request,
   onConfirm,
   onCancel,
+  onToggleGate,
 }: {
   ficha: Ficha;
   ready: boolean;
@@ -196,6 +198,8 @@ function FichaCard({
   request: string | null;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Tú decides si se para a proponer su plan, diga lo que diga el profesor. */
+  onToggleGate?: () => void;
 }) {
   const long = isLongTask({ budget: ficha.budget, request });
   const rows: [string, string][] = [
@@ -213,6 +217,7 @@ function FichaCard({
     [s.rows.files, ficha.files?.join(', ') ?? s.anyFiles],
     [s.rows.limits, ficha.limits || s.noLimits],
     [s.rows.level, `${plan}${long ? s.longTask : ''}`],
+    [t.gate.row, ficha.gate ? t.gate.rowOn : t.gate.rowOff],
     ...(ficha.dependsOn.length > 0
       ? [[s.rows.waitsFor, ficha.dependsOn.join(', ')] as [string, string]]
       : []),
@@ -238,6 +243,12 @@ function FichaCard({
         </dl>
       )}
       <div className={styles.fichaActions}>
+        {ready && onToggleGate && (
+          <label className={styles.gateToggle}>
+            <input type="checkbox" checked={ficha.gate} onChange={onToggleGate} />
+            {t.gate.toggle}
+          </label>
+        )}
         {ready && (
           <button type="button" className={styles.primary} onClick={onConfirm}>
             {confirmLabel(ficha)}

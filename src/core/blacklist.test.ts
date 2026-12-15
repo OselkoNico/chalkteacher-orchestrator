@@ -208,3 +208,23 @@ describe('lo que quiere hacer, dicho en claro', () => {
     );
   });
 });
+
+describe('carpetas de tareas dentro de los datos de Chalkteacher', () => {
+  const cwd = '/Users/osel/Library/Application Support/chalkteacher-orchestrator/worktrees/T1';
+  const context = { cwd, home: '/Users/osel' };
+
+  it('su propia carpeta se lee y se edita', () => {
+    expect(judgeRead(`${cwd}/README.md`, context).kind).toBe('libre');
+    expect(judgePath(`${cwd}/README.md`, context).kind).toBe('libre');
+    expect(judgeCommand(`shasum -a 256 ${cwd}/README.md`, context).kind).toBe('libre');
+  });
+
+  it('lo demás de los datos de Chalkteacher y los secretos de su carpeta siguen prohibidos', () => {
+    const data =
+      '/Users/osel/Library/Application Support/chalkteacher-orchestrator/chalkteacher.db';
+    expect(judgeRead(data, context).kind).toBe('prohibido');
+    expect(judgeRead(`${cwd}/../T2/README.md`, context).kind).toBe('prohibido');
+    expect(judgeRead(`${cwd}/.env`, context).kind).toBe('prohibido');
+    expect(judgePath(`${cwd}/.claude/settings.json`, context).kind).toBe('prohibido');
+  });
+});

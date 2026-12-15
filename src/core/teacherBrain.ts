@@ -40,6 +40,8 @@ export const FichaSchema = z.object({
     .transform((files) => files?.slice(0, 20) ?? null),
   limits: clip(500),
   budget: BudgetSchema,
+  /** Puerta de decisión: que proponga su plan y espere a que decidas. */
+  gate: z.boolean().catch(false).default(false),
   providerId: clip(30).nullable(),
   assignedAgentId: clip(60).nullable(),
   /** Tareas que tienen que terminar antes (ids como «T3»). */
@@ -124,6 +126,7 @@ export const TEACHER_JSON_SCHEMA = {
             'files',
             'limits',
             'budget',
+            'gate',
             'providerId',
             'assignedAgentId',
             'dependsOn',
@@ -138,6 +141,7 @@ export const TEACHER_JSON_SCHEMA = {
             files: { anyOf: [{ type: 'null' }, { type: 'array', items: { type: 'string' } }] },
             limits: { type: 'string' },
             budget: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
+            gate: { type: 'boolean' },
             providerId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
             assignedAgentId: { anyOf: [{ type: 'null' }, { type: 'string' }] },
             dependsOn: {
@@ -299,7 +303,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
     'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
-    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), gate (puerta de decisión: true si conviene que el alumno proponga su plan y espere a que Osel decida antes de tocar nada, por ejemplo cuando hay que elegir un enfoque o el cambio es delicado; false en lo demás, y true siempre que Osel lo pida), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
     'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: dale a Osel el cambio exacto (archivo, qué cambiar y por qué) con ficha=null, salvo que él quiera un alumno; entonces una sola ficha, budget bajo. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
     'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
@@ -424,6 +428,7 @@ export function fichaToInput(
     doneWhen: ficha.doneWhen.trim(),
     limits: ficha.limits.trim(),
     budget: ficha.budget,
+    gate: ficha.gate,
     ...(files && files.length > 0 ? { files } : {}),
     providerId,
     assignedAgentId: agent?.id ?? null,
