@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  readOnlyCommand,
   describeCommand,
   judgeCommand,
   judgePath,
@@ -226,5 +227,35 @@ describe('carpetas de tareas dentro de los datos de Chalkteacher', () => {
     expect(judgeRead(`${cwd}/../T2/README.md`, context).kind).toBe('prohibido');
     expect(judgeRead(`${cwd}/.env`, context).kind).toBe('prohibido');
     expect(judgePath(`${cwd}/.claude/settings.json`, context).kind).toBe('prohibido');
+  });
+});
+
+describe('órdenes de solo consulta', () => {
+  it('git de solo lectura, hashes y lecturas pasan', () => {
+    for (const c of [
+      'git --no-optional-locks diff README.md',
+      'git status --short',
+      'shasum -a 256 README.md',
+      'cat README.md | wc -l',
+      'grep -n hola src/*.ts 2>/dev/null',
+    ])
+      expect(readOnlyCommand(c), c).toBe(true);
+  });
+
+  it('lo que escribe, ejecuta código o usa la red no', () => {
+    for (const c of [
+      'echo hola >> README.md',
+      'git commit -m x',
+      'git -C ../otra diff',
+      'git diff --output=x.patch',
+      'find . -delete',
+      'sort -o salida.txt entrada.txt',
+      'python3 -c "print(1)"',
+      'node -e "1"',
+      'curl https://example.com',
+      'cat README.md && npm install',
+      'ls $(rm -rf x)',
+    ])
+      expect(readOnlyCommand(c), c).toBe(false);
   });
 });

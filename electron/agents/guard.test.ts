@@ -80,6 +80,15 @@ describe('el guardia de Claude Code', () => {
     expect(run.calls()).toBe(2);
   });
 
+  it('una consulta que la lista negra deja pasar, la aprueba sin preguntar', async () => {
+    const { cwd, guard } = setup();
+    const run = await guard.register('T1', cwd);
+    for (const command of ['git --no-optional-locks diff README.md', 'shasum -a 256 README.md']) {
+      const answer = await call(urlOf(run.settings), 'Bash', { command });
+      expect(answer.hookSpecificOutput?.permissionDecision).toBe('allow');
+    }
+  });
+
   it('instalar espera tu respuesta en vivo', async () => {
     const { cwd, guard, asked } = setup();
     const run = await guard.register('T1', cwd);
