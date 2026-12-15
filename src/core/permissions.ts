@@ -78,6 +78,8 @@ const PLAN_MARKER = /^\s*PLAN LISTO\s*$/gim;
 /** Lo que lleva el encargo mientras la puerta del plan está cerrada. */
 export const GATE_RULES = [
   '- Puerta de decisión: antes de cambiar ningún archivo, explora lo necesario y propón tu plan en pocos pasos (qué archivos tocarás, cómo y cómo lo comprobarás). No cambies nada todavía.',
+  '  Un solo plan, sin preguntas: la persona solo puede responder «Seguir», «Cambiar el plan» o «Parar». Si dudas entre dos caminos, elige el que recomiendas y nombra el otro en una línea, por si lo prefiere.',
+  '  Si algo te bloquea (un permiso, una herramienta), dilo en el plan como un paso más, no como una pregunta.',
   '  Termina tu mensaje con una última línea que diga solo: PLAN LISTO',
   '  La persona decidirá si sigues, si cambias el plan o si paras.',
 ];

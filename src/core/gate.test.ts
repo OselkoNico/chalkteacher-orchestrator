@@ -47,6 +47,7 @@ describe('puertas de decisión', () => {
     if (!task) throw new Error('sin tarea');
     expect(task.gate).toBe('cerrada');
     expect(buildPrompt(task)).toContain('PLAN LISTO');
+    expect(buildPrompt(task)).toContain('Un solo plan, sin preguntas');
     expect(buildPrompt({ ...task, gate: 'abierta' })).not.toContain('PLAN LISTO');
   });
 
