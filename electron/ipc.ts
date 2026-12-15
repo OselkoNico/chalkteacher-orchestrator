@@ -4,7 +4,14 @@ import type {
   FileWriteRequest,
   FileWriteResult,
 } from '../src/core/files';
-import type { CliStatus, FeedBatch, FeedSnapshot, StartAgentRequest } from '../src/core/live';
+import type {
+  CliStatus,
+  FeedBatch,
+  FeedSnapshot,
+  RealProvider,
+  StartAgentRequest,
+} from '../src/core/live';
+import type { AwakeState, CliUpdateResult, CliVersions, OpenPort } from '../src/core/system';
 import type {
   TeacherActivity,
   TeacherConfig,
@@ -70,12 +77,20 @@ export const IPC = {
   terminalClose: 'terminal:cerrar',
   limitsGet: 'limites:obtener',
   agentSnapshot: 'alumnos:estado',
+  portsList: 'puertos:lista',
+  portOpen: 'puertos:abrir',
+  portStop: 'puertos:parar',
+  cliVersions: 'clis:versiones',
+  cliUpdate: 'clis:actualizar',
+  awakeGet: 'despierto:obtener',
+  awakeSet: 'despierto:elegir',
   /** Del proceso principal a la ventana. */
   agentFeed: 'alumnos:lote',
   teacherActivity: 'profesor:actividad',
   limitsChanged: 'limites:cambio',
   terminalData: 'terminal:salida',
   terminalExit: 'terminal:fin',
+  awakeChanged: 'despierto:cambio',
 } as const;
 
 /**
@@ -197,6 +212,20 @@ export interface DesktopBridge {
    */
   getLimits(): Promise<unknown>;
   onLimits(listener: (snapshot: unknown) => void): () => void;
+  /** Los puertos que escuchan los programas de los alumnos y de tu terminal. */
+  listPorts(): Promise<OpenPort[]>;
+  /** Abre http://localhost:puerto en tu navegador. */
+  openPort(port: number): Promise<void>;
+  /** Para el programa que escucha en ese puerto, si es de un alumno o de tu terminal. */
+  stopPort(pid: number): Promise<{ ok: boolean; error: string | null }>;
+  /** La versión instalada y la última publicada de cada CLI (mira en npm). */
+  cliVersions(): Promise<Record<RealProvider, CliVersions>>;
+  /** Actualiza un CLI. Se niega con alumnos trabajando. */
+  updateCli(provider: RealProvider): Promise<CliUpdateResult>;
+  /** Mantener el ordenador despierto mientras trabajan los alumnos o el profesor. */
+  getAwake(): Promise<AwakeState>;
+  setAwake(enabled: boolean): Promise<AwakeState>;
+  onAwake(listener: (state: AwakeState) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   /**
    * Al (re)cargar la ventana: qué tareas siguen con su CLI en marcha y lo último

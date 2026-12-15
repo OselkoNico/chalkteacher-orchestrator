@@ -21,6 +21,9 @@ export async function mockBridge(page: Page) {
     const toFeed = (item: Record<string, unknown>) =>
       feed.forEach((l) => l({ run: 'prueba', items: [{ seq: ++seq, ...item }] }));
     const calls: unknown[] = [];
+    /** Lo que cambia en el ordenador de mentira: versión de Codex, el puerto y el reposo. */
+    const system = { codex: '0.174.0', portStopped: false, awake: true };
+    const awakeListeners: ((state: unknown) => void)[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
     // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
     const teacher: unknown[] = [];
@@ -83,9 +86,49 @@ export async function mockBridge(page: Page) {
       onTerminalExit: () => () => undefined,
       cliStatus: () =>
         Promise.resolve({
-          codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
+          codex: { version: system.codex, model: 'gpt-6.2-sol' },
           claude: { version: '2.1.337', model: null },
         }),
+      // Codex tiene una versión nueva; Claude Code está al día.
+      cliVersions: () =>
+        Promise.resolve({
+          codex: {
+            installed: system.codex,
+            latest: '0.177.4',
+            how: 'npm install --global @openai/codex@latest',
+          },
+          claude: { installed: '2.1.337', latest: '2.1.337', how: 'claude update' },
+        }),
+      updateCli: (provider: string) => {
+        calls.push({ update: provider });
+        system.codex = '0.177.4';
+        return Promise.resolve({ ok: true, version: '0.177.4', output: 'changed 1 package' });
+      },
+      // Un servidor de desarrollo que lanzó tu terminal.
+      listPorts: () =>
+        Promise.resolve(
+          system.portStopped ? [] : [{ port: 5173, pid: 4242, command: 'node', taskId: null }],
+        ),
+      openPort: (port: number) => {
+        calls.push({ openPort: port });
+        return Promise.resolve();
+      },
+      stopPort: (pid: number) => {
+        calls.push({ stopPort: pid });
+        system.portStopped = true;
+        return Promise.resolve({ ok: true, error: null });
+      },
+      getAwake: () => Promise.resolve({ enabled: system.awake, active: system.awake }),
+      setAwake: (enabled: boolean) => {
+        system.awake = enabled;
+        const state = { enabled, active: enabled };
+        awakeListeners.forEach((listener) => listener(state));
+        return Promise.resolve(state);
+      },
+      onAwake: (listener: (state: unknown) => void) => {
+        awakeListeners.push(listener);
+        return () => undefined;
+      },
       repoFiles: () =>
         Promise.resolve({
           files: ['README.md', 'src/login.ts'],

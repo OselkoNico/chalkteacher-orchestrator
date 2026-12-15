@@ -79,6 +79,11 @@ export function createTerminals(deps: TerminalDeps) {
       session.pty.kill();
     },
 
+    /** El pid de cada shell abierta: lo que lances en ella cuelga de él. */
+    pids(): number[] {
+      return [...sessions.values()].map((session) => session.pty.pid);
+    },
+
     /** Al salir de la app no se queda ninguna shell colgando. */
     closeAll(): void {
       for (const id of [...sessions.keys()]) this.close(id);

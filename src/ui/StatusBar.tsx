@@ -4,6 +4,7 @@ import type { LimitsView } from '../useLimits';
 import { LimitChips } from './Limits';
 import styles from './StatusBar.module.css';
 import { t } from '../i18n';
+import { useAwake } from '../useSystem';
 
 /**
  * Barra de estado de abajo. Con la app, también tus
@@ -20,6 +21,7 @@ export function StatusBar({
   limits?: LimitsView;
 }) {
   const s = t.statusBar;
+  const { awake } = useAwake();
   const count = (status: TaskStatus) => state.tasks.filter((t) => boardStatus(t) === status).length;
   return (
     <footer className={styles.status} data-testid="barra-estado">
@@ -29,6 +31,11 @@ export function StatusBar({
         {s.toReview(count('en_revision'))}
       </span>
       <span>{s.waiting(count('bloqueada'))}</span>
+      {awake?.active && (
+        <span className={styles.awake} title={s.awakeHint} data-testid="despierto-activo">
+          ☕ {s.awake}
+        </span>
+      )}
       <span className={styles.right}>{s.students(state.agents.length)}</span>
       {limits?.available && (
         <LimitChips snapshot={limits.snapshot} now={limits.now} providers={state.providers} />

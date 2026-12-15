@@ -96,6 +96,8 @@ const DEFAULT_TIMEOUT = 30 * 60_000;
 export function createAgentManager(deps: ManagerDeps) {
   const clis = deps.clis ?? DEFAULT_CLIS;
   const running = new Map<string, AbortController>();
+  /** El pid del CLI de cada tarea, mientras trabaja. */
+  const pids = new Map<string, number>();
   /** Carpeta y archivos que ha cambiado cada tarea en marcha, para no pisarse. */
   const touching = new Map<string, { cwd: string; files: Set<string> }>();
 
@@ -276,10 +278,12 @@ export function createAgentManager(deps: ManagerDeps) {
         signal: controller.signal,
         timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT,
         inspect,
+        onSpawn: (pid) => pids.set(taskId, pid),
       });
     } finally {
       watch?.release();
       touching.delete(taskId);
+      pids.delete(taskId);
     }
 
     let files: RunResult['files'] = [];
@@ -364,6 +368,9 @@ export function createAgentManager(deps: ManagerDeps) {
 
     /** Las tareas con su CLI trabajando ahora mismo. */
     runningTasks: (): string[] => [...running.keys()],
+
+    /** El pid del CLI de cada tarea en marcha, para saber de quién es cada puerto. */
+    processes: (): Map<number, string> => new Map([...pids].map(([task, pid]) => [pid, task])),
 
     /**
      * Para todos. Con quitting (la app se cierra), en el acto y sin esperar a

@@ -323,6 +323,7 @@ function Classroom() {
                   onChooseEditor={(app) => void classroom.real.chooseEditor(app)}
                   levels={classroom.real.levels}
                   onChangeLevels={classroom.real.saveLevels}
+                  onCliUpdated={classroom.real.refreshClis}
                 />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />

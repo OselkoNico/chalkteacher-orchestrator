@@ -15,6 +15,7 @@ import { t } from '../i18n';
 import { TeacherTerminal } from './TeacherTerminal';
 import { studentName } from '../core/avatars';
 import { ReviewDiff, type NewComment } from './ReviewDiff';
+import { usePorts } from '../useSystem';
 import { commentPlace, currentCheckpoint, type Checkpoint } from '../core/review';
 
 const s = t.projectPanel;
@@ -242,6 +243,7 @@ export function ProjectPanel({
           {tab === 'proyecto' && policy && (
             <PermissionSettings policy={state.permissions} handlers={policy} />
           )}
+          {tab === 'proyecto' && real.available && <Ports state={state} />}
           {tab === 'proyecto' && (
             <section aria-label={s.filesLabel}>
               <h3 className={styles.heading}>
@@ -670,6 +672,60 @@ function Checkpoints({
         })}
       </ol>
     </div>
+  );
+}
+
+/**
+ * Los puertos que escuchan programas de los alumnos o de tu terminal. Se
+ * miran cada pocos segundos solo mientras esta lista está a la vista.
+ */
+function Ports({ state }: { state: ClassroomState }) {
+  const { ports, error, open, stop } = usePorts(true);
+  const owner = (taskId: string | null) => {
+    if (taskId === null) return s.portOwnerTerminal;
+    const agent = state.agents.find(
+      (a) => a.id === state.tasks.find((t) => t.id === taskId)?.agentId,
+    );
+    return agent ? `${studentName(agent)} · ${taskId}` : taskId;
+  };
+  return (
+    <section aria-label={s.ports} data-testid="puertos">
+      <h3 className={styles.heading} title={s.portsHint}>
+        {s.ports}
+        {ports.length > 0 && ` · ${ports.length}`}
+      </h3>
+      {ports.length === 0 ? (
+        <p className={styles.empty}>{s.noPorts}</p>
+      ) : (
+        <ul className={styles.ports}>
+          {ports.map((port) => (
+            <li key={`${port.pid}:${port.port}`} data-testid={`puerto-${port.port}`}>
+              <code className={styles.portNumber}>:{port.port}</code>
+              <span className={styles.portOwner}>
+                {port.command} · {owner(port.taskId)}
+              </span>
+              <button
+                type="button"
+                className={styles.more}
+                title={s.openPortHint(port.port)}
+                onClick={() => open(port.port)}
+              >
+                {s.openPort}
+              </button>
+              <button
+                type="button"
+                className={styles.more}
+                title={s.stopPortHint(port.command)}
+                onClick={() => void stop(port.pid)}
+              >
+                {s.stopPort}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className={styles.error}>{error}</p>}
+    </section>
   );
 }
 
