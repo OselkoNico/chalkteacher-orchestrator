@@ -107,6 +107,8 @@ export const StartAgentRequestSchema = z.object({
    * pararse a pedir permiso para seguir. null: sin tope.
    */
   tokenLimit: z.number().int().positive().nullable().default(null),
+  /** Puerta de decisión cerrada: si termina con «PLAN LISTO», se para a que decidas. */
+  gate: z.boolean().default(false),
   /**
    * Ramas de las tareas de las que depende, ya aprobadas. Si la tarea empieza
    * de cero, su rama sale de tu HEAD con estas juntadas: así arranca con el

@@ -113,6 +113,7 @@ export function resumePrompt(
   if (permission.tool === GATE_TOOL) {
     return [
       'La persona aprueba tu plan. Ahora hazlo, en esta misma carpeta.',
+      'La puerta ya está abierta: no vuelvas a terminar con «PLAN LISTO» ni a pedir que decida el plan otra vez.',
       'Las mismas reglas que antes. Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
     ].join('\n');
   }

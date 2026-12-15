@@ -1,3 +1,4 @@
+import { GATE_TOOL } from './core/permissions';
 import type { TeacherConfig } from './core/teacherBrain';
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { z } from 'zod';
@@ -273,6 +274,14 @@ export function useRealAgents(
           // Su nivel, traducido por tu tabla. Al seguir una sesión, lo mismo que al lanzarla.
           ...launchPlan(task, levels, task.providerId),
           tokenLimit: BUDGET_TOKENS[task.budget],
+          // Al aprobar el plan, la petición que sigue ya va con la puerta abierta.
+          gate:
+            task.gate === 'cerrada' &&
+            !(
+              task.permission?.tool === GATE_TOOL &&
+              task.permission.state === 'aprobado' &&
+              !task.permission.instruction
+            ),
           baseBranches: approvedBases(state.tasks, task),
           notes: isLongTask(task) ? taskNotes(task) : null,
           resume:

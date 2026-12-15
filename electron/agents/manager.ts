@@ -308,7 +308,9 @@ export function createAgentManager(deps: ManagerDeps) {
     const { denied, ...rest } = outcome;
     const asked = extractPermission(withoutDir(withoutDir(outcome.summary, cwd), dir));
     // O se paró en la puerta del plan, a que decidas antes de tocar nada.
-    const gate = extractGate(asked.summary);
+    const gate = request.gate
+      ? extractGate(asked.summary)
+      : { summary: asked.summary, request: null };
     return {
       ...rest,
       summary: gate.summary,
