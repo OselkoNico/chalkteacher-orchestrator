@@ -13,6 +13,12 @@ import { isRealProvider } from './live';
  */
 export function dropDemoLeftovers(raw: unknown): unknown {
   if (!isRecord(raw) || !Array.isArray(raw['agents']) || !Array.isArray(raw['tasks'])) return raw;
+  // Descartadas que se quedaron «en revisión» (antes de que descartar las sacara de ahí).
+  for (const task of raw['tasks']) {
+    if (isRecord(task) && task['discarded'] === true && task['status'] === 'en_revision') {
+      task['status'] = 'idea';
+    }
+  }
   const legacy = raw['agents'].some(
     (agent) => isRecord(agent) && ('speed' in agent || 'real' in agent),
   );

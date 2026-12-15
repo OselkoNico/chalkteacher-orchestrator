@@ -653,6 +653,8 @@ function discardTask(draft: ClassroomState, taskId: string, now: number): void {
   task.discarded = true;
   task.archived = true;
   task.changesRequested = null;
+  // Ya no espera revisión: si no, seguiría en «Revisar» y su alumno, ocupado.
+  task.status = 'idea';
   addLog(draft, now, 'info', `Descartas ${task.id}. Su carpeta y su rama se han borrado.`);
 }
 
