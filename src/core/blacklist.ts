@@ -800,3 +800,86 @@ function list(items: string[]): string {
     ? `${shown[0] ?? ''}${more}`
     : `${shown.slice(0, -1).join(', ')} y ${shown.at(-1)}${more}`;
 }
+
+/** Programas que solo leen o cuentan: con la lista negra de acuerdo, no hace falta preguntar. */
+const READ_ONLY = new Set([
+  'cat',
+  'head',
+  'tail',
+  'wc',
+  'ls',
+  'pwd',
+  'echo',
+  'printf',
+  'which',
+  'file',
+  'stat',
+  'grep',
+  'egrep',
+  'rg',
+  'diff',
+  'cmp',
+  'sort',
+  'uniq',
+  'cut',
+  'tr',
+  'tree',
+  'du',
+  'shasum',
+  'sha1sum',
+  'sha256sum',
+  'md5',
+  'md5sum',
+  'basename',
+  'dirname',
+  'realpath',
+  'true',
+  'test',
+  '[',
+  'date',
+  'jq',
+]);
+/** Lo que se puede consultar de git sin cambiar nada. */
+const GIT_READ = new Set([
+  'status',
+  'diff',
+  'log',
+  'show',
+  'blame',
+  'ls-files',
+  'rev-parse',
+  'grep',
+  'shortlog',
+  'describe',
+  'cat-file',
+  'ls-tree',
+  'merge-base',
+]);
+
+/**
+ * Una orden que solo consulta (leer, contar, buscar, git de solo lectura), sin
+ * escribir en ningún archivo. Con Claude Code se deja pasar sin preguntar: lo
+ * demás sigue su camino (la lista negra, tu nivel de permisos o tu respuesta).
+ */
+export function readOnlyCommand(command: string): boolean {
+  const parts = splitCommand(command);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    if (part[0] === '>') return part[1] === '/dev/null';
+    if (part[0] === '<') return true;
+    const words = unwrap(part);
+    const program = base(words[0] ?? '');
+    const args = words.slice(1);
+    if (program === 'git') {
+      const sub = args.find((a) => !a.startsWith('-'));
+      // «git -C otra/carpeta …» o «--output» escriben o miran fuera: mejor preguntar.
+      if (args.some((a) => a === '-C' || a.startsWith('--output') || a === '--ext-diff'))
+        return false;
+      return sub !== undefined && GIT_READ.has(sub);
+    }
+    if (program === 'find')
+      return !args.some((a) => /^-(exec|execdir|ok|okdir|delete|fprint)/.test(a));
+    if (program === 'sort') return !args.some((a) => a === '-o' || a.startsWith('--output'));
+    return READ_ONLY.has(program);
+  });
+}

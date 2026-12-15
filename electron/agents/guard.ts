@@ -8,6 +8,7 @@ import {
   judgePath,
   judgeRead,
   describeCommand,
+  readOnlyCommand,
   type JudgeContext,
   type Verdict,
 } from '../../src/core/blacklist';
@@ -110,7 +111,12 @@ export function createGuard(deps: GuardDeps) {
         part: call.target,
       };
     }
-    if (verdict.kind === 'libre') return {};
+    if (verdict.kind === 'libre') {
+      // Con «--permission-prompts none», lo que Claude Code no tiene permitido se
+      // niega sin preguntar: las consultas que la lista negra deja pasar, las
+      // aprueba el guardia (git diff, shasum, cat…).
+      return call.tool === 'Bash' && readOnlyCommand(call.target) ? ALLOW : {};
+    }
     if (verdict.kind === 'prohibido') {
       run.denied.add(call.target);
       deps.onBlocked(run.taskId, `La lista negra le niega «${verdict.part}»: ${verdict.reason}.`);
@@ -306,6 +312,14 @@ function readScripts(cwd: string): Record<string, string> {
     return {};
   }
 }
+
+const ALLOW = {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'allow',
+    permissionDecisionReason: 'Solo consulta, y la lista negra la deja pasar.',
+  },
+};
 
 function deny(reason: string) {
   return {
