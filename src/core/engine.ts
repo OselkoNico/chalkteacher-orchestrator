@@ -12,6 +12,15 @@ import {
   LEVEL_LABELS,
 } from './policy';
 import {
+  feedbackFor,
+  MAX_COMMENTS,
+  ReviewCommentSchema,
+  SnapshotSchema,
+  withCheckpoint,
+} from './review';
+import { z } from 'zod';
+import {
+  FileChangeSchema,
   NewTaskInputSchema,
   type Agent,
   type ClassroomState,
@@ -63,6 +72,21 @@ export type Action =
   | { type: 'removeRule'; now: number; key: string }
   | { type: 'discard'; now: number; taskId: string }
   | { type: 'requestChanges'; now: number; taskId: string; feedback: string }
+  /** Un comentario tuyo en una línea del diff de una entrega. */
+  | { type: 'addReviewComment'; now: number; taskId: string; comment: unknown }
+  | { type: 'removeReviewComment'; now: number; taskId: string; commentId: string }
+  /**
+   * La app ha devuelto la carpeta de la tarea a un punto de control. `saved`:
+   * la foto de cómo estaba antes, si no coincidía con ninguna.
+   */
+  | {
+      type: 'checkpointRestored';
+      now: number;
+      taskId: string;
+      sha: string;
+      changes: unknown;
+      saved: unknown;
+    }
   | { type: 'archive'; now: number; taskIds: string[] }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] }
   /** Tras cerrarse la app a mitad: seguir su sesión, o dejar la tarea en ideas. */
@@ -147,6 +171,17 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'requestChanges':
       requestChanges(draft, action.taskId, action.feedback, action.now);
+      break;
+    case 'addReviewComment':
+      addReviewComment(draft, action.taskId, action.comment);
+      break;
+    case 'removeReviewComment': {
+      const task = draft.tasks.find((t) => t.id === action.taskId);
+      if (task) task.reviewComments = task.reviewComments.filter((c) => c.id !== action.commentId);
+      break;
+    }
+    case 'checkpointRestored':
+      checkpointRestored(draft, action, action.now);
       break;
     case 'archive':
       archiveTasks(draft, action.taskIds, action.now);
@@ -244,6 +279,9 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     failure: null,
     attempts: 0,
     changesRequested: null,
+    checkpoints: [],
+    restoredTo: null,
+    reviewComments: [],
     interruption: null,
     checks: [],
     phase: null,
@@ -273,6 +311,7 @@ function approveTask(draft: ClassroomState, taskId: string, now: number): void {
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'en_revision') return;
   task.status = 'terminada';
+  task.reviewComments = [];
   addLog(draft, now, 'fin', `El profesor aprueba ${task.id}. Terminada.`);
 }
 
@@ -418,6 +457,9 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
     task.sessionId = null;
     task.plan = null;
     task.permission = null;
+    task.checkpoints = [];
+    task.restoredTo = null;
+    task.reviewComments = [];
     task.usageBefore = null;
     task.denied = null;
   }
@@ -514,6 +556,9 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   task.permission = null;
   task.changesRequested = null;
   task.interruption = null;
+  // Lo que comentaste y a qué punto volviste eran para la entrega anterior.
+  task.reviewComments = [];
+  task.restoredTo = null;
 
   const request = data.permission;
   if (data.ok && request) {
@@ -547,6 +592,16 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
     );
   }
   finishReal(draft, task, data.ok ? null : (data.error ?? 'Falló sin explicar por qué.'), now);
+  // Cada entrega con cambios es un punto de control, si la carpeta cambió desde el último.
+  const status: string = task.status; // finishReal la ha cambiado
+  if (data.snapshot && status === 'en_revision' && task.changes.length > 0) {
+    task.checkpoints = withCheckpoint(task.checkpoints, {
+      ...data.snapshot,
+      at: now,
+      kind: 'entrega',
+      ...totals(data.files),
+    });
+  }
 }
 
 /** Quita de la pizarra tareas terminadas. Solo terminadas: lo demás aún te importa. */
@@ -653,6 +708,7 @@ function discardTask(draft: ClassroomState, taskId: string, now: number): void {
   task.discarded = true;
   task.archived = true;
   task.changesRequested = null;
+  task.reviewComments = [];
   // Ya no espera revisión: si no, seguiría en «Revisar» y su alumno, ocupado.
   task.status = 'idea';
   addLog(draft, now, 'info', `Descartas ${task.id}. Su carpeta y su rama se han borrado.`);
@@ -664,14 +720,74 @@ function discardTask(draft: ClassroomState, taskId: string, now: number): void {
  */
 function requestChanges(draft: ClassroomState, taskId: string, feedback: string, now: number) {
   const task = draft.tasks.find((t) => t.id === taskId);
-  const text = feedback.trim().slice(0, 2000);
-  if (!task || task.status !== 'en_revision' || !text || !task.agentId) return;
+  if (!task || task.status !== 'en_revision' || !task.agentId) return;
+  const said = feedback.trim().slice(0, 2000);
+  if (!said && task.reviewComments.length === 0) return;
   task.status = 'lista';
   task.assignedAgentId = task.agentId;
-  task.changesRequested = text;
+  task.changesRequested = feedbackFor(said, task.reviewComments, restoredNumber(task));
   task.progress = 0;
   const name = agentName(draft, task.agentId);
-  addLog(draft, now, 'asignacion', `Pides cambios en ${task.id} a ${name}: ${text}`);
+  const comments = task.reviewComments.length;
+  // Ya van en lo que le llega: no se le vuelven a mandar.
+  task.reviewComments = [];
+  const extra =
+    comments > 0 ? ` (y ${comments} comentario${comments === 1 ? '' : 's'} en el diff)` : '';
+  addLog(draft, now, 'asignacion', `Pides cambios en ${task.id} a ${name}: ${said || '—'}${extra}`);
+}
+
+/**
+ * Si volviste a un punto de control distinto de su última entrega, su número
+ * (desde 1), para decírselo al alumno: su carpeta ya no es la que dejó.
+ */
+function restoredNumber(task: Task): number | null {
+  if (task.restoredTo === null) return null;
+  const lastDelivery = task.checkpoints.findLast((c) => c.kind === 'entrega');
+  if (lastDelivery?.sha === task.restoredTo) return null;
+  const index = task.checkpoints.findIndex((c) => c.sha === task.restoredTo);
+  return index === -1 ? null : index + 1;
+}
+
+function addReviewComment(draft: ClassroomState, taskId: string, input: unknown): void {
+  const task = draft.tasks.find((t) => t.id === taskId);
+  const comment = ReviewCommentSchema.safeParse(input);
+  if (!task || task.status !== 'en_revision' || !comment.success) return;
+  if (task.reviewComments.length >= MAX_COMMENTS) return;
+  if (task.reviewComments.some((c) => c.id === comment.data.id)) return;
+  task.reviewComments.push(comment.data);
+}
+
+/** La carpeta de la tarea ya está como en ese punto de control: sus cambios son los de entonces. */
+function checkpointRestored(
+  draft: ClassroomState,
+  action: { taskId: string; sha: string; changes: unknown; saved: unknown },
+  now: number,
+): void {
+  const task = draft.tasks.find((t) => t.id === action.taskId);
+  const changes = z.array(FileChangeSchema).max(500).safeParse(action.changes);
+  const target = task?.checkpoints.findIndex((c) => c.sha === action.sha) ?? -1;
+  if (!task || task.status !== 'en_revision' || !changes.success || target === -1) return;
+  const saved = SnapshotSchema.nullable().safeParse(action.saved);
+  if (saved.success && saved.data) {
+    task.checkpoints = withCheckpoint(task.checkpoints, {
+      ...saved.data,
+      at: now,
+      kind: 'antes_de_volver',
+      ...totals(task.changes),
+    });
+  }
+  task.changes = changes.data;
+  task.files = changes.data.map((c) => c.path);
+  task.restoredTo = action.sha;
+  addLog(draft, now, 'info', `Devuelves ${task.id} al punto de control ${target + 1}.`);
+}
+
+function totals(files: readonly { added: number; removed: number }[]) {
+  return {
+    added: files.reduce((sum, f) => sum + f.added, 0),
+    removed: files.reduce((sum, f) => sum + f.removed, 0),
+    files: files.length,
+  };
 }
 
 /** Cierra el trabajo de un alumno real: a revisar si dejó cambios o informe; si no, a ideas. */

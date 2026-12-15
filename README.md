@@ -18,6 +18,10 @@ Everything is real: the students work through the official Claude Code and Codex
 | ------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | ![The classroom, with the teacher's chat](docs/capturas/aula.webp) | ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![Settings: model and effort by level, and language](docs/capturas/ajustes.webp) |
 
+**Reviewing a delivery:** comments on diff lines that go back to the same student with "Request changes", and checkpoints to go back to an earlier delivery.
+
+![Reviewing a delivery: checkpoints and a comment on a diff line](docs/capturas/revision.webp)
+
 The screenshots always show the current state: every PR that changes something visible replaces them in `docs/capturas/`, without keeping old versions.
 
 ## Getting started
@@ -98,6 +102,8 @@ How a task works:
 4. When it finishes, the app collects the actual changes (`git diff`) and the tokens reported by the CLI. The task moves to **Review**, where you see the summary, the files with `+/−`, the full diff and the token usage.
 5. **Approve and commit** commits on the task's branch and removes its folder. The branch stays so you can merge it yourself.
 6. **Request changes** sends the task back to the same student: they keep working in the same folder and the same CLI session (`--resume` / `exec resume`) with your feedback. If they are busy, the task waits until they are free. **Discard** deletes their folder and branch without touching your code.
+7. In **Show changes**, click a line number to leave a comment on that line. Comments are listed under **Request changes** and go to the student as a short list (file, line, the line's text and your comment); with comments, the extra text is optional.
+8. Every delivery with changes is a **checkpoint**: a snapshot of the task folder. With two or more, Review lists them and **Go back here** puts the folder back as it was at that one. Nothing is lost: if the current state isn't saved yet (for example, you edited a file by hand), it becomes another checkpoint first. If you then request changes, the student is told their folder was rolled back. See `docs/adr/0004`.
 
 ### Notifications in the teacher's chat
 
@@ -232,7 +238,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 1. ~~**Session history and editable memory** with a size cap.~~ PR 32.
 2. ~~**Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.~~ PR 33.
 3. ~~**Chat or terminal per agent.** Decision gates.~~ PRs 34 and 35 (the terminal is the teacher's, in the project panel).
-4. **Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.
+4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
 5. **See ports, update the AI CLIs and keep the computer awake.**
 6. **Automations and cron.**
 7. **Built-in browser with area selection.**

@@ -5,6 +5,7 @@ import { answerLocally } from './core/localCommands';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import { FeedSnapshotSchema, feedItems, type FeedSnapshot } from './core/live';
 import type { PermissionLevel } from './core/policy';
+import type { ReviewComment } from './core/review';
 import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
@@ -455,6 +456,44 @@ export function useClassroom() {
       send({ type: 'requestChanges', now: Date.now(), taskId, feedback }),
     [],
   );
+  /** Un comentario tuyo en una línea del diff: viaja con «Pedir cambios». */
+  const addReviewComment = useCallback(
+    (taskId: string, comment: Omit<ReviewComment, 'id'>) =>
+      send({
+        type: 'addReviewComment',
+        now: Date.now(),
+        taskId,
+        comment: {
+          ...comment,
+          id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        },
+      }),
+    [],
+  );
+  const removeReviewComment = useCallback(
+    (taskId: string, commentId: string) =>
+      send({ type: 'removeReviewComment', now: Date.now(), taskId, commentId }),
+    [],
+  );
+  /** Vuelve la carpeta de una entrega a un punto de control. Nada se pierde: lo de antes queda como otro. */
+  const restoreCheckpoint = useCallback(
+    async (taskId: string, sha: string) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task?.branch) return;
+      const done = await real.restore(taskId, task.branch, sha);
+      if (done) {
+        send({
+          type: 'checkpointRestored',
+          now: Date.now(),
+          taskId,
+          sha,
+          changes: done.changes,
+          saved: done.saved,
+        });
+      }
+    },
+    [state.tasks, real],
+  );
   /** Tu respuesta a un alumno real que se ha parado a pedir permiso. */
   const answerPermission = useCallback(
     (taskId: string, allow: boolean, instruction?: string) => {
@@ -552,6 +591,9 @@ export function useClassroom() {
     resumeInterrupted,
     abandonInterrupted,
     requestChanges,
+    addReviewComment,
+    removeReviewComment,
+    restoreCheckpoint,
     approve,
     answerPermission,
     policy,

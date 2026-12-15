@@ -205,13 +205,37 @@ export async function mockBridge(page: Page) {
               error: null,
               usage: { inputTokens: 12000, cachedTokens: 8000, outputTokens: 400, costUsd: null },
               files: [{ path: 'src/login.ts', added: 4, removed: 1 }],
+              // Una foto distinta en cada turno: cada entrega es un punto de control.
+              snapshot: {
+                sha: String(calls.length).repeat(40),
+                tree: String(calls.length).repeat(40),
+              },
             },
           });
         }, 600);
         return Promise.resolve();
       },
       stopAgent: () => Promise.resolve(),
-      taskPatch: () => Promise.resolve('+ if (event.key === "Enter") entrar();'),
+      taskPatch: () =>
+        Promise.resolve(
+          [
+            'diff --git a/src/login.ts b/src/login.ts',
+            '--- a/src/login.ts',
+            '+++ b/src/login.ts',
+            '@@ -1,2 +1,2 @@',
+            ' const form = document.forms[0];',
+            '-form.onsubmit = go;',
+            '+ if (event.key === "Enter") entrar();',
+          ].join('\n'),
+        ),
+      restoreCheckpoint: (taskId: string, branch: string, sha: string) => {
+        calls.push({ restore: taskId, branch, sha });
+        return Promise.resolve({
+          ok: true,
+          changes: [{ path: 'src/login.ts', added: 1, removed: 0 }],
+          saved: null,
+        });
+      },
       confirmTask: (taskId: string, message: string) => {
         calls.push({ confirm: taskId, message });
         return Promise.resolve({ ok: true, error: null });

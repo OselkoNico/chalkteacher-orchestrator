@@ -499,9 +499,27 @@ export function useRealAgents(
     [bridge],
   );
 
+  /**
+   * Devuelve la carpeta de una tarea en revisión a un punto de control. Dice
+   * sus cambios de ahora y la foto de antes, o null si no se pudo.
+   */
+  const restore = useCallback(
+    async (taskId: string, branch: string, sha: string) => {
+      if (!bridge) return null;
+      const result = await bridge.restoreCheckpoint(taskId, branch, sha);
+      setTaskErrors((all) => {
+        const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
+        return result.ok ? rest : { ...rest, [taskId]: result.error };
+      });
+      return result.ok ? result : null;
+    },
+    [bridge],
+  );
+
   return {
     available: bridge !== undefined,
     discard,
+    restore,
     repo,
     repoError,
     chooseRepo,
