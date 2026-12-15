@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   net,
+  powerSaveBlocker,
   protocol,
   session,
   shell,
@@ -16,6 +17,7 @@ import { z } from 'zod';
 import { pathToFileURL } from 'node:url';
 import {
   ConfirmMessageSchema,
+  RealProviderSchema,
   StartAgentRequestSchema,
   TaskIdSchema,
   BranchSchema,
@@ -34,6 +36,9 @@ import {
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
 import { ShaSchema } from '../src/core/review';
+import { PortNumberSchema, type AwakeState } from '../src/core/system';
+import { openPorts } from './ports';
+import { cliVersions, updateCli } from './agents/updates';
 import { ChatSessionSchema } from '../src/core/history';
 import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/classrooms';
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
@@ -84,6 +89,45 @@ let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
 let feed: Feed | null = null;
 let terminals: Terminals | null = null;
+
+/** Turnos del profesor en marcha: también cuentan para no dormir el ordenador. */
+let teacherTurns = 0;
+/** El bloqueo de reposo activo, si lo hay (powerSaveBlocker). */
+let awakeBlocker: number | null = null;
+const AWAKE_KEY = 'despierto';
+
+/** ¿Quieres que el ordenador no se duerma mientras trabajan? Sí, salvo que lo quites. */
+function awakeEnabled(): boolean {
+  return store?.getSetting(AWAKE_KEY) !== '0';
+}
+
+/**
+ * Mantiene el ordenador despierto (sin reposo del sistema; la pantalla sí se
+ * puede apagar) mientras haya un alumno o el profesor trabajando, y lo suelta
+ * en cuanto no queda nadie. Se llama cada vez que algo de eso cambia.
+ */
+function syncAwake(): void {
+  const busy = (agents?.runningTasks().length ?? 0) > 0 || teacherTurns > 0;
+  const want = awakeEnabled() && busy;
+  if (want && awakeBlocker === null) {
+    awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
+  } else if (!want && awakeBlocker !== null) {
+    powerSaveBlocker.stop(awakeBlocker);
+    awakeBlocker = null;
+  }
+  toWindow(IPC.awakeChanged, awakeState());
+}
+
+function awakeState(): AwakeState {
+  return { enabled: awakeEnabled(), active: awakeBlocker !== null };
+}
+
+/** El pid de cada CLI de alumno (con su tarea) y de tu terminal (con null). */
+function processRoots(): Map<number, string | null> {
+  const roots = new Map<number, string | null>(agents?.processes() ?? []);
+  for (const pid of terminals?.pids() ?? []) roots.set(pid, null);
+  return roots;
+}
 
 /** Manda un mensaje a la ventana, si sigue abierta. */
 function toWindow(channel: string, message: unknown): void {
@@ -305,7 +349,12 @@ function registerIpc(
         memoryFull: [],
       };
     }
-    const turn = await owl.ask(request, current);
+    teacherTurns += 1;
+    syncAwake();
+    const turn = await owl.ask(request, current).finally(() => {
+      teacherTurns -= 1;
+      syncAwake();
+    });
     if (request.config.provider === 'codex') void limits?.refresh();
     const wanted = turn.answer?.remember ?? [];
     if (wanted.length === 0) return { ...turn, remembered: [], memoryFull: [] };
@@ -523,6 +572,7 @@ function registerIpc(
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
     manager.start(request);
+    syncAwake();
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
   handle(IPC.agentAnswer, (taskId, allow, instruction) => {
@@ -533,6 +583,42 @@ function registerIpc(
     );
   });
   handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
+
+  handle(IPC.portsList, () => openPorts(processRoots()));
+  handle(IPC.portOpen, async (input) => {
+    await shell.openExternal(`http://localhost:${PortNumberSchema.parse(input)}/`);
+  });
+  handle(IPC.portStop, async (input) => {
+    const pid = z.number().int().positive().parse(input);
+    // Solo un programa que sigue escuchando y es de un alumno o de tu terminal.
+    const ours = (await openPorts(processRoots())).some((port) => port.pid === pid);
+    if (!ours) return { ok: false, error: 'Ese programa ya no está o no es de la app.' };
+    try {
+      process.kill(pid, 'SIGTERM');
+      return { ok: true, error: null };
+    } catch (error) {
+      return { ok: false, error: String(error).slice(0, 300) };
+    }
+  });
+  handle(IPC.cliVersions, () => cliVersions());
+  handle(IPC.cliUpdate, async (input) => {
+    const provider = RealProviderSchema.parse(input);
+    // Cambiarle el CLI a un alumno a mitad de turno podría romperle la sesión.
+    if (manager.runningTasks().length > 0 || teacherTurns > 0) {
+      return {
+        ok: false,
+        version: null,
+        output: 'Hay alumnos o el profesor trabajando: actualiza cuando acaben.',
+      };
+    }
+    return updateCli(provider);
+  });
+  handle(IPC.awakeGet, () => awakeState());
+  handle(IPC.awakeSet, (input) => {
+    classroom.setSetting(AWAKE_KEY, z.boolean().parse(input) ? '1' : '0');
+    syncAwake();
+    return awakeState();
+  });
   handle(IPC.taskDiscard, async (taskId, branch) => {
     try {
       await manager.discard(TaskIdSchema.parse(taskId), BranchSchema.parse(branch));
@@ -674,6 +760,7 @@ if (!app.requestSingleInstanceLock()) {
       },
       onDone: (taskId: string, result: RunResult) => {
         studentFeed.done(taskId, result);
+        syncAwake();
         // Codex apunta sus límites en su sesión al acabar cada turno.
         void limits?.refresh();
       },

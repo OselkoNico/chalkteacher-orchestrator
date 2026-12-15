@@ -28,3 +28,8 @@
 .right {
   margin-left: auto;
 }
+
+/* El ordenador se mantiene despierto mientras trabajan. */
+.awake {
+  color: var(--tiza-amarilla);
+}

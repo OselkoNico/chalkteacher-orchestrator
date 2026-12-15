@@ -522,3 +522,39 @@
   background: transparent;
   color: var(--texto-tenue);
 }
+
+/* Puertos abiertos por los alumnos o tu terminal. */
+.ports {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ports li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.ports .more {
+  margin-top: 0;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.portNumber {
+  font: 600 12px var(--letra-mono);
+  color: var(--tiza-azul);
+}
+
+.portOwner {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-suave);
+}

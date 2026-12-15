@@ -204,6 +204,14 @@ export function useRealAgents(
     [bridge, send],
   );
 
+  /** Vuelve a mirar las versiones de los CLI (tras actualizar uno). */
+  const refreshClis = useCallback(() => {
+    bridge?.cliStatus().then(
+      (status) => setClis(CliStatusSchema.parse(status)),
+      () => setClis(null),
+    );
+  }, [bridge]);
+
   useEffect(() => {
     if (!bridge) return;
     bridge.getRepo().then(setRepo, () => setRepo(null));
@@ -534,6 +542,7 @@ export function useRealAgents(
     readFile,
     writeFile,
     clis,
+    refreshClis,
     live,
     taskErrors,
     stop,

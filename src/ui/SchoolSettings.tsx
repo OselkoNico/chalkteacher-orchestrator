@@ -6,6 +6,9 @@ import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
+import { useAwake, useCliUpdates } from '../useSystem';
+import { isNewer } from '../core/system';
+import type { RealProvider } from '../core/live';
 import { changeLanguage, language, LANGUAGES, t, type Language } from '../i18n';
 
 const s = t.schoolSettings;
@@ -21,7 +24,11 @@ interface Props {
   /** Qué modelo y esfuerzo usa cada IA en cada nivel de tarea. */
   levels: LevelTable;
   onChangeLevels: (table: LevelTable) => void;
+  /** Tras actualizar un CLI, para volver a leer sus versiones. */
+  onCliUpdated?: () => void;
 }
+
+const CLI_NAMES: Record<RealProvider, string> = { codex: 'Codex CLI', claude: 'Claude Code' };
 
 /**
  * Los ajustes de la escuela, que valen para todos los proyectos. De momento:
@@ -37,7 +44,10 @@ export function SchoolSettings({
   onChooseEditor,
   levels,
   onChangeLevels,
+  onCliUpdated = noop,
 }: Props) {
+  const updates = useCliUpdates(onCliUpdated);
+  const { awake, setAwake } = useAwake();
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -178,20 +188,75 @@ export function SchoolSettings({
         <h4 className={styles.section}>{s.clis}</h4>
         <p className={styles.note}>{s.clisNote}</p>
         {clis ? (
-          <table className={styles.table} data-testid="versiones-cli">
-            <tbody>
-              <tr>
-                <td>Codex CLI</td>
-                <td>{clis.codex.version ?? s.notInstalled}</td>
-                <td>{clis.codex.model ?? s.defaultModel}</td>
-              </tr>
-              <tr>
-                <td>Claude Code</td>
-                <td>{clis.claude.version ?? s.notInstalled}</td>
-                <td>{clis.claude.model ?? s.defaultModel}</td>
-              </tr>
-            </tbody>
-          </table>
+          <>
+            <table className={styles.table} data-testid="versiones-cli">
+              <tbody>
+                {(['codex', 'claude'] as const).map((id) => {
+                  const found = updates.versions?.[id];
+                  const installed = clis[id].version;
+                  const newer = found && isNewer(found.latest, installed) ? found.latest : null;
+                  return (
+                    <tr key={id} data-testid={`cli-${id}`}>
+                      <td>{CLI_NAMES[id]}</td>
+                      <td>{installed ?? s.notInstalled}</td>
+                      <td>{clis[id].model ?? s.defaultModel}</td>
+                      <td>
+                        {updates.versions === null ? (
+                          <span className={styles.muted}>{s.checking}</span>
+                        ) : newer && installed ? (
+                          found?.how ? (
+                            <button
+                              type="button"
+                              className={styles.update}
+                              disabled={busy || updates.updating !== null}
+                              title={busy ? s.updateBusy : s.updateHow(found.how)}
+                              onClick={() => void updates.update(id)}
+                            >
+                              {updates.updating === id ? s.updating : s.update(newer)}
+                            </button>
+                          ) : (
+                            <span className={styles.muted} title={s.updateManual}>
+                              {s.latest(newer)}
+                            </span>
+                          )
+                        ) : (
+                          installed &&
+                          found?.latest && <span className={styles.muted}>{s.upToDate}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {(['codex', 'claude'] as const).map((id) => {
+              const result = updates.results[id];
+              if (!result) return null;
+              return (
+                <p key={id} className={styles.note} role="status" data-testid={`actualizado-${id}`}>
+                  {result.ok && result.version
+                    ? s.updated(result.version)
+                    : `${s.updateFailed} ${result.output.split('\n').slice(-3).join(' ')}`}
+                </p>
+              );
+            })}
+          </>
+        ) : (
+          <p className={styles.note}>{s.onlyDesktop}</p>
+        )}
+
+        <h4 className={styles.section}>{s.awake}</h4>
+        <p className={styles.note}>{s.awakeNote}</p>
+        {awake ? (
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              data-testid="despierto"
+              checked={awake.enabled}
+              onChange={(event) => void setAwake(event.target.checked)}
+            />
+            <span>{s.awakeToggle}</span>
+          </label>
         ) : (
           <p className={styles.note}>{s.onlyDesktop}</p>
         )}
@@ -199,3 +264,5 @@ export function SchoolSettings({
     </section>
   );
 }
+
+function noop() {}

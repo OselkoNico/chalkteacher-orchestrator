@@ -708,3 +708,36 @@ test('se comenta una línea del diff, viaja con «Pedir cambios» y se vuelve a 
   expect(after[2]).toEqual({ restore: 'T1', branch: expect.any(String), sha: '1'.repeat(40) });
   await page.screenshot({ path: 'test-results/puntos.png' });
 });
+
+test('puertos abiertos, actualizar un CLI y el ordenador despierto', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+
+  // El ordenador se mantiene despierto mientras trabajan: se ve abajo.
+  await expect(page.getByTestId('despierto-activo')).toContainText('Despierto');
+
+  // En Proyecto, el servidor que lanzó tu terminal: se abre o se para.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  const port = page.getByTestId('puerto-5173');
+  await expect(port).toContainText(':5173');
+  await expect(port).toContainText('node · tu terminal');
+  await port.getByRole('button', { name: 'Abrir' }).click();
+  await port.getByRole('button', { name: 'Parar' }).click();
+  await expect(page.getByTestId('puertos')).toContainText('Ninguno');
+  expect(await calls()).toEqual([{ openPort: 5173 }, { stopPort: 4242 }]);
+
+  // En los ajustes de la escuela, Codex tiene versión nueva y Claude Code está al día.
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  await expect(page.getByTestId('cli-claude')).toContainText('al día');
+  await page.getByTestId('cli-codex').getByRole('button', { name: 'Actualizar a 0.177.4' }).click();
+  await expect(page.getByTestId('actualizado-codex')).toHaveText(
+    'Actualizado: ahora tienes la 0.177.4.',
+  );
+  await expect(page.getByTestId('cli-codex')).toContainText('al día');
+  await page.screenshot({ path: 'test-results/sistema.png' });
+
+  // Se puede quitar: deja de mantenerse despierto.
+  await page.getByTestId('despierto').uncheck();
+  await expect(page.getByTestId('despierto-activo')).toHaveCount(0);
+});

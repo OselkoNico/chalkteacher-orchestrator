@@ -155,6 +155,12 @@ On top of the blacklist (which always wins), each project has a **permission lev
 - A rule never covers a compound command (`&&`, `;`, pipes, `$(…)`, redirections, variables, `bash -c`), so nothing can sneak in after it. Stepping on another task and the budget can't be covered by rules.
 - Anything approved automatically is logged in the history with the reason ("Smart level" or "your rule …").
 
+### Ports, CLI updates and keeping the computer awake
+
+- **Open ports.** The Project tab lists the ports that programs started by a student's CLI or by your terminal are listening on (a dev server, a test server), with who started each one. **Open** opens `http://localhost:<port>` in your browser and **Stop** stops that program. The app asks the system (`lsof` and `ps`, no model) every few seconds, only while the list is on screen, and attributes each port by walking up the process parents to a student's CLI or your shell; ports of other programs on your computer are not shown. A student's programs still stop when their turn ends.
+- **Updating the CLIs.** School settings shows, next to each CLI's version, the latest one published on npm, and **Update to x.y.z** when there's a newer one. It updates the way it was installed: `claude update` for Claude Code, and for Codex `npm install --global @openai/codex@latest` with the npm of that same Node install, or `brew upgrade codex`. It refuses while students or the teacher are working.
+- **Computer awake.** While a student or the teacher is working, the app keeps the system from sleeping (Electron's `powerSaveBlocker`, `prevent-app-suspension`; the screen can still turn off) and releases it as soon as nobody is working. The status bar shows ☕ **Awake** meanwhile. On by default; it can be turned off in School settings.
+
 ### Trying it on your Mac
 
 ```bash
@@ -239,7 +245,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 2. ~~**Classrooms per project.** Up to 3 teachers in the sidebar. "On vacation" pauses the project; "retire" removes the teacher along with everything of theirs, always with a confirmation only your click can give. Two-layer teacher memory, and a warning when changing their AI.~~ PR 33.
 3. ~~**Chat or terminal per agent.** Decision gates.~~ PRs 34 and 35 (the terminal is the teacher's, in the project panel).
 4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
-5. **See ports, update the AI CLIs and keep the computer awake.**
+5. ~~**See ports, update the AI CLIs and keep the computer awake.**~~ PR 39.
 6. **Automations and cron.**
 7. **Built-in browser with area selection.**
 8. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.

@@ -76,6 +76,8 @@ export interface RunOptions {
    * motivo, se para el CLI en el acto (la lista negra no se salta).
    */
   inspect?: (watched: Watched) => Promise<string | null>;
+  /** El pid del CLI en cuanto arranca: de él cuelga todo lo que lance (servidores, pruebas). */
+  onSpawn?: (pid: number) => void;
 }
 
 export type RunOutcome = ReturnType<CliParser['finish']>;
@@ -101,6 +103,7 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       detached: !isWindows,
     });
     alive.add(child);
+    if (child.pid) options.onSpawn?.(child.pid);
 
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
