@@ -741,3 +741,46 @@ test('puertos abiertos, actualizar un CLI y el ordenador despierto', async ({ pa
   await page.getByTestId('despierto').uncheck();
   await expect(page.getByTestId('despierto-activo')).toHaveCount(0);
 });
+
+test('una automatización se prepara con el profesor y apunta su tarea cuando toca', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('destino', 'automatizacion');
+    localStorage.setItem('repetir', '0 9 * * 1');
+    localStorage.setItem('modo', 'lento');
+  });
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Cada lunes a las 9, revisa el login');
+  await input.press('Enter');
+  await expect(page.getByTestId('ficha')).toContainText('cada lunes a las 09:00');
+  await page.getByRole('button', { name: 'Repetir cada lunes a las 09:00' }).click();
+  await expect(page.getByTestId('chat')).toContainText('Automatización A1: «Arreglar el login»');
+
+  await page.getByRole('button', { name: /Programadas/ }).click();
+  const card = page.getByTestId('automatizacion-A1');
+  await expect(card).toContainText('↻ cada lunes a las 09:00');
+  await expect(card).toContainText('próxima: lun');
+  await expect(card).toContainText('0 tareas creadas');
+  await page.screenshot({ path: 'test-results/automatizacion.png' });
+
+  // Pausada no suena; al reanudarla vuelve a contar.
+  await card.getByRole('button', { name: 'Pausar' }).click();
+  await expect(card).toContainText('en pausa');
+  await card.getByRole('button', { name: 'Reanudar' }).click();
+  await expect(card).toContainText('próxima: lun');
+
+  // «Apuntar ya» crea su tarea sin esperar, y la coge un alumno.
+  await card.getByRole('button', { name: 'Apuntar ya' }).click();
+  await expect(card).toContainText('1 tarea creada · última: T1');
+  await expect(page.getByTestId('pupitres')).toContainText('Trabajando');
+  // Con T1 abierta, otra vez no amontona: se salta.
+  await card.getByRole('button', { name: 'Apuntar ya' }).click();
+  await expect(card).toContainText('1 tarea creada');
+
+  await card.getByRole('button', { name: 'Borrar' }).click();
+  await card.getByRole('button', { name: '¿Borrar? Sus tareas siguen' }).click();
+  await expect(page.getByTestId('automatizaciones')).toContainText('Ninguna');
+});

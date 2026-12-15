@@ -46,6 +46,8 @@ export function createClassroom(): ClassroomState {
     nextTaskNumber: 1,
     nextLogId: 1,
     studentOrder: {},
+    automations: [],
+    nextAutomationNumber: 1,
     permissions: structuredClone(DEFAULT_POLICY),
   };
 }

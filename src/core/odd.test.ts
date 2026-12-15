@@ -31,6 +31,7 @@ const ficha: Ficha = {
   assignedAgentId: null,
   destination: 'pizarra',
   scheduledAt: null,
+  repeat: null,
 };
 
 function taskFrom(request: string | null, budget: Ficha['budget'] = 'bajo') {

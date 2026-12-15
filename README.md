@@ -41,6 +41,8 @@ You also need the [Codex](https://github.com/openai/codex) and [Claude Code](htt
 
 Two independent tasks run **in parallel**; a task that depends on another stays **blocked** and wakes nobody until you approve the first one; an **idea** waits in the idea chest until you activate it; and a **scheduled** task moves to the blackboard at its time or when the task it waits for finishes. When a student delivers, the task moves to **In review** and waits for your approval.
 
+An **automation** repeats a task on a schedule. You set it up with the teacher ("every Monday at nine, list the TODOs"): the card gets a 5-field cron expression in your local time, and each run puts a fresh task on the blackboard. A run is skipped while the previous task is still open, runs missed while the app was closed collapse into one, and an automation can fire at most once an hour. Automations live under **Scheduled**, where you can pause, resume, run now or delete them (their tasks stay).
+
 Task states: idea, scheduled, ready, in progress, blocked, in review and done.
 
 ## Project structure
@@ -246,7 +248,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 3. ~~**Chat or terminal per agent.** Decision gates.~~ PRs 34 and 35 (the terminal is the teacher's, in the project panel).
 4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
 5. ~~**See ports, update the AI CLIs and keep the computer awake.**~~ PR 39.
-6. **Automations and cron.**
+6. ~~**Automations and cron.**~~ PR 40.
 7. **Built-in browser with area selection.**
 8. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 

@@ -370,6 +370,7 @@ export async function mockBridge(page: Page) {
                       : null,
                     destination: localStorage.getItem('destino') ?? 'pizarra',
                     scheduledAt: null,
+                    repeat: localStorage.getItem('repetir'),
                   },
                 },
               }),

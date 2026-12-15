@@ -30,6 +30,7 @@ const ficha: Ficha = {
   assignedAgentId: null,
   destination: 'pizarra',
   scheduledAt: null,
+  repeat: null,
 };
 
 describe('profesor real', () => {

@@ -456,6 +456,20 @@ export function useClassroom() {
       send({ type: 'requestChanges', now: Date.now(), taskId, feedback }),
     [],
   );
+  /** Automatizaciones: pausar o reanudar, apuntar su tarea ya y borrarlas. */
+  const toggleAutomation = useCallback(
+    (automationId: string, enabled: boolean) =>
+      send({ type: 'toggleAutomation', now: Date.now(), automationId, enabled }),
+    [],
+  );
+  const runAutomation = useCallback(
+    (automationId: string) => send({ type: 'runAutomation', now: Date.now(), automationId }),
+    [],
+  );
+  const deleteAutomation = useCallback(
+    (automationId: string) => send({ type: 'deleteAutomation', now: Date.now(), automationId }),
+    [],
+  );
   /** Un comentario tuyo en una línea del diff: viaja con «Pedir cambios». */
   const addReviewComment = useCallback(
     (taskId: string, comment: Omit<ReviewComment, 'id'>) =>
@@ -593,6 +607,9 @@ export function useClassroom() {
     requestChanges,
     addReviewComment,
     removeReviewComment,
+    toggleAutomation,
+    runAutomation,
+    deleteAutomation,
     restoreCheckpoint,
     approve,
     answerPermission,

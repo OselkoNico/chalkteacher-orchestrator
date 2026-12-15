@@ -20,6 +20,15 @@ import {
 } from './review';
 import { z } from 'zod';
 import {
+  AutomationTemplateSchema,
+  cronProblem,
+  MAX_AUTOMATIONS,
+  nextRunAt,
+  type Automation,
+  type AutomationTemplate,
+} from './automations';
+import { cronLabel } from './cron';
+import {
   FileChangeSchema,
   NewTaskInputSchema,
   type Agent,
@@ -88,6 +97,12 @@ export type Action =
       saved: unknown;
     }
   | { type: 'archive'; now: number; taskIds: string[] }
+  /** Una ficha que se repite según un horario cron (src/core/automations.ts). */
+  | { type: 'createAutomation'; now: number; input: unknown; cron: string }
+  | { type: 'toggleAutomation'; now: number; automationId: string; enabled: boolean }
+  /** Que cree su tarea ya, sin esperar a su hora. */
+  | { type: 'runAutomation'; now: number; automationId: string }
+  | { type: 'deleteAutomation'; now: number; automationId: string }
   | { type: 'setStudentOrder'; now: number; providerId: string; order: string[] }
   /** Tras cerrarse la app a mitad: seguir su sesión, o dejar la tarea en ideas. */
   | { type: 'resumeInterrupted'; now: number; taskId: string }
@@ -106,7 +121,42 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       break;
     case 'tick':
       releaseScheduledTasks(draft, action.now);
+      runDueAutomations(draft, action.now);
       break;
+    case 'createAutomation':
+      createAutomation(draft, action.input, action.cron, action.now);
+      break;
+    case 'toggleAutomation': {
+      const automation = draft.automations.find((a) => a.id === action.automationId);
+      if (!automation || automation.enabled === action.enabled) break;
+      automation.enabled = action.enabled;
+      // Al reanudarla, cuenta desde ahora: lo que tocó mientras estaba en pausa no se recupera.
+      if (action.enabled) automation.nextRunAt = nextRunAt(automation.cron, action.now);
+      addLog(
+        draft,
+        action.now,
+        'info',
+        `${action.enabled ? 'Reanudas' : 'Pausas'} la automatización ${automation.id} «${automation.template.title}».`,
+      );
+      break;
+    }
+    case 'runAutomation': {
+      const automation = draft.automations.find((a) => a.id === action.automationId);
+      if (automation) fireAutomation(draft, automation, action.now, false);
+      break;
+    }
+    case 'deleteAutomation': {
+      const automation = draft.automations.find((a) => a.id === action.automationId);
+      if (!automation) break;
+      draft.automations = draft.automations.filter((a) => a.id !== automation.id);
+      addLog(
+        draft,
+        action.now,
+        'info',
+        `Borras la automatización ${automation.id} «${automation.template.title}». Sus tareas siguen.`,
+      );
+      break;
+    }
     case 'createTask':
       createTask(draft, action.input, action.now);
       break;
@@ -279,6 +329,7 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     failure: null,
     attempts: 0,
     changesRequested: null,
+    automationId: null,
     checkpoints: [],
     restoredTo: null,
     reviewComments: [],
@@ -780,6 +831,99 @@ function checkpointRestored(
   task.files = changes.data.map((c) => c.path);
   task.restoredTo = action.sha;
   addLog(draft, now, 'info', `Devuelves ${task.id} al punto de control ${target + 1}.`);
+}
+
+// ---------------------------------------------------------------------------
+// Automatizaciones
+// ---------------------------------------------------------------------------
+
+function createAutomation(draft: ClassroomState, input: unknown, cron: string, now: number) {
+  const template = AutomationTemplateSchema.safeParse(input);
+  const problem = cronProblem(cron, now);
+  if (!template.success || problem) {
+    addLog(draft, now, 'info', `Automatización rechazada: ${problem ?? 'la ficha no es válida'}.`);
+    return;
+  }
+  if (draft.automations.length >= MAX_AUTOMATIONS) {
+    addLog(draft, now, 'info', `Automatización rechazada: ya hay ${MAX_AUTOMATIONS}.`);
+    return;
+  }
+  // La ficha tiene que valer como tarea de este aula (IA, alumno, zona…).
+  const check = validateNewTask(draft, taskInput(template.data));
+  if (!check.ok) {
+    addLog(draft, now, 'info', `Automatización rechazada: ${check.errors.join('; ')}`);
+    return;
+  }
+  const id = `A${draft.nextAutomationNumber}`;
+  draft.nextAutomationNumber += 1;
+  const automation: Automation = {
+    id,
+    cron: cron.trim(),
+    template: template.data,
+    enabled: true,
+    createdAt: now,
+    nextRunAt: nextRunAt(cron, now),
+    lastRunAt: null,
+    lastTaskId: null,
+    runs: 0,
+    skipped: 0,
+  };
+  draft.automations.push(automation);
+  addLog(
+    draft,
+    now,
+    'info',
+    `El profesor crea la automatización ${id} «${automation.template.title}»: ${cronLabel(automation.cron)}.`,
+  );
+}
+
+function taskInput(template: AutomationTemplate) {
+  return {
+    ...template,
+    files: template.files.length > 0 ? template.files : undefined,
+    dependsOn: [],
+    start: 'ahora' as const,
+    scheduledAt: null,
+  };
+}
+
+/**
+ * Las automatizaciones a las que ya les toca. Si la app estuvo cerrada y se
+ * saltó varias veces, solo se crea una tarea: la siguiente se cuenta desde ahora.
+ */
+function runDueAutomations(draft: ClassroomState, now: number): void {
+  for (const automation of draft.automations) {
+    if (!automation.enabled || automation.nextRunAt === null || automation.nextRunAt > now) {
+      continue;
+    }
+    automation.nextRunAt = nextRunAt(automation.cron, now);
+    fireAutomation(draft, automation, now, true);
+  }
+}
+
+/** Crea su tarea, salvo que la de la vez anterior siga abierta. */
+function fireAutomation(
+  draft: ClassroomState,
+  automation: Automation,
+  now: number,
+  scheduled: boolean,
+): void {
+  const previous = draft.tasks.find((t) => t.id === automation.lastTaskId);
+  if (previous && !previous.archived && previous.status !== 'terminada') {
+    if (scheduled) automation.skipped += 1;
+    addLog(draft, now, 'info', `${automation.id} se salta esta vez: ${previous.id} sigue abierta.`);
+    return;
+  }
+  const before = draft.nextTaskNumber;
+  createTask(draft, taskInput(automation.template), now);
+  if (draft.nextTaskNumber === before) return; // rechazada: ya está en el registro
+  const task = draft.tasks.at(-1);
+  if (!task) return;
+  task.automationId = automation.id;
+  automation.lastTaskId = task.id;
+  automation.lastRunAt = now;
+  automation.runs += 1;
+  addLog(draft, now, 'asignacion', `La automatización ${automation.id} apunta ${task.id}.`);
 }
 
 function totals(files: readonly { added: number; removed: number }[]) {

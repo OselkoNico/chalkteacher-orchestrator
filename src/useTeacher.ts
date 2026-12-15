@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import type { Action } from './core/engine';
 import { formatTokens } from './core/live';
+import { cronLabel } from './core/cron';
 import {
   animalName,
   buildTeacherPrompt,
@@ -219,10 +220,20 @@ export function useTeacher(
       ]);
       return;
     }
+    const title = `«${result.input.title}»`;
+    if (ficha.destination === 'automatizacion' && ficha.repeat) {
+      const id = `A${state.nextAutomationNumber}`;
+      // El motor se queda solo con la ficha: sin fecha, dependencias ni arranque.
+      send({ type: 'createAutomation', now: Date.now(), input: result.input, cron: ficha.repeat });
+      forget();
+      say([
+        { from: 'profesor', text: t.teacherLines.automated(id, title, cronLabel(ficha.repeat)) },
+      ]);
+      return;
+    }
     const id = `T${state.nextTaskNumber}`;
     send({ type: 'createTask', now: Date.now(), input: result.input });
     forget();
-    const title = `«${result.input.title}»`;
     const text =
       ficha.destination === 'baul'
         ? t.teacherLines.savedToIdeas(id, title)
