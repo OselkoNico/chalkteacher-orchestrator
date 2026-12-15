@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cronProblem } from './automations';
 import { briefsFor } from './notices';
 import { validateNewTask } from './engine';
 import { REQUEST_MAX } from './odd';
@@ -52,7 +53,7 @@ export const FichaSchema = z.object({
     .default(null)
     .transform((ids) => ids?.slice(0, 10) ?? []),
   /** Adónde va: la pizarra (ahora), el baúl de ideas o programada para una hora o para cuando termine otra. */
-  destination: z.enum(['pizarra', 'baul', 'programada']).default('pizarra'),
+  destination: z.enum(['pizarra', 'baul', 'programada', 'automatizacion']).default('pizarra'),
   /** Para las programadas: fecha y hora locales, «2026-12-07T09:30». */
   scheduledAt: z
     .string()
@@ -60,6 +61,8 @@ export const FichaSchema = z.object({
     .nullable()
     .catch(null)
     .default(null),
+  /** Para las automatizaciones: el horario en cron de cinco campos, hora local. */
+  repeat: z.string().max(100).nullable().catch(null).default(null),
 });
 /** La ficha que va montando el profesor. Todo lo que falta va vacío o null. */
 export type Ficha = z.infer<typeof FichaSchema>;
@@ -132,6 +135,7 @@ export const TEACHER_JSON_SCHEMA = {
             'dependsOn',
             'destination',
             'scheduledAt',
+            'repeat',
           ],
           properties: {
             title: { type: 'string' },
@@ -148,11 +152,19 @@ export const TEACHER_JSON_SCHEMA = {
               anyOf: [{ type: 'null' }, { type: 'array', items: { type: 'string' } }],
               description: 'Ids de tareas abiertas que deben terminar antes («T3»), o null.',
             },
-            destination: { type: 'string', enum: ['pizarra', 'baul', 'programada'] },
+            destination: {
+              type: 'string',
+              enum: ['pizarra', 'baul', 'programada', 'automatizacion'],
+            },
             scheduledAt: {
               anyOf: [{ type: 'null' }, { type: 'string' }],
               description:
                 'Solo si destination es programada: fecha y hora local, AAAA-MM-DDTHH:MM. null si solo espera a que terminen sus dependsOn.',
+            },
+            repeat: {
+              anyOf: [{ type: 'null' }, { type: 'string' }],
+              description:
+                'Solo si destination es automatizacion: horario cron de cinco campos en hora local («0 9 * * 1» = cada lunes a las 9). Como mucho, una vez por hora. null en lo demás.',
             },
           },
         },
@@ -307,7 +319,7 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
     'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: dale a Osel el cambio exacto (archivo, qué cambiar y por qué) con ficha=null, salvo que él quiera un alumno; entonces una sola ficha, budget bajo. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
     'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
-    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
+    'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel quiere que se repita sola («cada lunes», «todos los días a las 8»), el destino es automatizacion con repeat en cron de cinco campos (minuto hora día mes día-semana, hora local, domingo=0), sin dependsOn ni scheduledAt; la app creará una tarea nueva con esta ficha cada vez que toque, así que escríbela para que valga siempre (sin fechas ni «esta vez»). Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
     'Elige el alumno con criterio de coste: lo mecánico, al más barato o con budget bajo; lo delicado o lo que llevará varias sesiones, budget alto (la app le da entonces una ficha en su carpeta para poder retomarla). Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Los avisos de los alumnos (permisos, entregas, fallos) los enseña la app en el chat sin pasar por ti. Si Osel te pregunta por una tarea o tiene que decidir, recibes en <tareas> un resumen corto de cada una: contesta con eso, sin pedir más ni leer su carpeta salvo que él lo pida.',
@@ -367,6 +379,7 @@ const START: Record<Ficha['destination'], NewTaskInput['start']> = {
   pizarra: 'ahora',
   baul: 'idea',
   programada: 'programada',
+  automatizacion: 'ahora',
 };
 
 /** «2026-12-06T14:05», en hora local: así habla el profesor de fechas. */
@@ -439,6 +452,12 @@ export function fichaToInput(
   };
   const errors: string[] = [];
   if (input.description === '' && !input.request) errors.push('Falta qué hay que hacer');
+  if (ficha.destination === 'automatizacion') {
+    // Se repite sola: no espera a otras tareas ni tiene fecha.
+    input.dependsOn = [];
+    const problem = ficha.repeat ? cronProblem(ficha.repeat, now) : 'Falta el horario';
+    if (problem) errors.push(problem);
+  }
   if (ficha.destination === 'programada') {
     const at = ficha.scheduledAt ? new Date(ficha.scheduledAt).getTime() : NaN;
     if (Number.isNaN(at)) {
@@ -550,5 +569,7 @@ export function emptyClassroom(state: ClassroomState): ClassroomState {
     nextTaskNumber: 1,
     nextLogId: 1,
     studentOrder: {},
+    automations: [],
+    nextAutomationNumber: 1,
   };
 }

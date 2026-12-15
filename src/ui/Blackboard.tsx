@@ -10,6 +10,8 @@ import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
 import { t } from '../i18n';
 import { studentName } from '../core/avatars';
+import { cronLabel } from '../core/cron';
+import type { Automation } from '../core/automations';
 
 const s = t.blackboard;
 
@@ -88,6 +90,23 @@ export function Blackboard({
                     classroom={classroom}
                     onReview={onReview}
                     showProvider
+                  />
+                ))}
+              </div>
+              <h2 className={`${styles.trayTitle} ${styles.secondTray}`}>
+                {s.automations} <span className={styles.count}>{state.automations.length}</span>
+                <small>{s.automationsHint}</small>
+              </h2>
+              <div className={styles.trayCards} data-testid="automatizaciones">
+                {state.automations.length === 0 && (
+                  <p className={styles.empty}>{s.emptyAutomations}</p>
+                )}
+                {state.automations.map((automation) => (
+                  <AutomationCard
+                    key={automation.id}
+                    automation={automation}
+                    state={state}
+                    classroom={classroom}
                   />
                 ))}
               </div>
@@ -283,6 +302,7 @@ function TaskCard({
           {task.limits && <p className={styles.description}>{s.limits(task.limits)}</p>}
           <ul className={styles.meta}>
             <li>{s.zone(task.zone)}</li>
+            {task.automationId && <li>↻ {s.fromAutomation(task.automationId)}</li>}
             {worker && (
               <li>
                 {agentLabel(
@@ -363,6 +383,88 @@ function TaskCard({
           {s.remove}
         </button>
       )}
+    </article>
+  );
+}
+
+const whenFormat = new Intl.DateTimeFormat(t.locale, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Una automatización en la bandeja de programadas: su horario, cuántas lleva y sus botones. */
+function AutomationCard({
+  automation,
+  state,
+  classroom,
+}: {
+  automation: Automation;
+  state: ClassroomState;
+  classroom: Classroom;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const { template } = automation;
+  const provider = state.providers.find((p) => p.id === template.providerId);
+  const agent = state.agents.find((a) => a.id === template.assignedAgentId);
+  const next = !automation.enabled
+    ? s.paused
+    : automation.nextRunAt === null
+      ? s.neverAgain
+      : s.nextRun(whenFormat.format(automation.nextRunAt));
+  const facts = [
+    s.runs(automation.runs),
+    automation.skipped > 0 ? s.skipped(automation.skipped) : null,
+    automation.lastTaskId ? s.lastTask(automation.lastTaskId) : null,
+  ].filter(Boolean);
+  return (
+    <article
+      className={styles.card}
+      data-testid={`automatizacion-${automation.id}`}
+      data-paused={automation.enabled ? undefined : true}
+    >
+      <header className={styles.cardHead}>
+        <span className={styles.cardTitle}>
+          <strong>{automation.id}</strong> {template.title}
+        </span>
+      </header>
+      <p className={styles.when}>↻ {cronLabel(automation.cron)}</p>
+      <ul className={styles.meta}>
+        <li>{next}</li>
+        <li>
+          {provider?.name ?? template.providerId}
+          {agent ? ` · ${studentName(agent)}` : ''}
+        </li>
+        <li>{facts.join(' · ')}</li>
+      </ul>
+      <div className={styles.cardActions}>
+        <button
+          type="button"
+          onClick={() => classroom.toggleAutomation(automation.id, !automation.enabled)}
+        >
+          {automation.enabled ? s.pause : s.resume}
+        </button>
+        <button
+          type="button"
+          title={s.runNowHint}
+          onClick={() => classroom.runAutomation(automation.id)}
+        >
+          {s.runNow}
+        </button>
+        <button
+          type="button"
+          className={styles.remove}
+          onClick={() => {
+            if (confirming) classroom.deleteAutomation(automation.id);
+            else setConfirming(true);
+          }}
+          onBlur={() => setConfirming(false)}
+        >
+          {confirming ? s.confirmDelete : s.deleteAutomation}
+        </button>
+      </div>
     </article>
   );
 }

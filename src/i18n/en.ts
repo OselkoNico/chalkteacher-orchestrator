@@ -35,6 +35,18 @@ export const en: Strings = {
     hint: 'Drag to change the width · double-click to reset it',
   },
 
+  cron: {
+    invalid: 'Invalid schedule',
+    never: 'That schedule never runs',
+    tooOften: 'At most once an hour: every task spends tokens',
+    everyHour: (minute: string) => `every hour, at minute ${minute}`,
+    daily: (time: string) => `every day at ${time}`,
+    weekdays: (time: string) => `Monday to Friday at ${time}`,
+    weekly: (day: string, time: string) => `every ${day} at ${time}`,
+    monthly: (day: number, time: string) => `on day ${day} of every month at ${time}`,
+    custom: (expression: string) => `cron "${expression}"`,
+    dayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  },
   statusBar: {
     paused: 'Class paused',
     running: 'Class running',
@@ -123,6 +135,23 @@ export const en: Strings = {
     scheduledHint:
       'They move to the blackboard on their own at their time or when the task they wait for finishes.',
     emptyScheduled: 'None.',
+    automations: 'Automations',
+    automationsHint:
+      'They repeat on their own: when it is time, they add a new task to the blackboard. If the previous one is still open, that run is skipped. Set them up with the teacher ("every Monday at 9…").',
+    emptyAutomations: 'None. Ask the teacher for a task that repeats.',
+    nextRun: (when: string) => `next: ${when}`,
+    paused: 'paused',
+    neverAgain: "won't run again",
+    runs: (n: number) => (n === 1 ? '1 task created' : `${n} tasks created`),
+    skipped: (n: number) => (n === 1 ? 'skipped once' : `skipped ${n} times`),
+    lastTask: (id: string) => `last: ${id}`,
+    pause: 'Pause',
+    resume: 'Resume',
+    runNow: 'Add now',
+    runNowHint: 'Adds its task now, without waiting for its time (if the previous one is closed).',
+    deleteAutomation: 'Delete',
+    confirmDelete: 'Delete? Its tasks stay',
+    fromAutomation: (id: string) => `from ${id}`,
     section: (provider: string) => `${provider} section`,
     noStudentsYet: 'no students yet',
     clearAll: 'Clear all',
@@ -377,9 +406,11 @@ export const en: Strings = {
     cancel: 'Cancel',
     toIdeas: 'idea chest (starts when you activate it)',
     toScheduled: (when: string) => `scheduled: moves to the blackboard ${when}`,
+    toAutomation: (when: string) => `automation: a new task ${when}`,
     toBoard: 'blackboard (starts as soon as someone is free)',
     saveToIdeas: 'Save in the idea chest',
     schedule: (when: string) => `Schedule ${when}`,
+    automate: (when: string) => `Repeat ${when}`,
     addToBoard: 'Add to the blackboard',
   },
 
@@ -697,6 +728,8 @@ export const en: Strings = {
       `Saved in the idea chest as ${id}: ${title}. It will start when you activate it.`,
     scheduled: (id: string, title: string, when: string) =>
       `Scheduled as ${id}: ${title}. It will move to the blackboard ${when}.`,
+    automated: (id: string, title: string, when: string) =>
+      `Automation ${id}: ${title}. I'll add a new task ${when}. You'll find it under Scheduled.`,
     added: (id: string, title: string) =>
       `Added to the blackboard as ${id}: ${title}. It starts as soon as someone is free.`,
     notUnderstood: "I didn't understand my agent's answer. Try again.",

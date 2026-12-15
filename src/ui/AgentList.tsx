@@ -193,7 +193,10 @@ export function AgentList({
         <TrayButton
           icon={<ClockIcon />}
           label={s.scheduled}
-          count={state.tasks.filter((t) => t.status === 'programada' && !t.archived).length}
+          count={
+            state.tasks.filter((t) => t.status === 'programada' && !t.archived).length +
+            state.automations.filter((a) => a.enabled).length
+          }
           detail={nextScheduled(state)}
           current={view === 'programadas'}
           onSelect={() => onSelect('programadas')}
@@ -248,9 +251,14 @@ const nextFormat = new Intl.DateTimeFormat(t.locale, {
 
 /** Cuándo arranca la próxima programada. */
 function nextScheduled(state: ClassroomState): string {
-  const next = state.tasks
-    .filter((t) => t.status === 'programada' && !t.archived && t.scheduledAt !== null)
-    .reduce<number | null>((min, t) => Math.min(min ?? Infinity, t.scheduledAt ?? Infinity), null);
+  // Lo próximo que suena: una programada o una automatización.
+  const times = [
+    ...state.tasks
+      .filter((t) => t.status === 'programada' && !t.archived)
+      .map((t) => t.scheduledAt),
+    ...state.automations.filter((a) => a.enabled).map((a) => a.nextRunAt),
+  ].filter((at): at is number => at !== null);
+  const next = times.length > 0 ? Math.min(...times) : null;
   return next === null ? s.noneQueued : nextFormat.format(next);
 }
 

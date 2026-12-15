@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { legacyAnimal } from './avatars';
 import { CheckSchema, MAX_CHECKS, PhaseSchema } from './delivery';
 import { PermissionSchema } from './permissions';
+import { AutomationSchema, MAX_AUTOMATIONS } from './automations';
 import {
   CheckpointSchema,
   MAX_CHECKPOINTS,
@@ -160,6 +161,8 @@ export const TaskSchema = z.object({
   gate: z.enum(['cerrada', 'abierta']).nullable().default(null),
   /** Lo que pediste cambiar al revisarla: el mismo alumno sigue con ello en su carpeta. */
   changesRequested: z.string().max(MAX_FEEDBACK).nullable().default(null),
+  /** La automatización que la creó (src/core/automations.ts), o null. */
+  automationId: z.string().max(10).nullable().default(null),
   /** Fotos de su carpeta en cada entrega, para deshacer (src/core/review.ts). */
   checkpoints: z.array(CheckpointSchema).max(MAX_CHECKPOINTS).default([]),
   /** El punto de control al que volviste, si volviste a uno. null: la carpeta es la de su última entrega. */
@@ -215,6 +218,9 @@ export const ClassroomStateSchema = z.object({
    * el primer pupitre de esa IA lleva el primero, y así. Solo es estético.
    */
   studentOrder: z.record(z.string(), z.array(z.string().max(40)).max(30)).default({}),
+  /** Fichas que se repiten según un horario (src/core/automations.ts). */
+  automations: z.array(AutomationSchema).max(MAX_AUTOMATIONS).default([]),
+  nextAutomationNumber: z.number().int().min(1).default(1),
   /** Cuánto preguntan los alumnos y tus reglas (src/core/policy.ts). */
   permissions: PermissionPolicySchema.default(DEFAULT_POLICY),
 });

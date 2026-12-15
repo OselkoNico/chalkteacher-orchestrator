@@ -3,6 +3,7 @@ import { isLongTask } from '../core/odd';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
+import { cronLabel } from '../core/cron';
 import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
 import type { Teacher } from '../useTeacher';
@@ -265,6 +266,7 @@ function FichaCard({
 function destinationLabel(ficha: Ficha): string {
   if (ficha.destination === 'baul') return s.toIdeas;
   if (ficha.destination === 'programada') return s.toScheduled(programadaLabel(ficha));
+  if (ficha.destination === 'automatizacion') return s.toAutomation(cronLabel(ficha.repeat ?? ''));
   return s.toBoard;
 }
 
@@ -272,5 +274,6 @@ function destinationLabel(ficha: Ficha): string {
 function confirmLabel(ficha: Ficha): string {
   if (ficha.destination === 'baul') return s.saveToIdeas;
   if (ficha.destination === 'programada') return s.schedule(programadaLabel(ficha));
+  if (ficha.destination === 'automatizacion') return s.automate(cronLabel(ficha.repeat ?? ''));
   return s.addToBoard;
 }

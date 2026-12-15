@@ -38,6 +38,18 @@ export const es = {
     hint: 'Arrastra para cambiar el ancho · doble clic para volver al de siempre',
   },
 
+  cron: {
+    invalid: 'Horario no válido',
+    never: 'Ese horario no toca nunca',
+    tooOften: 'Como mucho, una vez por hora: cada tarea gasta tokens',
+    everyHour: (minute: string) => `cada hora, en el minuto ${minute}`,
+    daily: (time: string) => `cada día a las ${time}`,
+    weekdays: (time: string) => `de lunes a viernes a las ${time}`,
+    weekly: (day: string, time: string) => `cada ${day} a las ${time}`,
+    monthly: (day: number, time: string) => `el día ${day} de cada mes a las ${time}`,
+    custom: (expression: string) => `cron «${expression}»`,
+    dayNames: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+  },
   statusBar: {
     paused: 'Clase en pausa',
     running: 'Clase en marcha',
@@ -124,6 +136,23 @@ export const es = {
     scheduled: 'Programadas',
     scheduledHint: 'Pasan solas a la pizarra a su hora o cuando termina la tarea a la que esperan.',
     emptyScheduled: 'Ninguna.',
+    automations: 'Automatizaciones',
+    automationsHint:
+      'Se repiten solas: cuando toca, apuntan una tarea nueva en la pizarra. Si la anterior sigue abierta, esa vez se saltan. Se preparan con el profesor («cada lunes a las 9…»).',
+    emptyAutomations: 'Ninguna. Pídele al profesor una tarea que se repita.',
+    nextRun: (when: string) => `próxima: ${when}`,
+    paused: 'en pausa',
+    neverAgain: 'no vuelve a tocar',
+    runs: (n: number) => (n === 1 ? '1 tarea creada' : `${n} tareas creadas`),
+    skipped: (n: number) => (n === 1 ? 'se saltó 1 vez' : `se saltó ${n} veces`),
+    lastTask: (id: string) => `última: ${id}`,
+    pause: 'Pausar',
+    resume: 'Reanudar',
+    runNow: 'Apuntar ya',
+    runNowHint: 'Apunta su tarea ahora, sin esperar a su hora (si la anterior ya está cerrada).',
+    deleteAutomation: 'Borrar',
+    confirmDelete: '¿Borrar? Sus tareas siguen',
+    fromAutomation: (id: string) => `de ${id}`,
     section: (provider: string) => `Sección de ${provider}`,
     noStudentsYet: 'sin alumnos todavía',
     clearAll: 'Borrar todas',
@@ -374,9 +403,11 @@ export const es = {
     cancel: 'Cancelar',
     toIdeas: 'baúl de ideas (arranca cuando la actives)',
     toScheduled: (when: string) => `programada: pasa a la pizarra ${when}`,
+    toAutomation: (when: string) => `automatización: una tarea nueva ${when}`,
     toBoard: 'pizarra (empieza en cuanto haya alguien libre)',
     saveToIdeas: 'Guardar en el baúl de ideas',
     schedule: (when: string) => `Programar ${when}`,
+    automate: (when: string) => `Repetir ${when}`,
     addToBoard: 'Apuntar en la pizarra',
   },
   teacherSettings: {
@@ -696,6 +727,8 @@ export const es = {
       `Guardada en el baúl de ideas como ${id}: ${title}. Arrancará cuando la actives.`,
     scheduled: (id: string, title: string, when: string) =>
       `Programada como ${id}: ${title}. Pasará a la pizarra ${when}.`,
+    automated: (id: string, title: string, when: string) =>
+      `Automatización ${id}: ${title}. Apuntaré una tarea nueva ${when}. La ves en Programadas.`,
     added: (id: string, title: string) =>
       `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`,
     notUnderstood: 'No he entendido la respuesta de mi agente. Prueba otra vez.',

@@ -337,3 +337,13 @@
 .retry button {
   justify-self: start;
 }
+
+/* La segunda bandeja (automatizaciones), separada de la primera. */
+.secondTray {
+  margin-top: 28px;
+}
+
+.card[data-paused] {
+  opacity: 0.6;
+  border-style: dashed;
+}
