@@ -36,6 +36,8 @@ const bridge: DesktopBridge = {
   taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
   confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
   discardTask: (taskId, branch) => ipcRenderer.invoke(IPC.taskDiscard, taskId, branch),
+  restoreCheckpoint: (taskId, branch, sha) =>
+    ipcRenderer.invoke(IPC.taskRestore, taskId, branch, sha),
   repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
   openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
   getEditors: () => ipcRenderer.invoke(IPC.editorsGet),

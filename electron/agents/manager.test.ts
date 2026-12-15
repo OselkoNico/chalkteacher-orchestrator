@@ -94,6 +94,8 @@ describe('alumno real en un repositorio desechable', () => {
       error: null,
       files: [{ path: 'saludo.ts', added: 1, removed: 1 }],
       usage: { inputTokens: 400, cachedTokens: 800, outputTokens: 90, costUsd: null },
+      // La foto de la entrega, para poder volver a ella.
+      snapshot: { sha: expect.stringMatching(/^[0-9a-f]{40}$/) },
     });
     expect(result.summary).toContain('Encargo: Tarea T7: cambia el saludo');
     expect(events).toContainEqual({
@@ -114,6 +116,8 @@ describe('alumno real en un repositorio desechable', () => {
     );
     expect(git(repo, 'show', 'tarea/t7-saludo:saludo.ts')).toContain('hola, Osel');
     expect(git(repo, 'worktree', 'list')).not.toContain('T7');
+    // Aprobada, sus puntos de control ya no hacen falta.
+    expect(git(repo, 'for-each-ref', 'refs/chalkteacher/').trim()).toBe('');
   });
 
   it('una tarea larga deja su ficha en la carpeta, fuera del diff y de la rama', async () => {

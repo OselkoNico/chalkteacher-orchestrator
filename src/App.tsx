@@ -63,6 +63,11 @@ function NoDesktop() {
 function Classroom() {
   const classroom = useClassroom();
   const { state } = classroom;
+  const review = {
+    addComment: classroom.addReviewComment,
+    removeComment: classroom.removeReviewComment,
+    restore: classroom.restoreCheckpoint,
+  };
   const limits = useLimits();
   const [view, setView] = useState<View>('profesor');
   const [showPanel, setShowPanel] = useState(true);
@@ -394,6 +399,7 @@ function Classroom() {
               onAnswerPermission={classroom.answerPermission}
               onRequestChanges={classroom.requestChanges}
               onDiscard={classroom.discard}
+              review={review}
               policy={classroom.policy}
               real={classroom.real}
               onOpenFile={openFile}

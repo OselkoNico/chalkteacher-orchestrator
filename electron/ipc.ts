@@ -12,7 +12,8 @@ import type {
   TeacherModels,
   TeacherResult,
 } from '../src/core/teacherBrain';
-import type { ClassroomState } from '../src/core/types';
+import type { ClassroomState, FileChange } from '../src/core/types';
+import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
 import type { ChatSession } from '../src/core/history';
 
@@ -39,6 +40,7 @@ export const IPC = {
   taskPatch: 'tarea:cambios',
   taskConfirm: 'tarea:confirmar',
   taskDiscard: 'tarea:descartar',
+  taskRestore: 'tarea:volver',
   repoFiles: 'repo:archivos',
   fileOpen: 'archivo:abrir',
   fileRead: 'archivo:leer',
@@ -134,6 +136,17 @@ export interface DesktopBridge {
   }>;
   /** Borra la carpeta y la rama de una tarea real que descartas. */
   discardTask(taskId: string, branch: string): Promise<{ ok: boolean; error: string | null }>;
+  /**
+   * Devuelve la carpeta de una tarea en revisión a un punto de control suyo.
+   * Dice sus cambios de ahora y la foto de cómo estaba, si no la había.
+   */
+  restoreCheckpoint(
+    taskId: string,
+    branch: string,
+    sha: string,
+  ): Promise<
+    { ok: true; changes: FileChange[]; saved: Snapshot | null } | { ok: false; error: string }
+  >;
   /** Los archivos del repositorio elegido, relativos a su raíz, y cuáles tienes sin confirmar. */
   repoFiles(): Promise<{ files: string[]; total: number; changed?: string[] }>;
   /** Lee un archivo de texto (de tu copia o de la carpeta de una tarea) y cómo estaba en HEAD. */

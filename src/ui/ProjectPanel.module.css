@@ -432,3 +432,93 @@
   border-left-color: var(--tiza-amarilla);
   color: var(--texto-suave);
 }
+
+/* Puntos de control de una entrega: volver a uno nunca pierde nada. */
+.checkpoints {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+}
+
+.checkpointsHead {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto-suave);
+  cursor: help;
+}
+
+.checkpoints ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkpoints li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.checkpointText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.checkpoints li[data-now] .checkpointName {
+  font-weight: 600;
+}
+
+.checkpointMeta {
+  font-size: 11px;
+  color: var(--texto-tenue);
+}
+
+.checkpoints .more {
+  margin-top: 0;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* La lista corta de comentarios que viaja con «Pedir cambios». */
+.commentList p {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.commentList ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.commentList li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.commentList code {
+  flex: none;
+  font: 11px var(--letra-mono);
+  color: var(--tiza-azul);
+}
+
+.changes .commentList button {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--texto-tenue);
+}

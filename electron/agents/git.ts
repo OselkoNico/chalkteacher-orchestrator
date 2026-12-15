@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { FileChange } from '../../src/core/types';
+import type { Snapshot } from '../../src/core/review';
 
 /**
  * Lo que hace la app con git. Cada tarea trabaja en su propio worktree (una
@@ -143,6 +144,77 @@ export async function discardWorktree(repo: string, dir: string, branch: string)
   if (existsSync(dir)) await git(repo, ['worktree', 'remove', '--force', dir]);
   await git(repo, ['worktree', 'prune']).catch(() => '');
   if (await branchExists(repo, branch)) await git(repo, ['branch', '-D', branch]);
+  await dropSnapshots(repo, branch).catch(() => undefined);
+}
+
+/**
+ * Dónde se guardan los puntos de control: una referencia por foto, fuera de
+ * las ramas, para que git no las borre y no salgan en tu lista de ramas.
+ */
+const CHECKPOINTS = 'refs/chalkteacher/checkpoints';
+
+/** Firma de las fotos: no son commits tuyos y no deben depender de tu configuración. */
+const SNAPSHOT_AUTHOR = ['-c', 'user.name=Chalkteacher', '-c', 'user.email=chalkteacher@localhost'];
+
+/**
+ * Hace una foto de la carpeta de la tarea tal como está (lo nuevo incluido,
+ * sin lo ignorado) y la guarda como punto de control. No toca la rama ni el
+ * historial: es un commit suelto con su propia referencia.
+ */
+export async function snapshot(dir: string, branch: string): Promise<Snapshot> {
+  await git(dir, ['add', '-A']);
+  const tree = (await git(dir, ['write-tree'])).trim();
+  const head = (await git(dir, ['rev-parse', 'HEAD'])).trim();
+  const sha = (
+    await git(dir, [
+      ...SNAPSHOT_AUTHOR,
+      'commit-tree',
+      tree,
+      '-p',
+      head,
+      '-m',
+      `Punto de control de ${branch}`,
+    ])
+  ).trim();
+  await git(dir, ['update-ref', `${CHECKPOINTS}/${branch}/${sha}`, sha]);
+  return { sha, tree };
+}
+
+/** Los árboles de los puntos de control de esa rama. */
+async function snapshotTrees(cwd: string, branch: string): Promise<Set<string>> {
+  const out = await git(cwd, ['for-each-ref', '--format=%(tree)', `${CHECKPOINTS}/${branch}/`]);
+  return new Set(out.split('\n').filter(Boolean));
+}
+
+/**
+ * Devuelve la carpeta de la tarea a un punto de control suyo. Si lo que hay
+ * ahora no está ya guardado en otro (por ejemplo, porque lo editaste tú), antes
+ * hace una foto: volver atrás nunca pierde nada. Devuelve esa foto, o null.
+ */
+export async function restoreSnapshot(
+  dir: string,
+  branch: string,
+  sha: string,
+): Promise<{ saved: Snapshot | null }> {
+  if (!existsSync(dir)) throw new Error('No encuentro la carpeta de la tarea.');
+  // Solo fotos de esta tarea: nunca un commit cualquiera que llegue de la ventana.
+  await git(dir, ['rev-parse', '--verify', '--quiet', `${CHECKPOINTS}/${branch}/${sha}^{commit}`]);
+  await git(dir, ['add', '-A']);
+  const now = (await git(dir, ['write-tree'])).trim();
+  const target = (await git(dir, ['rev-parse', `${sha}^{tree}`])).trim();
+  if (now === target) return { saved: null };
+  const saved = (await snapshotTrees(dir, branch)).has(now) ? null : await snapshot(dir, branch);
+  // Deja índice y carpeta como en la foto: quita lo que no estaba y repone lo que sí.
+  await git(dir, ['read-tree', '-u', '--reset', sha]);
+  return { saved };
+}
+
+/** Borra los puntos de control de una tarea, al aprobarla o descartarla. */
+async function dropSnapshots(repo: string, branch: string): Promise<void> {
+  const out = await git(repo, ['for-each-ref', '--format=%(refname)', `${CHECKPOINTS}/${branch}/`]);
+  for (const ref of out.split('\n').filter(Boolean)) {
+    await git(repo, ['update-ref', '-d', ref]);
+  }
 }
 
 /**
@@ -165,6 +237,7 @@ export async function commitAndRemove(
     commit = (await git(dir, ['rev-parse', '--short', 'HEAD'])).trim();
   }
   await git(repo, ['worktree', 'remove', '--force', dir]);
+  await dropSnapshots(repo, branch).catch(() => undefined);
   // Sin commit la rama no tiene nada tuyo que fusionar: se borra para no dejar ramas vacías.
   if (!commit) await git(repo, ['branch', '-d', branch]).catch(() => '');
   // La rama en la que estás en tu repositorio: ahí es donde la fusionarías.

@@ -19,6 +19,8 @@ import {
   discardWorktree,
   prepareWorktree,
   readPatch,
+  restoreSnapshot,
+  snapshot,
 } from './git';
 import type { CliParser, Watched } from './parser';
 import { QUIT_REASON, runCli } from './runner';
@@ -287,6 +289,8 @@ export function createAgentManager(deps: ManagerDeps) {
       // Sin poder leer los cambios, la tarea no se puede revisar.
       if (outcome.ok) return fail('No pude leer los cambios de la tarea.');
     }
+    // La foto de cómo deja la carpeta, para poder volver a ella al revisar.
+    const shot = files.length > 0 ? await snapshot(dir, request.branch).catch(() => null) : null;
     if (overBudget !== null && outcome.sessionId && request.tokenLimit) {
       const limit = request.tokenLimit;
       return {
@@ -296,6 +300,7 @@ export function createAgentManager(deps: ManagerDeps) {
         usage: outcome.usage,
         sessionId: outcome.sessionId,
         files,
+        snapshot: shot,
         permission: {
           tool: BUDGET_TOOL,
           command: `Seguir con otros ${formatTokens(limit)} tokens`,
@@ -316,6 +321,7 @@ export function createAgentManager(deps: ManagerDeps) {
       summary: gate.summary,
       permission: asked.request ?? denied ?? gate.request,
       files,
+      snapshot: shot,
     };
   }
 
@@ -388,6 +394,19 @@ export function createAgentManager(deps: ManagerDeps) {
       if (!repo) throw new Error('No hay repositorio elegido.');
       if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
       await discardWorktree(repo, taskDir(repo, taskId), branch);
+    },
+
+    /**
+     * Devuelve la carpeta de una tarea en revisión a un punto de control suyo.
+     * Dice sus cambios de ahora y la foto que hizo antes, si hizo una.
+     */
+    async restore(taskId: string, branch: string, sha: string) {
+      const repo = deps.repo();
+      if (!repo) throw new Error('No hay repositorio elegido.');
+      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      const dir = taskDir(repo, taskId);
+      const { saved } = await restoreSnapshot(dir, branch, sha);
+      return { changes: await collectChanges(dir), saved };
     },
 
     async confirm(taskId: string, message: string) {

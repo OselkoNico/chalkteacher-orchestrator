@@ -9,6 +9,7 @@ import {
   type Usage,
 } from './types';
 import { ProviderLimitsSchema } from './limits';
+import { MAX_FEEDBACK, SnapshotSchema } from './review';
 import { EFFORT_WORDS, LevelPlanSchema, ModelNameSchema } from './levels';
 import { isLongTask, notesPath, quoted, TESTS_RULE_FALLBACK } from './odd';
 import {
@@ -86,6 +87,8 @@ export const RunResultSchema = z.object({
   sessionId: SessionIdSchema.nullable().default(null),
   /** Lo que pidió al pararse, si se paró a pedir permiso. */
   permission: PermissionRequestSchema.nullable().default(null),
+  /** La foto de su carpeta al acabar el turno, para poder volver a ella. */
+  snapshot: SnapshotSchema.nullable().optional(),
 });
 export type RunResult = z.infer<typeof RunResultSchema>;
 
@@ -131,7 +134,7 @@ export const StartAgentRequestSchema = z.object({
       /** Si en vez de aprobar le diste otra instrucción: no se ejecuta nada y se le dice esto. */
       instruction: z.string().max(500).nullable().default(null),
       /** Lo que pediste cambiar al revisar su entrega. */
-      feedback: z.string().max(2000).nullable().default(null),
+      feedback: z.string().max(MAX_FEEDBACK).nullable().default(null),
       /** La app se cerró mientras trabajaba: sigue su sesión donde la dejó. */
       restart: z.boolean().default(false),
     })

@@ -511,6 +511,25 @@ export const es = {
       `Qué tiene que cambiar ${name}, p. ej. «el botón va a la derecha y faltan pruebas»`,
     feedbackLabel: (name: string) => `Cambios para ${name}`,
     sendBack: (name: string) => `Devolver a ${name}`,
+    requestChangesCount: (n: number) => `Pedir cambios (${n})`,
+    commentsTitle: (n: number) =>
+      n === 1 ? '1 comentario en el diff' : `${n} comentarios en el diff`,
+    feedbackOptional: 'Algo más que decirle (opcional)',
+    removeComment: 'Quitar comentario',
+    commentLine: (place: string) => `Comentar ${place}`,
+    commentPlaceholder: 'Qué hay que cambiar aquí',
+    addComment: 'Añadir',
+    cancel: 'Cancelar',
+    diffHint: 'Pulsa una línea para comentarla. Los comentarios van con «Pedir cambios».',
+    checkpoints: 'Puntos de control',
+    checkpointsHint:
+      'Una foto de su carpeta en cada entrega. Volver a una nunca pierde nada: lo de ahora queda como otro punto.',
+    checkpointKind: { entrega: 'Entrega', antes_de_volver: 'Antes de volver' },
+    checkpointFiles: (n: number) => (n === 1 ? '1 archivo' : `${n} archivos`),
+    checkpointNow: 'ahora',
+    restoreHere: 'Volver aquí',
+    restoreHint: (n: number) =>
+      `Deja su carpeta como en el punto ${n}. Si le pides cambios, se le dirá que la has devuelto.`,
     approved: 'aprobada',
     // Frases con código en medio: van a trozos, en el orden en que se leen.
     committedIn: 'Confirmada en la rama',

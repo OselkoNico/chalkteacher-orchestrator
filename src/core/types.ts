@@ -2,6 +2,14 @@ import { z } from 'zod';
 import { legacyAnimal } from './avatars';
 import { CheckSchema, MAX_CHECKS, PhaseSchema } from './delivery';
 import { PermissionSchema } from './permissions';
+import {
+  CheckpointSchema,
+  MAX_CHECKPOINTS,
+  MAX_COMMENTS,
+  MAX_FEEDBACK,
+  ReviewCommentSchema,
+  ShaSchema,
+} from './review';
 import { DEFAULT_POLICY, PermissionPolicySchema } from './policy';
 import { t } from '../i18n';
 
@@ -151,7 +159,13 @@ export const TaskSchema = z.object({
    */
   gate: z.enum(['cerrada', 'abierta']).nullable().default(null),
   /** Lo que pediste cambiar al revisarla: el mismo alumno sigue con ello en su carpeta. */
-  changesRequested: z.string().max(2000).nullable().default(null),
+  changesRequested: z.string().max(MAX_FEEDBACK).nullable().default(null),
+  /** Fotos de su carpeta en cada entrega, para deshacer (src/core/review.ts). */
+  checkpoints: z.array(CheckpointSchema).max(MAX_CHECKPOINTS).default([]),
+  /** El punto de control al que volviste, si volviste a uno. null: la carpeta es la de su última entrega. */
+  restoredTo: ShaSchema.nullable().default(null),
+  /** Tus comentarios en líneas del diff: viajan con «Pedir cambios». */
+  reviewComments: z.array(ReviewCommentSchema).max(MAX_COMMENTS).default([]),
   /**
    * La app se cerró mientras trabajaba. «esperando»: sigue con su alumno, su
    * carpeta y su sesión, a la espera de que pulses «Reanudar». «reanudando»:

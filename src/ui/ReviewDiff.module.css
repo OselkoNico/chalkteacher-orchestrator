@@ -1,0 +1,136 @@
+/* El diff de una entrega, con comentarios por línea. */
+.diff {
+  display: grid;
+  gap: 4px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--texto-tenue);
+}
+
+.empty,
+.lines {
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 0;
+  border-radius: 7px;
+  background: var(--fondo);
+  font: 11px/1.5 var(--letra-mono);
+}
+
+.empty {
+  padding: 8px;
+}
+
+.row[data-kind='añadida'] .line {
+  background: color-mix(in srgb, var(--tiza-verde) 12%, transparent);
+}
+
+.row[data-kind='quitada'] .line {
+  background: color-mix(in srgb, var(--tiza-rosa) 12%, transparent);
+}
+
+.row[data-kind='archivo'] .code {
+  color: var(--tiza-azul);
+  font-weight: 600;
+}
+
+.row[data-kind='tramo'] .code,
+.row[data-kind='otra'] .code {
+  color: var(--texto-tenue);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 36px max-content;
+  min-width: max-content;
+}
+
+.number {
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: right;
+  font: inherit;
+  color: var(--texto-tenue);
+  user-select: none;
+}
+
+button.number {
+  cursor: pointer;
+}
+
+button.number:hover,
+button.number:focus-visible {
+  background: var(--tiza-amarilla);
+  color: var(--tinta-amarilla);
+}
+
+.code {
+  padding-right: 8px;
+  white-space: pre;
+  font: inherit;
+}
+
+/* Un comentario tuyo, debajo de su línea. */
+.comment {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: calc(100% - 12px);
+  margin: 2px 6px 4px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--tiza-amarilla);
+  border-radius: 5px;
+  background: var(--superficie-2);
+  font: 12px/1.4 var(--letra);
+  color: var(--texto);
+  white-space: normal;
+}
+
+.comment span {
+  flex: 1;
+}
+
+.comment button {
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--texto-tenue);
+}
+
+.form {
+  position: sticky;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  width: calc(100% - 12px);
+  margin: 2px 6px 6px;
+}
+
+.form textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 5px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  background: var(--superficie);
+  font: 12px var(--letra);
+  color: var(--texto);
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.buttons button {
+  padding: 2px 10px;
+  font: 12px var(--letra);
+}

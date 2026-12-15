@@ -673,3 +673,38 @@ test('puerta de decisión: propone su plan, lo ves en el chat y al seguir lo hac
   });
   await expect(page.getByTestId('revision-T1')).toContainText('src/login.ts');
 });
+
+test('se comenta una línea del diff, viaja con «Pedir cambios» y se vuelve a la entrega anterior', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await loginTask(page);
+  const review = page.getByTestId('revision-T1');
+  await review.getByRole('button', { name: 'Ver cambios' }).click();
+  await review.getByRole('button', { name: 'Comentar src/login.ts:2', exact: true }).click();
+  await review.getByPlaceholder('Qué hay que cambiar aquí').fill('Usa la constante ENTER');
+  await review.getByRole('button', { name: 'Añadir' }).click();
+  await expect(review.getByTestId('comentario-linea')).toHaveText(/Usa la constante ENTER/);
+
+  // Con comentarios basta: el texto es opcional.
+  await review.getByRole('button', { name: 'Pedir cambios (1)' }).click();
+  await expect(review.getByTestId('comentarios-T1')).toContainText('src/login.ts:2');
+  await page.screenshot({ path: 'test-results/comentarios.png' });
+  await review.getByRole('button', { name: 'Devolver a Capibara' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length))
+    .toBe(2);
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(JSON.stringify(calls[1])).toContain(
+    'src/login.ts:2 («if (event.key === \\"Enter\\") entrar();»): Usa la constante ENTER',
+  );
+
+  // Segunda entrega: dos puntos de control, y se vuelve al primero.
+  const points = page.getByTestId('revision-T1').getByTestId('puntos-de-control');
+  await expect(points.getByRole('listitem')).toHaveCount(2);
+  await points.getByRole('button', { name: 'Volver aquí' }).click();
+  await expect(points.getByRole('listitem').first()).toContainText('ahora');
+  const after = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(after[2]).toEqual({ restore: 'T1', branch: expect.any(String), sha: '1'.repeat(40) });
+  await page.screenshot({ path: 'test-results/puntos.png' });
+});

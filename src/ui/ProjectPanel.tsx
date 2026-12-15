@@ -14,6 +14,8 @@ import styles from './ProjectPanel.module.css';
 import { t } from '../i18n';
 import { TeacherTerminal } from './TeacherTerminal';
 import { studentName } from '../core/avatars';
+import { ReviewDiff, type NewComment } from './ReviewDiff';
+import { commentPlace, currentCheckpoint, type Checkpoint } from '../core/review';
 
 const s = t.projectPanel;
 
@@ -26,6 +28,8 @@ interface Props {
   onRequestChanges?: (taskId: string, feedback: string) => void;
   /** «Descartar»: si es real, se borran su carpeta (worktree) y su rama. */
   onDiscard?: (taskId: string) => void;
+  /** Comentarios por línea y puntos de control de una entrega. Sin ellos, solo se mira. */
+  review?: ReviewHandlers | undefined;
   real: RealAgents;
   /** Nivel de permisos y reglas. Sin él no se enseñan. */
   policy?: PolicyHandlers | undefined;
@@ -40,6 +44,12 @@ interface Props {
   }) => void;
   /** El archivo abierto ahora en el centro, para marcarlo en la lista. */
   openPath?: { path: string; taskId: string | null } | null;
+}
+
+export interface ReviewHandlers {
+  addComment: (taskId: string, comment: NewComment) => void;
+  removeComment: (taskId: string, commentId: string) => void;
+  restore: (taskId: string, sha: string) => Promise<void>;
 }
 
 interface FileRow {
@@ -78,6 +88,7 @@ export function ProjectPanel({
   onAnswerPermission,
   onRequestChanges,
   onDiscard,
+  review: handlers,
   real,
   policy,
   focus = null,
@@ -213,6 +224,7 @@ export function ProjectPanel({
                     onApprove={onApprove}
                     onRequestChanges={onRequestChanges}
                     onDiscard={onDiscard}
+                    review={handlers}
                     real={real}
                   />
                 ))}
@@ -400,6 +412,7 @@ function ReviewItem({
   onApprove,
   onRequestChanges,
   onDiscard,
+  review,
   real,
 }: {
   task: Task;
@@ -407,6 +420,7 @@ function ReviewItem({
   onApprove: (taskId: string) => void;
   onRequestChanges?: ((taskId: string, feedback: string) => void) | undefined;
   onDiscard?: ((taskId: string) => void) | undefined;
+  review?: ReviewHandlers | undefined;
   real: RealAgents;
 }) {
   const [asking, setAsking] = useState(false);
@@ -416,6 +430,8 @@ function ReviewItem({
   const onlyReport = task.changes.length === 0;
   const guardFiles = touchesGuard(task.changes.map((c) => c.path));
   const [patch, setPatch] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const comments = task.reviewComments;
   const error = real.taskErrors[task.id];
   // Con cambios en archivos, si probó o no es lo primero que conviene saber.
   const checks = !onlyReport || task.checks.length > 0 ? checksSummary(task.checks) : null;
@@ -472,7 +488,34 @@ function ReviewItem({
               {task.usage.costUsd !== null && s.estimatedCost(task.usage.costUsd.toFixed(2))}
             </p>
           )}
-          {patch !== null && <pre className={styles.patch}>{patch || s.noChanges}</pre>}
+          {task.checkpoints.length > 1 && (
+            <Checkpoints
+              list={task.checkpoints}
+              current={currentCheckpoint(task.checkpoints, task.restoredTo)}
+              busy={restoring}
+              onRestore={
+                review
+                  ? (sha) => {
+                      setRestoring(true);
+                      void review
+                        .restore(task.id, sha)
+                        // El diff abierto se vuelve a leer: la carpeta ya es otra.
+                        .then(() => (patch === null ? null : real.patch(task.id)))
+                        .then((next) => next !== null && setPatch(next))
+                        .finally(() => setRestoring(false));
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {patch !== null && (
+            <ReviewDiff
+              patch={patch}
+              comments={comments}
+              onAdd={review && agent ? (c) => review.addComment(task.id, c) : undefined}
+              onRemove={review ? (id) => review.removeComment(task.id, id) : undefined}
+            />
+          )}
         </div>
       </details>
       {error && <p className={styles.error}>{error}</p>}
@@ -499,7 +542,7 @@ function ReviewItem({
             aria-expanded={asking}
             onClick={() => setAsking((a) => !a)}
           >
-            {s.requestChanges}
+            {comments.length > 0 ? s.requestChangesCount(comments.length) : s.requestChanges}
           </button>
         )}
         {onDiscard && (
@@ -519,25 +562,113 @@ function ReviewItem({
           className={styles.changes}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!feedback.trim()) return;
+            if (!feedback.trim() && comments.length === 0) return;
             onRequestChanges(task.id, feedback.trim());
             setFeedback('');
             setAsking(false);
           }}
         >
+          {comments.length > 0 && (
+            <div className={styles.commentList} data-testid={`comentarios-${task.id}`}>
+              <p>{s.commentsTitle(comments.length)}</p>
+              <ul>
+                {comments.map((c) => (
+                  <li key={c.id}>
+                    <code>{commentPlace(c)}</code> {c.text}
+                    {review && (
+                      <button
+                        type="button"
+                        aria-label={s.removeComment}
+                        title={s.removeComment}
+                        onClick={() => review.removeComment(task.id, c.id)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <textarea
             value={feedback}
             maxLength={2000}
             rows={3}
-            placeholder={s.feedbackPlaceholder(studentName(agent))}
+            placeholder={
+              comments.length > 0 ? s.feedbackOptional : s.feedbackPlaceholder(studentName(agent))
+            }
             aria-label={s.feedbackLabel(studentName(agent))}
             onChange={(event) => setFeedback(event.target.value)}
           />
-          <button type="submit" className={styles.approve} disabled={!feedback.trim()}>
+          <button
+            type="submit"
+            className={styles.approve}
+            disabled={!feedback.trim() && comments.length === 0}
+          >
             {s.sendBack(studentName(agent))}
           </button>
         </form>
       )}
+    </div>
+  );
+}
+
+/**
+ * Las fotos de la carpeta en cada entrega, para volver a una. Lo de ahora
+ * nunca se pierde: la app lo guarda como otro punto antes de volver.
+ */
+function Checkpoints({
+  list,
+  current,
+  busy,
+  onRestore,
+}: {
+  list: readonly Checkpoint[];
+  current: Checkpoint | undefined;
+  busy: boolean;
+  onRestore?: ((sha: string) => void) | undefined;
+}) {
+  const time = (at: number) =>
+    new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className={styles.checkpoints} data-testid="puntos-de-control">
+      <p className={styles.checkpointsHead} title={s.checkpointsHint}>
+        {s.checkpoints}
+      </p>
+      <ol>
+        {list.map((point, i) => {
+          const now = point.sha === current?.sha;
+          return (
+            <li key={point.sha} data-now={now || undefined}>
+              <div className={styles.checkpointText}>
+                <span className={styles.checkpointName}>
+                  {i + 1} · {s.checkpointKind[point.kind]}
+                </span>
+                <span className={styles.checkpointMeta}>
+                  <span className={styles.plus}>+{point.added}</span>{' '}
+                  <span className={styles.minus}>−{point.removed}</span> ·{' '}
+                  {s.checkpointFiles(point.files)} · {time(point.at)}
+                </span>
+              </div>
+              {now ? (
+                <span className={styles.tag}>{s.checkpointNow}</span>
+              ) : (
+                onRestore && (
+                  <button
+                    type="button"
+                    className={styles.more}
+                    disabled={busy}
+                    title={s.restoreHint(i + 1)}
+                    onClick={() => onRestore(point.sha)}
+                  >
+                    {s.restoreHere}
+                  </button>
+                )
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

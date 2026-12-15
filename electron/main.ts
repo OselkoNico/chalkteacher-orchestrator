@@ -33,6 +33,7 @@ import {
   type TeacherResult,
 } from '../src/core/teacherBrain';
 import { ClassroomStateSchema } from '../src/core/types';
+import { ShaSchema } from '../src/core/review';
 import { ChatSessionSchema } from '../src/core/history';
 import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/classrooms';
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
@@ -536,6 +537,21 @@ function registerIpc(
     try {
       await manager.discard(TaskIdSchema.parse(taskId), BranchSchema.parse(branch));
       return { ok: true, error: null };
+    } catch (error) {
+      return {
+        ok: false,
+        error: String(error instanceof Error ? error.message : error).slice(0, 500),
+      };
+    }
+  });
+  handle(IPC.taskRestore, async (taskId, branch, sha) => {
+    try {
+      const done = await manager.restore(
+        TaskIdSchema.parse(taskId),
+        BranchSchema.parse(branch),
+        ShaSchema.parse(sha),
+      );
+      return { ok: true, ...done };
     } catch (error) {
       return {
         ok: false,
