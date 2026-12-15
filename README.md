@@ -248,7 +248,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 3. ~~**Chat or terminal per agent.** Decision gates.~~ PRs 34 and 35 (the terminal is the teacher's, in the project panel).
 4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
 5. ~~**See ports, update the AI CLIs and keep the computer awake.**~~ PR 39.
-6. **Automations and cron.**
+6. ~~**Automations and cron.**~~ PR 40.
 7. **Built-in browser with area selection.**
 8. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 
