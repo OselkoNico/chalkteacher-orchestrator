@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseGithubSource } from './github';
+import { filterRepos, parseGithubSource } from './github';
 
 describe('conectar un repositorio de GitHub', () => {
   it('acepta dueño/nombre, https y SSH (también con alias)', () => {
@@ -36,5 +36,17 @@ describe('conectar un repositorio de GitHub', () => {
     ]) {
       expect(parseGithubSource(bad), bad).toBeNull();
     }
+  });
+});
+
+describe('tus repos de GitHub', () => {
+  const repos = [
+    { fullName: 'acme/web', private: false, description: 'Landing page', updatedAt: 'x' },
+    { fullName: 'acme/api', private: true, description: null, updatedAt: 'x' },
+  ];
+  it('el buscador filtra por nombre o descripción', () => {
+    expect(filterRepos(repos, '')).toHaveLength(2);
+    expect(filterRepos(repos, 'landing').map((r) => r.fullName)).toEqual(['acme/web']);
+    expect(filterRepos(repos, 'acme api').map((r) => r.fullName)).toEqual(['acme/api']);
   });
 });

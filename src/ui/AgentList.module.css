@@ -591,3 +591,45 @@
   color: var(--texto);
   background: var(--superficie);
 }
+
+/* Tus repos de GitHub: una lista corta que se filtra al escribir. */
+.repos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.repos button {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: 11.5px var(--letra-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.repos button:hover {
+  background: var(--linea-2);
+}
+
+.repos span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repos small {
+  color: var(--texto-tenue);
+}

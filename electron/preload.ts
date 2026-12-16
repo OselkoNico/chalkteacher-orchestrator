@@ -20,6 +20,7 @@ const bridge: DesktopBridge = {
   chooseRepo: (current, mode, hire) => ipcRenderer.invoke(IPC.repoChoose, current, mode, hire),
   cloneRepo: (source, current, mode, hire) =>
     ipcRenderer.invoke(IPC.repoClone, source, current, mode, hire),
+  githubAccount: () => ipcRenderer.invoke(IPC.githubAccount),
   listClassrooms: () => ipcRenderer.invoke(IPC.classroomsList),
   openClassroom: (path, current) => ipcRenderer.invoke(IPC.classroomOpen, path, current),
   setVacation: (on) => ipcRenderer.invoke(IPC.vacationSet, on),

@@ -11,7 +11,7 @@ import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
 import { t } from '../i18n';
 import { studentName } from '../core/avatars';
-import { parseGithubSource } from '../core/github';
+import { GithubPicker } from './GithubPicker';
 import { MAX_TEACHERS, projectName, teacherCount, type ClassroomInfo } from '../core/classrooms';
 
 const s = t.agentList;
@@ -429,9 +429,7 @@ function ProjectSection({
   error: string | null;
 }) {
   const name = real.repo?.split('/').filter(Boolean).pop();
-  const [cloning, setCloning] = useState<'off' | 'form' | 'busy'>('off');
-  const [source, setSource] = useState('');
-  const valid = parseGithubSource(source) !== null;
+  const [cloning, setCloning] = useState(false);
   return (
     <div className={styles.project} data-testid="repositorio">
       <span className={styles.projectName} title={real.repo ?? undefined}>
@@ -449,66 +447,17 @@ function ProjectSection({
       >
         {real.repo ? s.transfer : s.chooseProject}
       </button>
-      {cloning === 'off' ? (
+      {cloning ? (
+        <GithubPicker onClone={onClone} onClose={() => setCloning(false)} />
+      ) : (
         <button
           type="button"
           className={styles.projectButton}
           title={s.cloneHint}
-          onClick={() => setCloning('form')}
+          onClick={() => setCloning(true)}
         >
           {s.clone}
         </button>
-      ) : (
-        <form
-          className={styles.clone}
-          data-testid="clonar-github"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!valid || cloning === 'busy') return;
-            setCloning('busy');
-            onClone(source.trim())
-              .catch(() => undefined)
-              .finally(() => {
-                setCloning('off');
-                setSource('');
-              });
-          }}
-        >
-          <input
-            aria-label={s.cloneLabel}
-            placeholder={s.clonePlaceholder}
-            value={source}
-            maxLength={300}
-            spellCheck={false}
-            autoFocus
-            disabled={cloning === 'busy'}
-            onChange={(e) => setSource(e.target.value)}
-          />
-          {source.trim() !== '' && !valid && (
-            <span className={styles.projectBlocked}>{s.cloneInvalid}</span>
-          )}
-          <span className={styles.cloneNote}>{s.cloneNote}</span>
-          <span className={styles.cloneActions}>
-            <button
-              type="submit"
-              className={styles.projectButton}
-              disabled={!valid || cloning === 'busy'}
-            >
-              {cloning === 'busy' ? s.cloning : s.cloneGo}
-            </button>
-            <button
-              type="button"
-              className={styles.projectButton}
-              disabled={cloning === 'busy'}
-              onClick={() => {
-                setCloning('off');
-                setSource('');
-              }}
-            >
-              {s.cloneCancel}
-            </button>
-          </span>
-        </form>
       )}
       {error && (
         <span className={styles.projectBlocked} role="status">

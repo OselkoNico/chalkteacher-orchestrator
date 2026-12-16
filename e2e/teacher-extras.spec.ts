@@ -81,22 +81,47 @@ test('sin Mac no hay botón de dictado', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Dictar con la voz' })).toHaveCount(0);
 });
 
-test('un repositorio de GitHub se clona y se abre como proyecto', async ({ page }) => {
+test('con tu cuenta de GitHub (vía gh) eliges uno de tus repos, o pegas una dirección', async ({
+  page,
+}) => {
   await mockBridge(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Desde GitHub…' }).click();
   const form = page.getByTestId('clonar-github');
+  await expect(form).toContainText('Conectado como OselkoNico (con gh)');
+  const repos = form.getByRole('list', { name: 'Tus repositorios de GitHub' });
+  await expect(repos.getByRole('button')).toHaveCount(2);
   const input = form.getByLabel('Repositorio de GitHub');
+  await input.fill('porfo');
+  await expect(repos.getByRole('button')).toHaveCount(1);
+  await expect(repos).toContainText('privado');
   await input.fill('esto no');
   await expect(form).toContainText('Eso no parece un repositorio de GitHub.');
-  await expect(form.getByRole('button', { name: 'Clonar y abrir…' })).toBeDisabled();
-  await input.fill('git@github.com-personal:OselkoNico/chalkteacher-orchestrator.git');
-  await form.getByRole('button', { name: 'Clonar y abrir…' }).click();
+  await input.fill('chalk');
+  await repos.getByRole('button', { name: /chalkteacher-orchestrator/ }).click();
   await expect(page.getByTestId('chat')).toContainText('clonado');
   expect(await pushed(page)).toContainEqual({
-    cloneRepo: 'git@github.com-personal:OselkoNico/chalkteacher-orchestrator.git',
+    cloneRepo: 'OselkoNico/chalkteacher-orchestrator',
     current: true,
   });
+
+  // Pegar una dirección sigue valiendo, también por SSH con alias.
+  await page.getByRole('button', { name: 'Desde GitHub…' }).click();
+  await page
+    .getByLabel('Repositorio de GitHub')
+    .fill('git@github.com-personal:OselkoNico/chalkteacher-orchestrator.git');
+  await page.getByRole('button', { name: 'Clonar y abrir…' }).click();
+  await expect
+    .poll(async () => (await pushed(page)).filter((p) => 'cloneRepo' in p).length)
+    .toBe(2);
+});
+
+test('sin sesión en gh, dice cómo conectarla', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('github', 'sin-sesion'));
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Desde GitHub…' }).click();
+  await expect(page.getByTestId('clonar-github')).toContainText('gh auth login');
 });
 
 test('una charla que ya arrastra mucho contexto sigue en una sesión nueva con un resumen', async ({

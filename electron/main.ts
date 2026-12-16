@@ -41,7 +41,7 @@ import { ShaSchema } from '../src/core/review';
 import { PortNumberSchema, type AwakeState } from '../src/core/system';
 import { openPorts } from './ports';
 import { findSkills } from './skills';
-import { cloneRepo } from './github';
+import { cloneRepo, githubAccount } from './github';
 import { startDictation } from './dictation';
 import { parseGithubSource } from '../src/core/github';
 import { PrincipalNameSchema } from '../src/core/greeting';
@@ -507,6 +507,8 @@ function registerIpc(
     if (!cloned.ok) return { ...same, error: cloned.error };
     return enterProject(cloned.path, input, mode, hire);
   });
+
+  handle(IPC.githubAccount, () => githubAccount());
 
   /** Entra en el proyecto de esa carpeta: guarda el aula que se deja y trae la suya. */
   async function enterProject(folder: string, input: unknown, mode: unknown, hire: unknown) {

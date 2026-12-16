@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * Conectar un repositorio de GitHub: la app lo clona en una carpeta tuya y a
  * partir de ahí es un proyecto como cualquier otro (los alumnos trabajan en
@@ -52,4 +54,38 @@ export function parseGithubSource(input: string): GithubSource | null {
     return pick(owner, name, (n) => `https://github.com/${owner}/${n}.git`);
   }
   return null;
+}
+
+/** Un repositorio de tu cuenta, tal como lo cuenta `gh`. */
+export const GithubRepoSchema = z.object({
+  fullName: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),
+  private: z.boolean(),
+  description: z.string().max(300).nullable(),
+  updatedAt: z.string().max(40),
+});
+export type GithubRepo = z.infer<typeof GithubRepoSchema>;
+
+/** Tu cuenta de GitHub vista con `gh`: conectada (con tus repos) o no. */
+export const GithubAccountSchema = z.union([
+  z.object({
+    connected: z.literal(true),
+    login: z.string().max(39),
+    repos: z.array(GithubRepoSchema).max(500),
+  }),
+  z.object({ connected: z.literal(false), reason: z.enum(['sin-gh', 'sin-sesion', 'error']) }),
+]);
+export type GithubAccount = z.infer<typeof GithubAccountSchema>;
+
+/** Los repos que encajan con lo que buscas, los más recientes primero. */
+export function filterRepos(repos: readonly GithubRepo[], query: string, max = 8): GithubRepo[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return repos
+    .filter((repo) =>
+      words.every(
+        (w) =>
+          repo.fullName.toLowerCase().includes(w) ||
+          (repo.description ?? '').toLowerCase().includes(w),
+      ),
+    )
+    .slice(0, max);
 }

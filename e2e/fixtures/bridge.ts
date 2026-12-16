@@ -343,6 +343,30 @@ export async function mockBridge(page: Page) {
         teacher.push({ dictation: true });
         return Promise.resolve(true);
       },
+      // Tu cuenta vía gh: conectada con dos repos, o sin sesión con «github»=«sin-sesion».
+      githubAccount: () =>
+        Promise.resolve(
+          localStorage.getItem('github') === 'sin-sesion'
+            ? { connected: false, reason: 'sin-sesion' }
+            : {
+                connected: true,
+                login: 'OselkoNico',
+                repos: [
+                  {
+                    fullName: 'OselkoNico/chalkteacher-orchestrator',
+                    private: false,
+                    description: 'Chalkteacher',
+                    updatedAt: '2026-12-16T10:00:00Z',
+                  },
+                  {
+                    fullName: 'OselkoNico/porfolio',
+                    private: true,
+                    description: null,
+                    updatedAt: '2026-12-01T10:00:00Z',
+                  },
+                ],
+              },
+        ),
       cloneRepo: (source: string, current: unknown) => {
         teacher.push({ cloneRepo: source, current: current !== undefined });
         return Promise.resolve({

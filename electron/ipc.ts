@@ -43,6 +43,7 @@ export const IPC = {
   repoGet: 'repo:obtener',
   repoChoose: 'repo:elegir',
   repoClone: 'repo:clonar',
+  githubAccount: 'github:cuenta',
   clis: 'clis:estado',
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
@@ -159,6 +160,8 @@ export interface DesktopBridge {
     mode?: 'trasladar' | 'nueva',
     hire?: TeacherConfig,
   ): Promise<RepoChoice>;
+  /** Tu cuenta de GitHub vía `gh` (sin guardar tokens) y tus repos, para elegir uno. */
+  githubAccount(): Promise<unknown>;
   /** Las aulas con profesor (y la actual), para la barra lateral. */
   listClassrooms(): Promise<unknown>;
   /** Pasa a otra aula que ya tiene profesor, guardando la actual. */
