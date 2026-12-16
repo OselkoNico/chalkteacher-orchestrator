@@ -488,7 +488,7 @@ function waitingReasonFor(state: ClassroomState, task: Task): string | null {
 
 /** El profesor ya está haciendo una tarea suya. */
 function teacherBusy(state: ClassroomState): boolean {
-  return state.tasks.some((t) => t.teacher !== null && t.status === 'en_marcha');
+  return teacherTask(state) !== undefined;
 }
 
 /** Quién hace la tarea, para el registro: el profesor o su alumno. */
@@ -1199,6 +1199,24 @@ export function agentStatus(state: ClassroomState, agent: Agent): AgentStatus {
     return 'esperando';
   }
   return 'libre';
+}
+
+/** La tarea que el profesor está haciendo él mismo, si hace alguna. */
+export function teacherTask(state: ClassroomState): Task | undefined {
+  return state.tasks.find((t) => t.teacher !== null && t.status === 'en_marcha');
+}
+
+/**
+ * Estado del profesor cuando hace una tarea suya, como el de un alumno:
+ * trabajando, o esperando un permiso o a que la reanudes. null: no está con
+ * ninguna y su recuadro dice lo de siempre.
+ */
+export function teacherStatus(state: ClassroomState): 'trabajando' | 'esperando' | null {
+  const task = teacherTask(state);
+  if (!task) return null;
+  if (task.permission?.state === 'pendiente' || task.interruption === 'esperando')
+    return 'esperando';
+  return 'trabajando';
 }
 
 function taskNumber(task: Task): number {

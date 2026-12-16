@@ -499,6 +499,10 @@ export const en: Strings = {
     couldNotFinish: "Couldn't finish: ",
     noWritingWhileWorking:
       "You don't write to a student while they work: whatever they need, ask the teacher for it as a new task.",
+    teacherWaiting: (name: string) =>
+      `${name} hasn't done any task themselves yet. When they take one on, you'll see what their CLI does here, live.`,
+    teacherNoWriting:
+      'This is their work session, read-only: to talk to them, go back to the chat.',
     spendHint:
       'Task tokens (new input and output) · read from cache (much cheaper) · cost estimated by the CLI',
   },
@@ -790,6 +794,10 @@ export const en: Strings = {
     teacherMeta: (ai: string, model: string, effort: string) =>
       `${ai} · ${model} · ${effort} effort`,
     thisProject: 'this project',
+    teacherViews: "Teacher's view",
+    teacherChatTab: 'Chat',
+    teacherWorkTab: 'Their work',
+    teacherWorkHint: 'What they do live in the tasks they take on themselves',
   },
 
   labels: {
@@ -960,7 +968,7 @@ export const en: Strings = {
     automated: (id: string, title: string, when: string) =>
       `Automation ${id}: ${title}. I'll add a new task ${when}. You'll find it under Scheduled.`,
     doingItMyself: (id: string, title: string) =>
-      `I'll do this one myself as ${id}: ${title}. I work in my own folder and branch, like a student, and when I'm done it'll be waiting for you in Review.`,
+      `I'll do this one myself as ${id}: ${title}. I work in my own folder and branch, like a student, and when I'm done it'll be waiting for you in Review. You can watch it live in “Their work”, up top.`,
     added: (id: string, title: string) =>
       `Added to the blackboard as ${id}: ${title}. It starts as soon as someone is free.`,
     notUnderstood: "I didn't understand my agent's answer. Try again.",

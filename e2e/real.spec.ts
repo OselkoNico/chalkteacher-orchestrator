@@ -332,6 +332,66 @@ test('lo pequeño lo hace el propio profesor, sin pupitre, y su entrega pasa por
   await expect(review).toHaveCount(0);
 });
 
+test('mientras el profesor hace su tarea, su recuadro dice que trabaja y se ve en vivo junto a su chat', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('yo', 'si');
+    localStorage.setItem('modo', 'lento');
+  });
+  await mockBridge(page);
+  await page.goto('/');
+  // Sin tareas suyas no hay nada que ver: solo su chat.
+  await expect(page.getByTestId('trabajo-profesor')).toHaveCount(0);
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Que el login funcione con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('chat')).toContainText('Esta la hago yo como T1');
+
+  // Su recuadro, como el de un alumno: punto, «Trabajando» y en qué anda.
+  await expect(page.getByTestId('estado-profesor')).toHaveText('Trabajando · explorando · T1');
+  await expect(page.getByTestId('punto-profesor')).toHaveAttribute('data-status', 'trabajando');
+
+  // Lo que escribes en el chat sigue ahí al ir y volver de su trabajo.
+  await input.fill('Un borrador');
+  await page.getByTestId('trabajo-profesor').click();
+  const transcript = page.getByTestId('transcripcion');
+  await expect(transcript).toContainText('T1 · Arreglar el login');
+  await expect(page.getByTestId('trabajando')).toContainText('Trabajando en T1');
+  await expect(page.getByTestId('chat')).toBeHidden();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await expect(input).toHaveValue('Un borrador');
+  await expect(transcript).toHaveCount(0);
+});
+
+test('en su trabajo se ve lo que hace su CLI y su permiso; al acabar su recuadro vuelve a lo de siempre', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('yo', 'si');
+    localStorage.setItem('modo', 'permiso');
+  });
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Que el login funcione con Enter');
+  await input.press('Enter');
+
+  await expect(page.getByTestId('estado-profesor')).toHaveText(/^Esperando/);
+  await expect(page.getByTestId('punto-profesor')).toHaveAttribute('data-status', 'esperando');
+  await page.getByTestId('trabajo-profesor').click();
+  const transcript = page.getByTestId('transcripcion');
+  await expect(transcript).toContainText('src/login.ts');
+  await expect(transcript).toContainText('He arreglado el login con Enter.');
+  await expect(transcript).toContainText('Pide permisoUsar Bash');
+  await transcript.getByRole('button', { name: 'Aprobar' }).click();
+
+  await expect(page.getByTestId('revision-T1')).toContainText('src/login.ts');
+  await expect(page.getByTestId('estado-profesor')).toHaveCount(0);
+  await expect(page.getByTestId('punto-profesor')).toHaveCount(0);
+  await expect(page.getByTestId('resumen-profesor')).toContainText('0 trabajando');
+});
+
 test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('destino', 'baul'));
   await mockBridge(page);

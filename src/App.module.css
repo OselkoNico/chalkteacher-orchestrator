@@ -170,3 +170,56 @@
     display: none;
   }
 }
+
+/* Sin caja propia: lo de dentro se coloca como si el envoltorio no estuviera. */
+.contents {
+  display: contents;
+}
+
+/* En la vista del profesor: su chat o lo que hace en vivo en su propia tarea. */
+.work-toggle {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+}
+
+.work-toggle button {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.work-toggle button[aria-pressed='true'] {
+  background: var(--superficie-2);
+  color: var(--texto);
+}
+
+.work-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tiza-verde);
+  animation: work-pulse 1.4s ease-in-out infinite;
+}
+
+.work-dot[data-status='esperando'] {
+  background: var(--tiza-rosa);
+  animation: none;
+}
+
+@keyframes work-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createClassroom } from './classroom';
-import { reducer, taskDoer, validateNewTask, type Action } from './engine';
+import {
+  reducer,
+  taskDoer,
+  teacherStatus,
+  teacherTask,
+  validateNewTask,
+  type Action,
+} from './engine';
 import type { RunResult } from './live';
 import { fichaToInput, teacherSystemPrompt, TeacherReplySchema, type Ficha } from './teacherBrain';
 import { TEACHER_SEAT, type ClassroomState, type NewTaskInput, type TeacherDoer } from './types';
@@ -59,6 +66,42 @@ describe('tareas que hace el propio profesor', () => {
     expect(state.agents.every((a) => a.currentTaskId === null)).toBe(true);
     expect(taskDoer(state, task)).toEqual({ animal: 'pulpo', name: 'Profesor Pulpo' });
     expect(state.log.some((l) => l.text.startsWith('Profesor Pulpo coge T1'))).toBe(true);
+  });
+
+  it('su recuadro dice que trabaja mientras la hace, que espera si pide permiso, y vuelve a lo de siempre al acabar', () => {
+    const idle = createClassroom();
+    expect(teacherStatus(idle)).toBeNull();
+    const working = run(idle, ownTask('Ampliar el párrafo', 'portada'), {
+      type: 'tick',
+      now: T0 + 1,
+    });
+    expect(teacherTask(working)?.id).toBe('T1');
+    expect(teacherStatus(working)).toBe('trabajando');
+
+    const asking = run(working, {
+      type: 'realFinished',
+      now: T0 + 2,
+      taskId: 'T1',
+      result: {
+        ...ok,
+        files: [],
+        permission: { tool: 'Bash', command: 'npm i zod', reason: 'x', what: '' },
+      },
+    });
+    expect(teacherStatus(asking)).toBe('esperando');
+
+    const done = run(working, { type: 'realFinished', now: T0 + 2, taskId: 'T1', result: ok });
+    expect(teacherTask(done)).toBeUndefined();
+    expect(teacherStatus(done)).toBeNull();
+  });
+
+  it('las tareas de un alumno no cuentan como trabajo del profesor', () => {
+    const state = run(createClassroom(), ownTask('De un alumno', 'portada', null), {
+      type: 'tick',
+      now: T0 + 1,
+    });
+    expect(state.tasks[0]?.status).toBe('en_marcha');
+    expect(teacherStatus(state)).toBeNull();
   });
 
   it('hace una cosa a la vez: la segunda espera aunque sea de otra zona', () => {

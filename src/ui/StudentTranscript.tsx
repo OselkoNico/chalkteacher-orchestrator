@@ -4,21 +4,58 @@ import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '.
 import { Markdown } from './Markdown';
 import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
-import type { Agent, ClassroomState, Task } from '../core/types';
+import { TEACHER_SEAT, type Agent, type ClassroomState, type Task } from '../core/types';
 import { describeUsage } from '../core/limits';
 import type { RealAgents } from '../useRealAgents';
 import styles from './StudentTranscript.module.css';
 import { t } from '../i18n';
 import { PHASE_LABELS, taskPhase } from '../core/delivery';
 import { studentName } from '../core/avatars';
+import { teacherTask } from '../core/engine';
 
 const s = t.transcript;
 
 const TOOL_ICONS = { Leer: '📖', Editar: '✏️', Terminal: '⌨️', Buscar: '🔎', Otra: '🧩' } as const;
 
+/**
+ * Quien trabaja en la sesión: un alumno o el profesor cuando hace él mismo
+ * una tarea (su pupitre es TEACHER_SEAT y su nombre, «Profesor Búho»).
+ */
+export type Worker = Pick<Agent, 'id' | 'animal' | 'providerId' | 'color'> & {
+  name: string;
+  /** El profesor: sus tareas dicen otra cosa al esperar y al final. */
+  teacher?: boolean;
+  /** El modelo con el que trabaja, si se sabe (el del profesor va en sus ajustes). */
+  model?: string;
+};
+
+/** Un alumno como quien trabaja en la sesión. */
+export function studentWorker(agent: Agent): Worker {
+  return { ...agent, name: studentName(agent) };
+}
+
+/** El profesor como quien trabaja en la sesión de sus propias tareas. */
+export function teacherWorker(
+  state: ClassroomState,
+  teacher: { animal: string; provider: string; model: string },
+  name: string,
+): Worker {
+  const color =
+    state.providers.find((p) => p.id === teacher.provider)?.color ?? 'var(--tiza-verde)';
+  return {
+    id: TEACHER_SEAT,
+    animal: teacher.animal,
+    providerId: teacher.provider,
+    color,
+    name,
+    teacher: true,
+    model: teacherTask(state)?.model ?? teacher.model,
+  };
+}
+
 interface Props {
   state: ClassroomState;
-  agent: Agent;
+  agent: Worker;
   real: RealAgents;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   onResume: (taskId: string) => void;
@@ -38,7 +75,7 @@ export function StudentTranscript({
   onAbandon,
 }: Props) {
   return (
-    <section className={styles.transcript} aria-label={s.label(studentName(agent))}>
+    <section className={styles.transcript} aria-label={s.label(agent.name)}>
       <CliBar state={state} agent={agent} real={real} />
       <RealSession
         state={state}
@@ -56,7 +93,15 @@ export function StudentTranscript({
  * Con qué trabaja el alumno: el CLI de su IA y su modelo, o qué falta para que
  * pueda trabajar (la app de escritorio, el CLI instalado, un repositorio).
  */
-function CliBar({ state, agent, real }: { state: ClassroomState; agent: Agent; real: RealAgents }) {
+function CliBar({
+  state,
+  agent,
+  real,
+}: {
+  state: ClassroomState;
+  agent: Worker;
+  real: RealAgents;
+}) {
   const provider = state.providers.find((p) => p.id === agent.providerId);
   const cli = isRealProvider(agent.providerId) ? real.clis?.[agent.providerId] : undefined;
   const blocker = !real.available
@@ -76,7 +121,7 @@ function CliBar({ state, agent, real }: { state: ClassroomState; agent: Agent; r
           s.cliInfo(
             provider?.name,
             cli?.version ?? '',
-            agentModel(agent, real.clis, null, lastModel(state.tasks, agent.id)),
+            agentModel(agent, real.clis, agent.model ?? null, lastModel(state.tasks, agent.id)),
           )}
       </span>
     </div>
@@ -93,7 +138,7 @@ function RealSession({
   onAbandon,
 }: {
   state: ClassroomState;
-  agent: Agent;
+  agent: Worker;
   real: RealAgents;
   onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
   onResume: (taskId: string) => void;
@@ -111,7 +156,11 @@ function RealSession({
   return (
     <>
       <ol ref={listRef} className={styles.entries} data-testid="transcripcion">
-        {tasks.length === 0 && <li className={styles.empty}>{s.waiting(studentName(agent))}</li>}
+        {tasks.length === 0 && (
+          <li className={styles.empty}>
+            {agent.teacher ? s.teacherWaiting(agent.name) : s.waiting(agent.name)}
+          </li>
+        )}
         {tasks.map((task) => (
           <li key={task.id} className={styles.taskBlock}>
             <p className={styles.taskTitle}>
@@ -121,7 +170,7 @@ function RealSession({
                   agent,
                   state.providers.find((p) => p.id === agent.providerId)?.name,
                   real.clis,
-                  task.model,
+                  task.model ?? task.teacher?.model ?? null,
                   null,
                   taskEffort(task),
                 )}
@@ -192,7 +241,9 @@ function RealSession({
           </li>
         ))}
       </ol>
-      <p className={styles.realNote}>{s.noWritingWhileWorking}</p>
+      <p className={styles.realNote}>
+        {agent.teacher ? s.teacherNoWriting : s.noWritingWhileWorking}
+      </p>
     </>
   );
 }

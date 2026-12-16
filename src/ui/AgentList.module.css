@@ -280,6 +280,12 @@
   background: var(--tiza-rosa);
 }
 
+/* El retrato del profesor recorta lo que sobresale: su punto va por dentro. */
+.teacher-dot {
+  right: 3px;
+  bottom: 3px;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.4;
