@@ -232,3 +232,67 @@ test('lo que hace el profesor va con permiso de tocar skills, y su aviso dice «
   await expect(notices).toContainText('Aviso del profesor');
   await expect(notices).not.toContainText('Aviso de un alumno');
 });
+
+test('los comandos con barra: la lista al escribir «/», /clear, /model y /help sin gastar tokens', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  const chat = page.getByTestId('chat');
+
+  await input.fill('¿Cómo va?');
+  await input.press('Enter');
+  await expect(chat).toContainText('¿Cómo va?');
+
+  // Al escribir «/» sale la lista de Claude Code, y se filtra al seguir escribiendo.
+  await input.fill('/');
+  const list = page.getByTestId('comandos');
+  await expect(list.getByRole('option', { name: /\/clear/ })).toBeVisible();
+  await expect(list.getByRole('option', { name: /\/effort/ })).toBeVisible();
+  await input.fill('/cl');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  // Esc la cierra sin borrar lo escrito.
+  await input.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(input).toHaveValue('/cl');
+
+  // Intro elige el comando y, como no lleva nada detrás, se ejecuta ya.
+  await input.fill('/cle');
+  await input.press('Enter');
+  await expect(chat).not.toContainText('¿Cómo va?');
+  await expect(chat).toContainText('Conversación nueva');
+  await expect(input).toHaveValue('');
+
+  // Tab completa un comando que admite algo detrás.
+  await input.fill('/mo');
+  await input.press('Tab');
+  await expect(input).toHaveValue('/model ');
+  await input.fill('/model sonnet');
+  await input.press('Enter');
+  await expect(chat).toContainText('Ahora pienso con sonnet');
+  expect(await pushed(page)).toContainEqual({
+    config: { animal: 'buho', provider: 'claude', model: 'sonnet', effort: 'media' },
+  });
+
+  await input.fill('/help');
+  await input.press('Enter');
+  await expect(chat).toContainText('Comandos de Claude Code que entiendo aquí');
+
+  await input.fill('/login');
+  await input.press('Enter');
+  await expect(chat).toContainText('No conozco «/login» con Claude Code');
+
+  // Ninguno ha llegado al modelo.
+  const asked = await pushed(page);
+  expect(asked.filter((p) => 'prompt' in p)).toHaveLength(0);
+});
+
+test('/resume abre las conversaciones anteriores', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('/resume');
+  await input.press('Enter');
+  await expect(page.getByTestId('historial')).toBeVisible();
+});

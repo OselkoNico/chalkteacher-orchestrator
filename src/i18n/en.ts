@@ -857,6 +857,78 @@ export const en: Strings = {
     defaultModel: "default model (you'll see it when they work)",
     withEffort: (who: string, effort: string) => `${who} · ${effort} effort`,
   },
+  slash: {
+    listLabel: 'Commands',
+    descriptions: {
+      clear: 'Start a new conversation; the current one stays in the history',
+      compact: 'Compress the context: your next question starts from a summary',
+      model: "Change the teacher's model, or list the available ones",
+      effort: "Change the teacher's effort: low, medium or high",
+      resume: 'Open past conversations',
+      memory: "Show the teacher's memory",
+      skills: "List the project's skills the teacher uses",
+      status: 'What the teacher thinks with and how much context it carries',
+      usage: 'Your 5-hour and weekly limits for this AI',
+      help: 'The available commands',
+    },
+    args: {
+      compact: '[what to focus on]',
+      model: '[model]',
+      modelCodex: '[model] [effort]',
+      effort: '[low|medium|high]',
+    },
+    unknown: (name: string, cli: string) =>
+      `I don't know "/${name}" with ${cli}. Type /help to see the commands.`,
+    noTeacher: 'That command needs a teacher: hire one in their office.',
+    busy: "Wait until I've finished thinking, or start another conversation with /clear.",
+    helpTitle: (cli: string) =>
+      `${cli} commands I understand here. They cost no tokens: the app handles them.`,
+    cleared: 'New conversation. The previous one is in "Past conversations" (or type /resume).',
+    compacted:
+      'Context compressed: your next question starts a new session with a summary of this one.',
+    nothingToCompact: 'Nothing to compress: your next question already starts a new session.',
+    modelList: (current: string, list: string, example: string) =>
+      `I'm thinking with **${current}**. Models you can choose:\n\n${list}\n\nFor example: \`${example}\``,
+    noModels: "I couldn't read this CLI's model list.",
+    unknownModel: (name: string) => `"${name}" isn't in the model list. Type /model to see it.`,
+    unknownEffort: (word: string) => `"${word}" isn't an effort level: use low, medium or high.`,
+    modelChanged: (model: string, effort: string) =>
+      `I'm now thinking with **${model}** (${effort} effort). Your next question starts a new CLI session; the conversation and my memory stay.`,
+    effortNow: (effort: string) =>
+      `Current effort: **${effort}**. To change it: \`/effort high\` (low, medium or high).`,
+    effortChanged: (effort: string) =>
+      `Effort changed to **${effort}**. Your next question starts a new CLI session.`,
+    effortNames: { baja: 'low', media: 'medium', alta: 'high' },
+    memoryEmpty:
+      'My memory is empty. What I learn goes here; you edit it in my settings (the gear in my box).',
+    memory: (general: string, project: string) =>
+      `**How you work** (every project):\n\n${general}\n\n**This project:**\n\n${project}\n\nYou edit it in my settings (the gear in my box).`,
+    memoryNone: '_(nothing yet)_',
+    skillsNone:
+      "This project has no skills (.claude/skills or .agents/skills), or I couldn't read them.",
+    skillsTitle: 'Project skills I take into account:',
+    skillUncommitted: " _(not committed: I don't use it yet)_",
+    statusRows: {
+      cli: 'AI',
+      model: 'Model',
+      effort: 'Effort',
+      personality: 'Personality',
+      session: 'CLI session',
+      sessionOpen: 'open (the conversation continues)',
+      sessionNew: 'your next question starts one',
+      context: 'Context of the last turn',
+      contextValue: (used: string, limit: string) =>
+        `${used} tokens (compresses on its own at ${limit})`,
+      noContext: 'no data yet',
+    },
+    usageNone: (cli: string) =>
+      `I don't know your ${cli} limits yet: the CLI reports them the next time it works.`,
+    usage: (cli: string, five: string, week: string) =>
+      `${cli} limits:\n\n- 5 hours: ${five}\n- Week: ${week}`,
+    usageWindow: (percent: number, reset: string) => `${percent}% used, resets ${reset}`,
+    usageUnknown: 'no data',
+  },
+
   teacherLines: {
     alreadyHasTeacher: (project: string) =>
       `${project} already had a teacher: you keep that one. To bring another, retire them first.`,

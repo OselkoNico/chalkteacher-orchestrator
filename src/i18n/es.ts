@@ -857,6 +857,79 @@ export const es = {
     withEffort: (who: string, effort: string) => `${who} · esfuerzo ${effort}`,
   },
   /** Lo que dice el profesor sin pasar por el modelo: saludos y respuestas de la app. */
+  slash: {
+    listLabel: 'Comandos',
+    descriptions: {
+      clear: 'Empieza una conversación nueva; la de ahora queda en el historial',
+      compact: 'Comprime el contexto: la próxima pregunta empieza con un resumen',
+      model: 'Cambia el modelo del profesor, o lista los que hay',
+      effort: 'Cambia el esfuerzo del profesor: baja, media o alta',
+      resume: 'Abre las conversaciones anteriores',
+      memory: 'Enseña la memoria del profesor',
+      skills: 'Lista las skills del proyecto que usa el profesor',
+      status: 'Con qué piensa el profesor y cuánto contexto lleva',
+      usage: 'Tus límites de 5 horas y semanal de esta IA',
+      help: 'Los comandos que hay',
+    },
+    args: {
+      compact: '[en qué centrarse]',
+      model: '[modelo]',
+      modelCodex: '[modelo] [esfuerzo]',
+      effort: '[baja|media|alta]',
+    },
+    unknown: (name: string, cli: string) =>
+      `No conozco «/${name}» con ${cli}. Escribe /help para ver los comandos.`,
+    noTeacher: 'Ese comando necesita un profesor: contrata uno en su despacho.',
+    busy: 'Espera a que termine de pensar, o empieza otra conversación con /clear.',
+    helpTitle: (cli: string) =>
+      `Comandos de ${cli} que entiendo aquí. No gastan tokens: los resuelve la app.`,
+    cleared:
+      'Conversación nueva. La anterior está en «Conversaciones anteriores» (o escribe /resume).',
+    compacted:
+      'Contexto comprimido: tu próxima pregunta empieza sesión nueva con un resumen de esta.',
+    nothingToCompact: 'No hay nada que comprimir: la próxima pregunta ya empieza sesión nueva.',
+    modelList: (current: string, list: string, example: string) =>
+      `Pienso con **${current}**. Modelos que puedes elegir:\n\n${list}\n\nPor ejemplo: \`${example}\``,
+    noModels: 'No he podido leer la lista de modelos de este CLI.',
+    unknownModel: (name: string) =>
+      `«${name}» no está en la lista de modelos. Escribe /model para verla.`,
+    unknownEffort: (word: string) => `«${word}» no es un esfuerzo: usa baja, media o alta.`,
+    modelChanged: (model: string, effort: string) =>
+      `Ahora pienso con **${model}** (esfuerzo ${effort}). La próxima pregunta empieza sesión nueva en el CLI; la conversación y la memoria se quedan.`,
+    effortNow: (effort: string) =>
+      `Esfuerzo actual: **${effort}**. Para cambiarlo: \`/effort alta\` (baja, media o alta).`,
+    effortChanged: (effort: string) =>
+      `Esfuerzo cambiado a **${effort}**. La próxima pregunta empieza sesión nueva en el CLI.`,
+    effortNames: { baja: 'baja', media: 'media', alta: 'alta' },
+    memoryEmpty:
+      'Mi memoria está vacía. Lo que aprenda irá aquí; la editas en mis ajustes (la rueda de mi recuadro).',
+    memory: (general: string, project: string) =>
+      `**Cómo trabajas tú** (todos los proyectos):\n\n${general}\n\n**Este proyecto:**\n\n${project}\n\nLa editas en mis ajustes (la rueda de mi recuadro).`,
+    memoryNone: '_(nada todavía)_',
+    skillsNone:
+      'Este proyecto no tiene skills (.claude/skills ni .agents/skills) o no las he podido leer.',
+    skillsTitle: 'Skills del proyecto que tengo en cuenta:',
+    skillUncommitted: ' _(sin commit: aún no la uso)_',
+    statusRows: {
+      cli: 'IA',
+      model: 'Modelo',
+      effort: 'Esfuerzo',
+      personality: 'Personalidad',
+      session: 'Sesión del CLI',
+      sessionOpen: 'abierta (sigue la conversación)',
+      sessionNew: 'la próxima pregunta empieza una',
+      context: 'Contexto del último turno',
+      contextValue: (used: string, limit: string) => `${used} tokens (se comprime solo a ${limit})`,
+      noContext: 'aún sin dato',
+    },
+    usageNone: (cli: string) =>
+      `Aún no sé tus límites de ${cli}: los cuenta el CLI la próxima vez que trabaje.`,
+    usage: (cli: string, five: string, week: string) =>
+      `Límites de ${cli}:\n\n- 5 horas: ${five}\n- Semana: ${week}`,
+    usageWindow: (percent: number, reset: string) => `${percent} % usado, reinicia ${reset}`,
+    usageUnknown: 'sin dato',
+  },
+
   teacherLines: {
     alreadyHasTeacher: (project: string) =>
       `${project} ya tenía profesor: te quedas con él. Para traer a otro, jubílalo antes.`,

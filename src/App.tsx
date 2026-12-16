@@ -17,7 +17,6 @@ import { BrowserView, type BrowserTarget } from './ui/BrowserView';
 import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
-import { useLimits } from './useLimits';
 import { desktopBridge } from './desktop';
 import { agentLabel, lastModel, taskEffort } from './core/live';
 import {
@@ -69,7 +68,7 @@ function Classroom() {
     removeComment: classroom.removeReviewComment,
     restore: classroom.restoreCheckpoint,
   };
-  const limits = useLimits();
+  const { limits } = classroom;
   const [view, setView] = useState<View>('profesor');
   const [showPanel, setShowPanel] = useState(true);
   /** La revisión que hay que enseñar; cambia en cada clic aunque sea la misma tarea. */

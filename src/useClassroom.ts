@@ -10,6 +10,23 @@ import { desktopBridge } from './desktop';
 import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
+import { useLimits } from './useLimits';
+import {
+  parseEffort as parseEffortWord,
+  parseSlash,
+  pickModel,
+  type SlashCommand,
+} from './core/slashCommands';
+import {
+  CLI_LABEL,
+  slashHelp,
+  slashMemory,
+  slashModelList,
+  slashSkills,
+  slashStatus,
+  slashUsage,
+} from './core/slashReplies';
+import { SkillListSchema } from './core/skills';
 import type { TeacherConfig } from './core/teacherBrain';
 import { activeNotices, isPending, type Notice } from './core/notices';
 import { t } from './i18n';
@@ -79,6 +96,7 @@ export function useClassroom() {
   const [state, send] = useReducer(hookReducer, undefined, createClassroom);
   const [paused, setPaused] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
+  const limits = useLimits();
 
   // El aula se recupera de SQLite al abrir y se guarda tras cada cambio. Sin la
   // app de escritorio no hay puente: la ventana solo enseña cómo abrirla.
@@ -562,8 +580,101 @@ export function useClassroom() {
    * termine la vuelve a validar el motor. Los avisos de los alumnos los pinta
    * la app como tarjetas; al modelo no le llegan.
    */
+  /**
+   * Los comandos con barra (/clear, /model…): los de la IA del profesor, pero
+   * los resuelve la app (core/slashCommands.ts). Ninguno llega al modelo.
+   */
+  const runSlash = useCallback(
+    (text: string, command: SlashCommand, args: string) => {
+      const config = teacher.config;
+      const reply = (answer: string) =>
+        say([
+          { from: 'tu', text: text.trim() },
+          { from: 'profesor', text: answer, markdown: true },
+        ]);
+      if (command.action === 'help') return reply(slashHelp(config?.provider ?? 'claude'));
+      if (command.action === 'resume')
+        return reply(t.slash.descriptions.resume + `: «${t.teacherChat.history}».`);
+      if (command.action === 'clear') {
+        if (teacher.thinking) void desktopBridge()?.stopTeacher();
+        teacher.forget();
+        restartChat([{ from: 'profesor', text: t.slash.cleared }]);
+        return;
+      }
+      if (!teacher.available || !config) {
+        return reply(real.repo ? t.slash.noTeacher : t.teacherLines.chooseProject);
+      }
+      const provider = config.provider;
+      switch (command.action) {
+        case 'compact':
+          if (teacher.thinking) return reply(t.slash.busy);
+          return reply(teacher.compactNow(args) ? t.slash.compacted : t.slash.nothingToCompact);
+        case 'status':
+          return reply(
+            slashStatus(
+              config,
+              teacher.inSession(),
+              teacher.lastUsage,
+              t.teacherSettings.personalities[config.personality ?? 'directo'],
+            ),
+          );
+        case 'usage':
+          return reply(slashUsage(provider, limits.snapshot, Date.now()));
+        case 'memory':
+          return reply(slashMemory(teacher.memory));
+        case 'skills': {
+          const bridge = desktopBridge();
+          if (!bridge) return reply(slashSkills([]));
+          void bridge.teacherSkills().then(
+            (raw) => {
+              const parsed = SkillListSchema.safeParse(raw);
+              reply(slashSkills(parsed.success ? parsed.data : []));
+            },
+            () => reply(slashSkills([])),
+          );
+          return;
+        }
+        case 'model': {
+          const options = teacher.models[provider];
+          if (!args) return reply(slashModelList(config, options));
+          if (teacher.thinking) return reply(t.slash.busy);
+          const picked = pickModel(args, options);
+          if (!picked.model) return reply(t.slash.unknownModel(args.split(/\s+/)[0] ?? args));
+          if (picked.unknownEffort) return reply(t.slash.unknownEffort(picked.unknownEffort));
+          const effort = picked.effort ?? config.effort;
+          teacher.setConfig({ ...config, model: picked.model, effort });
+          return reply(t.slash.modelChanged(picked.model, t.slash.effortNames[effort]));
+        }
+        case 'effort': {
+          if (!args) return reply(t.slash.effortNow(t.slash.effortNames[config.effort]));
+          if (teacher.thinking) return reply(t.slash.busy);
+          const effort = parseEffortWord(args);
+          if (!effort) return reply(t.slash.unknownEffort(args));
+          teacher.setConfig({ ...config, effort });
+          return reply(t.slash.effortChanged(t.slash.effortNames[effort]));
+        }
+      }
+    },
+    [teacher, say, restartChat, real.repo, limits.snapshot],
+  );
+
   const sendToTeacher = useCallback(
     (text: string) => {
+      const slash = parseSlash(text, teacher.config?.provider ?? 'claude');
+      if (slash.kind === 'command') {
+        runSlash(text, slash.command, slash.args);
+        return;
+      }
+      if (slash.kind === 'unknown') {
+        say([
+          { from: 'tu', text: text.trim() },
+          {
+            from: 'profesor',
+            text: t.slash.unknown(slash.name, CLI_LABEL[teacher.config?.provider ?? 'claude']),
+          },
+        ]);
+        return;
+      }
       if (isLocalCommand(text)) {
         const answer = answerLocally(state, text);
         say([
@@ -596,11 +707,12 @@ export function useClassroom() {
       }
       if (!teacher.thinking) void teacher.ask(text);
     },
-    [state, teacher, say, approve, activateIdea, real.repo],
+    [state, teacher, say, approve, activateIdea, real.repo, runSlash],
   );
 
   return {
     state,
+    limits,
     paused,
     setPaused,
     chat,
