@@ -1,5 +1,5 @@
 import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider, type FeedItem } from './live';
-import { studentCatalog } from './avatars';
+import { studentCatalog, studentName } from './avatars';
 import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
 import { GATE_TOOL, neverAllowed, PermissionRequestSchema } from './permissions';
 import {
@@ -31,6 +31,7 @@ import { cronLabel } from './cron';
 import {
   FileChangeSchema,
   NewTaskInputSchema,
+  TEACHER_SEAT,
   type Agent,
   type ClassroomState,
   type LogKind,
@@ -267,7 +268,11 @@ export function validateNewTask(state: ClassroomState, input: unknown): Validati
   if (!state.providers.some((p) => p.id === data.providerId)) {
     errors.push('Esa IA no existe en el aula');
   }
-  if (data.assignedAgentId !== null) {
+  if (data.teacher) {
+    // El profesor trabaja con su propia IA: no la coge ningún alumno.
+    if (data.assignedAgentId !== null) errors.push('Una tarea del profesor no lleva alumno');
+    if (!isRealProvider(data.providerId)) errors.push('El profesor solo trabaja con su CLI');
+  } else if (data.assignedAgentId !== null) {
     const agent = state.agents.find((a) => a.id === data.assignedAgentId);
     if (!agent) errors.push('Ese alumno no existe');
     else if (agent.providerId !== data.providerId) errors.push('Ese alumno no es de esa IA');
@@ -303,8 +308,9 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     budget: data.budget ?? 'medio',
     gate: data.gate ? 'cerrada' : null,
     providerId: data.providerId,
-    assignedAgentId: data.assignedAgentId,
+    assignedAgentId: data.teacher ? null : data.assignedAgentId,
     agentId: null,
+    teacher: data.teacher ?? null,
     status,
     dependsOn: [...new Set(data.dependsOn)],
     zone: data.zone,
@@ -340,9 +346,11 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
   };
   draft.tasks.push(task);
 
-  const who = task.assignedAgentId
-    ? `para ${agentName(draft, task.assignedAgentId)}`
-    : `en la sección de ${providerName(draft, task.providerId)}`;
+  const who = task.teacher
+    ? 'para hacerla él mismo'
+    : task.assignedAgentId
+      ? `para ${agentName(draft, task.assignedAgentId)}`
+      : `en la sección de ${providerName(draft, task.providerId)}`;
   addLog(draft, now, 'info', `El profesor escribe ${id} «${task.title}» ${who} (${status}).`);
 }
 
@@ -455,6 +463,11 @@ export function dispatch(draft: ClassroomState, now: number): void {
     task.status = 'lista';
     task.waitingReason = null;
 
+    if (task.teacher) {
+      // El profesor hace una cosa a la vez, como cualquier alumno.
+      if (!teacherBusy(draft)) startTask(draft, task, null, now);
+      continue;
+    }
     const agent = findFreeAgent(draft, task);
     if (agent) startTask(draft, task, agent, now);
   }
@@ -473,6 +486,28 @@ function waitingReasonFor(state: ClassroomState, task: Task): string | null {
   return null;
 }
 
+/** El profesor ya está haciendo una tarea suya. */
+function teacherBusy(state: ClassroomState): boolean {
+  return state.tasks.some((t) => t.teacher !== null && t.status === 'en_marcha');
+}
+
+/** Quién hace la tarea, para el registro: el profesor o su alumno. */
+export function doerName(state: ClassroomState, task: Task): string {
+  if (task.teacher) return task.teacher.name;
+  return state.agents.find((a) => a.id === task.agentId)?.name ?? 'El alumno';
+}
+
+/** Quién hace la tarea, para la interfaz: su retrato y su nombre completo. null: nadie aún. */
+export function taskDoer(
+  state: ClassroomState,
+  task: Task | undefined,
+): { animal: string; name: string } | null {
+  if (!task) return null;
+  if (task.teacher) return { animal: task.teacher.animal, name: task.teacher.name };
+  const agent = state.agents.find((a) => a.id === task.agentId);
+  return agent ? { animal: agent.animal, name: studentName(agent) } : null;
+}
+
 function findFreeAgent(state: ClassroomState, task: Task): Agent | undefined {
   // Solo trabajan las IAs que tienen CLI (Claude Code y Codex).
   if (!isRealProvider(task.providerId)) return undefined;
@@ -484,9 +519,9 @@ function findFreeAgent(state: ClassroomState, task: Task): Agent | undefined {
   return state.agents.find((a) => a.providerId === task.providerId && a.currentTaskId === null);
 }
 
-function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number): void {
+function startTask(draft: ClassroomState, task: Task, agent: Agent | null, now: number): void {
   task.status = 'en_marcha';
-  task.agentId = agent.id;
+  task.agentId = agent?.id ?? TEACHER_SEAT;
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
   task.failure = null;
   task.interruption = null;
@@ -514,9 +549,16 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent, now: number)
     task.usageBefore = null;
     task.denied = null;
   }
-  agent.currentTaskId = task.id;
-  agent.wakeCount += 1;
-  addLog(draft, now, 'asignacion', `${agent.name} coge ${task.id} en la rama ${task.branch}.`);
+  if (agent) {
+    agent.currentTaskId = task.id;
+    agent.wakeCount += 1;
+  }
+  addLog(
+    draft,
+    now,
+    'asignacion',
+    `${doerName(draft, task)} coge ${task.id} en la rama ${task.branch}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -596,8 +638,7 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   const result = RunResultSchema.safeParse(input);
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!result.success || !task || task.status !== 'en_marcha') return;
-  const agent = draft.agents.find((a) => a.id === task.agentId);
-  const name = agent?.name ?? 'El alumno';
+  const name = doerName(draft, task);
   const data = result.data;
 
   task.usage = data.usage ? withBefore(task, data.usage) : task.usage;
@@ -775,10 +816,11 @@ function requestChanges(draft: ClassroomState, taskId: string, feedback: string,
   const said = feedback.trim().slice(0, 2000);
   if (!said && task.reviewComments.length === 0) return;
   task.status = 'lista';
-  task.assignedAgentId = task.agentId;
+  // Vuelve a quien la hizo: su alumno, o el profesor (que no ocupa pupitre).
+  if (!task.teacher) task.assignedAgentId = task.agentId;
   task.changesRequested = feedbackFor(said, task.reviewComments, restoredNumber(task));
   task.progress = 0;
-  const name = agentName(draft, task.agentId);
+  const name = doerName(draft, task);
   const comments = task.reviewComments.length;
   // Ya van en lo que le llega: no se le vuelven a mandar.
   task.reviewComments = [];
@@ -944,7 +986,7 @@ function finishReal(
 ): void {
   const agent = draft.agents.find((a) => a.id === task.agentId);
   if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
-  const name = agent?.name ?? 'El alumno';
+  const name = doerName(draft, task);
   task.phase = null;
 
   if (error === null && task.changes.length > 0) {
@@ -1002,7 +1044,7 @@ function realAsk(draft: ClassroomState, taskId: string, input: unknown, now: num
   if (current?.state === 'pendiente' && current.live && current.command === request.data.command)
     return;
   task.permission = { ...request.data, state: 'pendiente', live: true, instruction: null };
-  const name = draft.agents.find((a) => a.id === task.agentId)?.name ?? 'El alumno';
+  const name = doerName(draft, task);
   addLog(
     draft,
     now,
@@ -1096,7 +1138,7 @@ function resumeInterrupted(draft: ClassroomState, taskId: string, now: number): 
   task.interruption = 'reanudando';
   // Los tokens de esta vuelta se suman a los que ya llevaba.
   task.usageBefore = task.usage;
-  const name = task.agentId ? agentName(draft, task.agentId) : 'El alumno';
+  const name = doerName(draft, task);
   addLog(draft, now, 'asignacion', `${name} reanuda ${task.id} donde lo dejó.`);
 }
 

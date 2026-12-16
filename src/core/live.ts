@@ -308,7 +308,7 @@ export function lastModel(tasks: readonly Task[], agentId: string): string | nul
  * que el de tu CLI); si aún no ha trabajado, el de tu configuración del CLI.
  */
 export function agentModel(
-  agent: Agent,
+  agent: Pick<Agent, 'providerId'>,
   clis: CliStatus | null,
   taskModel: string | null = null,
   lastSeen: string | null = null,
@@ -319,7 +319,7 @@ export function agentModel(
 
 /** «Codex · gpt-6.2-sol · esfuerzo media»: qué agente, qué modelo y, en una tarea, cuánto piensa. */
 export function agentLabel(
-  agent: Agent,
+  agent: Pick<Agent, 'providerId'>,
   providerName: string | undefined,
   clis: CliStatus | null,
   taskModel: string | null = null,

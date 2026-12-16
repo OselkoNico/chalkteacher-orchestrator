@@ -729,6 +729,8 @@ export const es = {
       `Programada como ${id}: ${title}. Pasará a la pizarra ${when}.`,
     automated: (id: string, title: string, when: string) =>
       `Automatización ${id}: ${title}. Apuntaré una tarea nueva ${when}. La ves en Programadas.`,
+    doingItMyself: (id: string, title: string) =>
+      `Esta la hago yo como ${id}: ${title}. Trabajo en mi propia carpeta y rama, como un alumno, y cuando acabe te la dejo en Revisar.`,
     added: (id: string, title: string) =>
       `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`,
     notUnderstood: 'No he entendido la respuesta de mi agente. Prueba otra vez.',

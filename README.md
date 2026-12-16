@@ -199,7 +199,8 @@ With a repository selected, the teacher reads it and drafts each task card with 
 | Claude | `claude -p --model … --effort … --tools Read,Glob,Grep --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --system-prompt … --json-schema …` |
 | Codex  | `codex exec --sandbox read-only -m … -c model_reasoning_effort=… --output-schema … -`                                                                            |
 
-- **Read-only**: it doesn't edit, doesn't run commands with side effects and doesn't load MCP. It never needs to ask for permission, so the chat doesn't fill up with prompts.
+- **Read-only while chatting**: it doesn't edit, doesn't run commands with side effects and doesn't load MCP. It never needs to ask for permission, so the chat doesn't fill up with prompts.
+- **Does the small things itself**: when a task isn't worth handing to a student (the teacher already knows where it goes and it would take minutes), the teacher says "I'll do it myself" and the app puts the task on the blackboard straight away, with no card to confirm, assigned to the teacher. It runs like a student's: its own worktree and branch, the same blacklist, guard and permission level, and its delivery waits in **Review** for you to approve, request changes or discard. It uses the teacher's AI, model and effort (not the levels table), takes no desk and does one task at a time. The teacher never asks you to make a change by hand.
 - **Token savings**: "how's it going?", "approve T1", "activate T4" and "which files do they touch?" are answered by code, with no model. Each task card keeps the same CLI session (`--resume`), so it doesn't reread the repository on every message. Confirmation is done by the app, not the model. Every reply shows the model and the tokens spent.
 - **Validated**: it replies in JSON with a fixed schema; the app validates it with Zod and the engine validates the task again before adding it.
 

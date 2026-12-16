@@ -101,8 +101,8 @@ export function briefsFor(state: ClassroomState, message: string): string[] {
 
 /** Una tarea en pocas líneas para el profesor, con el informe del alumno recortado. */
 export function taskBrief(state: ClassroomState, task: Task): string {
-  const agent = state.agents.find((a) => a.id === task.agentId);
-  const parts = [`${task.id} «${task.title}» (${task.status}${agent ? `, ${agent.name}` : ''})`];
+  const who = task.teacher ? 'la haces tú' : state.agents.find((a) => a.id === task.agentId)?.name;
+  const parts = [`${task.id} «${task.title}» (${task.status}${who ? `, ${who}` : ''})`];
   if (task.changes.length > 0) {
     const files = task.changes.slice(0, 8).map((c) => `${c.path} +${c.added}/−${c.removed}`);
     const more = task.changes.length > 8 ? ` y ${task.changes.length - 8} más` : '';

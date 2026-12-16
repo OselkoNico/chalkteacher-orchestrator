@@ -85,6 +85,22 @@ export const AgentSchema = z.object({
 });
 export type Agent = z.infer<typeof AgentSchema>;
 
+/**
+ * El pupitre del profesor: cuando una tarea no merece repartirla, la hace él
+ * mismo, en su propia carpeta y rama como un alumno, y su entrega pasa por Revisar.
+ */
+export const TEACHER_SEAT = 'profesor';
+
+/** Quién es el profesor que hace la tarea y con qué piensa (su IA va en providerId). */
+export const TeacherDoerSchema = z.object({
+  animal: z.string().max(40),
+  /** «Profesor Pulpo», para los avisos y el registro. */
+  name: z.string().max(60),
+  model: z.string().max(80),
+  effort: EffortSchema,
+});
+export type TeacherDoer = z.infer<typeof TeacherDoerSchema>;
+
 export const TaskSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -103,8 +119,10 @@ export const TaskSchema = z.object({
   providerId: z.string(),
   /** Alumno elegido por el profesor. Si es null, la coge el primero libre de su IA. */
   assignedAgentId: z.string().nullable(),
-  /** Alumno que la está haciendo o la hizo. */
+  /** Alumno que la está haciendo o la hizo (TEACHER_SEAT si es el profesor). */
   agentId: z.string().nullable(),
+  /** La hace el propio profesor, con su IA, su modelo y su esfuerzo. null: un alumno. */
+  teacher: TeacherDoerSchema.nullable().default(null),
   status: TaskStatusSchema,
   dependsOn: z.array(z.string()),
   /** Zona del proyecto que toca. Dos tareas de la misma zona nunca van a la vez. */
@@ -243,6 +261,8 @@ export const NewTaskInputSchema = z
     gate: z.boolean().optional(),
     providerId: z.string().min(1),
     assignedAgentId: z.string().min(1).nullable(),
+    /** La hace el propio profesor: ningún alumno la coge. */
+    teacher: TeacherDoerSchema.nullable().optional(),
     dependsOn: z.array(z.string()).max(10),
     zone: z.string().trim().min(1, 'Indica la zona del proyecto').max(60),
     files: z

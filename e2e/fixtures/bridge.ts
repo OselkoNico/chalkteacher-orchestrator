@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test';
  * - profe: «ninguno» (el proyecto aún no tiene profesor).
  * - repo: «ninguno» (todavía no hay proyecto elegido).
  * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
+ * - yo: «si» (el profesor decide hacer la tarea él mismo).
  */
 export async function mockBridge(page: Page) {
   await page.addInitScript(() => {
@@ -356,6 +357,7 @@ export async function mockBridge(page: Page) {
                 answer: {
                   reply: 'He mirado `src/login.ts`. La ficha está **lista**.',
                   ready: true,
+                  doItMyself: localStorage.getItem('yo') === 'si',
                   ficha: {
                     title: 'Arreglar el login',
                     description: 'Que el botón de entrar funcione con Enter en src/login.ts.',
