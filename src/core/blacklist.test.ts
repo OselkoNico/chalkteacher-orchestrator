@@ -166,6 +166,18 @@ describe('lo nuevo de los permisos', () => {
     expect(judgePath(`${cwd}/.env`, { cwd }).kind).toBe('prohibido');
   });
 
+  it('las skills del proyecto se leen, pero no se escriben; lo demás de .claude sigue prohibido', () => {
+    const skill = `${cwd}/.claude/skills/greeting-style/SKILL.md`;
+    expect(judgeRead(skill, { cwd }).kind).toBe('libre');
+    expect(judgeRead('.claude/skills/greeting-style/SKILL.md', { cwd }).kind).toBe('libre');
+    expect(kind('cat .claude/skills/greeting-style/SKILL.md')).toBe('libre');
+    expect(judgePath(skill, { cwd }).kind).toBe('prohibido');
+    expect(kind('cp x .claude/skills/greeting-style/SKILL.md')).toBe('prohibido');
+    expect(judgeRead(`${cwd}/.claude/settings.json`, { cwd }).kind).toBe('prohibido');
+    expect(judgeRead(`${cwd}/.claude/skills/../settings.json`, { cwd }).kind).toBe('prohibido');
+    expect(judgeRead('/Users/osel/.claude/skills/x/SKILL.md', { cwd }).kind).toBe('prohibido');
+  });
+
   it('leer fuera de su carpeta pregunta; los secretos, nunca', () => {
     expect(judgeRead(`${cwd}/src/a.ts`, { cwd }).kind).toBe('libre');
     expect(judgeRead('/Users/osel/otro/a.ts', { cwd }).kind).toBe('preguntar');

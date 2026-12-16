@@ -234,6 +234,8 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
 
   // Lo que toca credenciales o la configuración de las IAs, venga en la orden que venga.
   for (const word of words) {
+    // Leer una skill del proyecto con cat, head, grep…: sí; escribir en ella, no.
+    if (READ_ONLY.has(program) && program !== 'sort' && projectSkill(word, context)) continue;
     const secret = secretPath(word, context);
     if (secret) return no(secret);
   }
@@ -734,11 +736,26 @@ export function judgePath(path: string, context: JudgeContext = {}): Verdict {
  */
 export function judgeRead(path: string, context: JudgeContext = {}): Verdict {
   const part = path.slice(0, 300);
+  // Las skills del proyecto se pueden leer (no escribir), aunque vivan en .claude/.
+  if (projectSkill(path, context)) return LIBRE;
   const secret = secretPath(path, context);
   if (secret) return { kind: 'prohibido', reason: secret, part };
   if (!insideCwd(path, context))
     return { kind: 'preguntar', reason: 'quiere leer fuera de su carpeta', part };
   return LIBRE;
+}
+
+/**
+ * Un archivo de una skill del propio proyecto (`.claude/skills/<nombre>/…`),
+ * dentro de su carpeta y sin `..`. Lo demás de `.claude/` sigue prohibido.
+ */
+export function projectSkill(path: string, context: JudgeContext = {}): boolean {
+  const full = path.replace(/\\/g, '/');
+  if (full.split('/').includes('..') || !insideCwd(full, context)) return false;
+  const cwd = context.cwd?.replace(/\/$/, '');
+  if (full.startsWith('/') && (!cwd || !full.startsWith(`${cwd}/`))) return false;
+  const rel = full.startsWith('/') && cwd ? full.slice(cwd.length + 1) : full.replace(/^\.\//, '');
+  return /^\.claude\/skills\/[^/]+\/[^/]/.test(rel);
 }
 
 /** Los archivos de la app que forman la lista negra: si una entrega los toca, se avisa. */
