@@ -15,7 +15,7 @@ import {
 } from './types';
 import { t } from '../i18n';
 import { animalLabel, studentName } from './avatars';
-import { skillsIndex, type Skill } from './skills';
+import { SKILL_KEEPER_RULE, skillsIndex, type Skill } from './skills';
 
 /**
  * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
@@ -368,7 +368,7 @@ export function teacherSystemPrompt(
   const tone = PERSONALITY_PROMPT[extras.personality ?? 'directo'];
   if (tone) lines.push(tone);
   // Solo el resumen de cada skill: el SKILL.md lo lee cuando lo necesita.
-  lines.push(...skillsIndex(extras.skills ?? []));
+  lines.push(SKILL_KEEPER_RULE, ...skillsIndex(extras.skills ?? []));
   // La memoria va como foto fija al empezar la sesión: así no rompe la caché del prompt.
   if (memory.general.trim())
     lines.push('', '<recuerdos_generales>', memory.general.trim(), '</recuerdos_generales>');

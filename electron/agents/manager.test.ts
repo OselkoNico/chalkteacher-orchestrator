@@ -64,6 +64,7 @@ function setup(mode = 'ok') {
   ) =>
     manager.start({
       gate: false,
+      teacher: false,
       taskId: 'T7',
       providerId: 'codex',
       branch: 'tarea/t7-saludo',
@@ -342,6 +343,7 @@ describe('alumno real en un repositorio desechable', () => {
         onDone: (_id, result) => resolve(result),
       }).start({
         gate: false,
+        teacher: false,
         taskId: 'T1',
         providerId: 'claude',
         branch: 'tarea/t1-x',

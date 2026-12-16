@@ -112,6 +112,8 @@ export const StartAgentRequestSchema = z.object({
   tokenLimit: z.number().int().positive().nullable().default(null),
   /** Puerta de decisión cerrada: si termina con «PLAN LISTO», se para a que decidas. */
   gate: z.boolean().default(false),
+  /** La hace el profesor: puede crear, cambiar y borrar skills del proyecto. */
+  teacher: z.boolean().default(false),
   /**
    * Ramas de las tareas de las que depende, ya aprobadas. Si la tarea empieza
    * de cero, su rama sale de tu HEAD con estas juntadas: así arranca con el
@@ -243,6 +245,11 @@ export function buildPrompt(task: Task): string {
         ]
       : []),
     ...(task.providerId === 'claude' ? LIVE_PERMISSION_RULES : PERMISSION_RULES),
+    ...(task.teacher
+      ? [
+          '- Eres el profesor: puedes crear, cambiar y borrar skills del proyecto en .claude/skills/<nombre>/SKILL.md (cabecera YAML con name y description). El resto de .claude/ sigue prohibido.',
+        ]
+      : []),
     ...(task.gate === 'cerrada' ? GATE_RULES : []),
     '- Al acabar, resume en dos o tres frases qué has cambiado y por qué.',
   );

@@ -148,3 +148,21 @@ test('una charla que ya arrastra mucho contexto sigue en una sesión nueva con u
   expect(asks[1]?.prompt).toContain('<resumen_de_la_charla>');
   expect(asks[1]?.prompt).toContain('Quiero que el login funcione con Enter');
 });
+
+test('lo que hace el profesor va con permiso de tocar skills, y su aviso dice «Aviso del profesor»', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('yo', 'si'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Crea una skill para escribir saludos');
+  await input.press('Enter');
+  await expect(page.getByTestId('chat')).toContainText('Esta la hago yo como T1');
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  expect(calls[0]).toMatchObject({ taskId: 'T1', teacher: true });
+  expect(JSON.stringify(calls[0])).toContain('puedes crear, cambiar y borrar skills');
+  const notices = page.getByTestId('avisos');
+  await expect(notices).toContainText('Aviso del profesor');
+  await expect(notices).not.toContainText('Aviso de un alumno');
+});

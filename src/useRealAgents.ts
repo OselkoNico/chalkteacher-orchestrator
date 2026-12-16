@@ -293,6 +293,7 @@ export function useRealAgents(
               !task.permission.instruction
             ),
           baseBranches: approvedBases(state.tasks, task),
+          teacher: Boolean(task.teacher),
           notes: isLongTask(task) ? taskNotes(task) : null,
           resume:
             task.interruption === 'reanudando' && task.sessionId

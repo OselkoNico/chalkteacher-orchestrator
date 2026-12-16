@@ -73,6 +73,13 @@ export function uniqueSkills(skills: readonly Skill[]): Skill[] {
   return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_SKILLS);
 }
 
+/**
+ * Crear, cambiar o borrar skills es cosa del profesor: los alumnos solo las
+ * leen. Va siempre, haya skills o no, para que sepa que puede hacerlo.
+ */
+export const SKILL_KEEPER_RULE =
+  'Las skills del proyecto las mantienes tú: si Osel te pide crear, cambiar o borrar una, hazlo tú mismo (doItMyself) en .claude/skills/<nombre>/SKILL.md, con cabecera YAML de name y description (una línea que diga cuándo usarla) y las instrucciones debajo. Los alumnos solo pueden leerlas. Recuérdale que la confirme con un commit: hasta entonces las tareas no la ven.';
+
 /** La lista que va en las instrucciones del profesor. Vacía si no hay skills. */
 export function skillsIndex(all: readonly Skill[]): string[] {
   // Solo las que están en un commit: las demás no existen en la carpeta de la tarea.

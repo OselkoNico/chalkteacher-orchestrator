@@ -271,3 +271,23 @@ describe('órdenes de solo consulta', () => {
       expect(readOnlyCommand(c), c).toBe(false);
   });
 });
+
+describe('skills del proyecto', () => {
+  const skill = `${cwd}/.claude/skills/greeting-style/SKILL.md`;
+  it('el profesor las crea, cambia y borra; los alumnos no', () => {
+    const teacher = { cwd, skillWriter: true };
+    expect(judgePath(skill, teacher).kind).toBe('libre');
+    // Borrar una carpeta pregunta, como a cualquiera; pero ya no está prohibido.
+    expect(kind('rm -r .claude/skills/greeting-style', { skillWriter: true })).toBe('preguntar');
+    expect(kind('rm .claude/skills/greeting-style/SKILL.md', { skillWriter: true })).not.toBe(
+      'prohibido',
+    );
+    expect(kind('mkdir -p .claude/skills/nueva', { skillWriter: true })).toBe('libre');
+    expect(judgePath(skill, { cwd }).kind).toBe('prohibido');
+    expect(kind('rm -r .claude/skills/greeting-style')).toBe('prohibido');
+    // Ni siquiera el profesor toca el resto de .claude/ ni la carpeta de skills entera.
+    expect(judgePath(`${cwd}/.claude/settings.json`, teacher).kind).toBe('prohibido');
+    expect(kind('rm -r .claude/skills', { skillWriter: true })).toBe('prohibido');
+    expect(judgePath('/Users/osel/.claude/skills/x/SKILL.md', teacher).kind).toBe('prohibido');
+  });
+});
