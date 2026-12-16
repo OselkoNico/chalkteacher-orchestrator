@@ -1,0 +1,189 @@
+/* El navegador en la columna central: barra como la del archivo y la página debajo. */
+.view {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  min-height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.nav,
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.address {
+  flex: 1;
+  min-width: 80px;
+  display: flex;
+}
+
+.address input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  font: 12.5px var(--letra-mono);
+}
+
+.icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--texto-suave);
+}
+
+.icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.icon:disabled,
+.pick:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.icon[aria-pressed='true'] {
+  color: var(--tiza-amarilla);
+}
+
+.pick {
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--tiza-amarilla);
+  border-color: rgb(244 224 122 / 35%);
+}
+
+.pick svg {
+  width: 14px;
+  height: 14px;
+}
+
+.active {
+  background: rgb(244 224 122 / 12%);
+  border-color: var(--tiza-amarilla);
+}
+
+.bar {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--linea);
+  background: var(--superficie);
+  font-size: 12.5px;
+  color: var(--texto-suave);
+}
+
+.error {
+  color: var(--tiza-rosa);
+}
+
+.selection {
+  flex: none;
+  display: flex;
+  gap: 14px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--linea);
+  background: var(--superficie);
+}
+
+.shot {
+  flex: none;
+  max-width: 180px;
+  max-height: 110px;
+  object-fit: contain;
+  align-self: flex-start;
+  border: 1px solid var(--linea-2);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.request {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.what {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--texto-suave);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.what code {
+  font: 12px var(--letra-mono);
+  color: var(--tiza-amarilla);
+}
+
+.request textarea {
+  resize: vertical;
+  min-height: 44px;
+  padding: 6px 9px;
+  background: var(--fondo);
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  font-size: 12px;
+}
+
+.primary {
+  border-color: var(--tiza-amarilla);
+  color: var(--tiza-amarilla);
+}
+
+.primary:hover {
+  background: rgb(244 224 122 / 10%);
+  border-color: var(--tiza-amarilla);
+}
+
+.primary:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* El hueco que tapa la página (la pinta el proceso principal encima). */
+.hole {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--fondo);
+}
+
+.empty {
+  max-width: 520px;
+  margin: 0;
+  padding: 24px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--texto-suave);
+}
