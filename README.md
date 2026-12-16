@@ -221,6 +221,8 @@ The model list comes from what the CLIs already know: for Codex, `~/.codex/model
 
 **Conversation history.** Each conversation with the teacher is saved with its project (the last 30), and the app picks up the latest one when you reopen it. "New conversation" starts a fresh one, and "Past conversations" lists the earlier ones to reread them, read-only: the teacher doesn't continue them, because what it carries from one conversation to the next is its memory. Student notice cards are not saved; they belong to the class history.
 
+**Slash commands.** Typing `/` in the teacher's chat opens a list of commands, filtered as you type (arrows to move, Tab to complete, Enter to run, Esc to close). They are the ones of the CLI the teacher thinks with, under the same names: with Claude Code `/clear`, `/compact [focus]`, `/context`, `/model [model]`, `/effort [low|medium|high]`, `/resume`, `/memory`, `/skills`, `/status`, `/usage` and `/help`; with Codex `/new` (or `/clear`), `/compact`, `/model [model] [effort]`, `/resume`, `/memories`, `/skills`, `/status`, `/usage` and `/help`. The app handles them, because the teacher runs without a screen (`claude -p`, `codex exec`) where CLI commands don't exist: none reaches the model or costs tokens. `/clear` starts a new conversation and keeps the previous one in the history, `/compact` makes the next question start a new session from a summary, `/model` and `/effort` change what the teacher thinks with (the conversation and memory stay). Commands that touch the account, the terminal or the repository (`/login`, `/diff`, `/init`…) are left out.
+
 With a repository selected, the teacher reads it and drafts each task card with you (what to do, files or area, limits, effort, definition of done and who does it). Each card has a destination: the **blackboard** (starts as soon as someone is free), the **idea chest** or **scheduled** for a date and time. The teacher asks you or suggests one, and the card is only saved when you click its button ("Put it on the blackboard", "Save to the idea chest" or "Schedule…") or say "yes".
 
 | AI     | How it is launched                                                                                                                                               |
@@ -282,6 +284,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 7. ~~**Built-in browser with area selection.**~~ PR 41.
 8. ~~**Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.~~ PR 42.
 9. ~~**Built-in dictation with local Whisper**, so the mic doesn't depend on macOS dictation.~~ PR 46.
+10. ~~**Slash commands in the teacher's chat** (`/clear`, `/model`, `/compact`…), the ones of the teacher's CLI, with a list as you type.~~ PR 47.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
