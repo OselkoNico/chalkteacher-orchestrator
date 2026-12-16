@@ -281,7 +281,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 6. ~~**Automations and cron.**~~ PR 40.
 7. ~~**Built-in browser with area selection.**~~ PR 41.
 8. ~~**Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.~~ PR 42.
-9. ~~**Built-in dictation with local Whisper**, so the mic doesn't depend on macOS dictation.~~ Branch `feature/local-dictation`.
+9. ~~**Built-in dictation with local Whisper**, so the mic doesn't depend on macOS dictation.~~ PR 46.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
