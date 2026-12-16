@@ -11,6 +11,7 @@ import {
   UsageSchema,
   type ClassroomState,
   type NewTaskInput,
+  type TeacherDoer,
 } from './types';
 import { t } from '../i18n';
 import { animalLabel, studentName } from './avatars';
@@ -20,6 +21,8 @@ import { animalLabel, studentName } from './avatars';
  * suscripción) lee el repositorio en modo de solo lectura y conversa contigo
  * para montar la ficha de una tarea. Nunca toca la pizarra: devuelve la ficha
  * en JSON, la app la valida con Zod y solo se apunta cuando tú la confirmas.
+ * Lo que no merece alumno lo hace él mismo (doItMyself): la app lo apunta ya
+ * como una tarea suya, que va por su carpeta y su rama y acaba en Revisar.
  *
  * Para ahorrar tokens, lo que el código ya sabe hacer («¿cómo va?», «aprueba
  * T1»…) no llega al modelo, y cada ficha sigue la misma sesión del CLI, así no
@@ -78,6 +81,11 @@ export const TeacherReplySchema = z.object({
   ficha: FichaSchema.nullable(),
   /** La ficha está completa y hay que enseñártela para que la confirmes. */
   ready: z.boolean(),
+  /**
+   * No merece alumno: la hace el propio profesor, en su carpeta y su rama, y
+   * la entrega pasa por Revisar. Se lanza sin esperar a que confirmes la ficha.
+   */
+  doItMyself: z.boolean().catch(false).default(false),
   /** Lo que quiere recordar para siempre: cómo trabajas (general) o algo de este proyecto. */
   remember: z
     .array(z.object({ scope: z.enum(['general', 'proyecto']), text: clip(300) }))
@@ -94,7 +102,7 @@ export type TeacherReply = z.infer<typeof TeacherReplySchema>;
 export const TEACHER_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'ficha', 'ready', 'remember'],
+  required: ['reply', 'ficha', 'ready', 'doItMyself', 'remember'],
   properties: {
     remember: {
       type: 'array',
@@ -114,6 +122,11 @@ export const TEACHER_JSON_SCHEMA = {
     ready: {
       type: 'boolean',
       description: 'true solo cuando la ficha está completa y quieres que Osel la confirme.',
+    },
+    doItMyself: {
+      type: 'boolean',
+      description:
+        'true si la tarea es pequeña y la haces tú mismo: la ficha debe estar completa (ready=true). La app la lanza ya contigo y la entrega pasa por Revisar.',
     },
     ficha: {
       anyOf: [
@@ -313,14 +326,14 @@ export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
 export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_MEMORY): string {
   const lines = [
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
-    'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no programas ni repartes: la app reparte con código.',
-    'Estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
+    'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no repartes (la app reparte con código), pero lo que no merece alumno lo haces tú mismo.',
+    'Mientras habláis estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
     'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), gate (puerta de decisión: true si conviene que el alumno proponga su plan y espere a que Osel decida antes de tocar nada, por ejemplo cuando hay que elegir un enfoque o el cambio es delicado; false en lo demás, y true siempre que Osel lo pida), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
-    'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: dale a Osel el cambio exacto (archivo, qué cambiar y por qué) con ficha=null, salvo que él quiera un alumno; entonces una sola ficha, budget bajo. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
+    'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: hazlo tú. Escribe la ficha completa como para un alumno, con el cambio exacto en description (archivo, qué cambiar y por qué), budget bajo, destino pizarra, y pon doItMyself=true y ready=true: la app la lanza al momento contigo, con tus herramientas de escribir, en tu propia carpeta y rama, con la misma lista negra y los mismos permisos que un alumno, y la entrega pasa por Revisar. En reply di en una frase que lo haces tú. Nunca le pidas a Osel que haga él el cambio. Si él quiere un alumno, ficha normal con doItMyself=false. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
     'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
     'Cada ficha tiene destino: pizarra (empieza en cuanto haya alguien libre), baul (una idea para más adelante) o programada (con scheduledAt, fecha y hora local a partir de <ahora>; o sin hora y con dependsOn, y entonces se activa sola cuando terminen esas tareas). Si la tarea necesita que antes termine otra de las abiertas, ponla en dependsOn y propón programada. Si Osel quiere que se repita sola («cada lunes», «todos los días a las 8»), el destino es automatizacion con repeat en cron de cinco campos (minuto hora día mes día-semana, hora local, domingo=0), sin dependsOn ni scheduledAt; la app creará una tarea nueva con esta ficha cada vez que toque, así que escríbela para que valga siempre (sin fechas ni «esta vez»). Si Osel no lo dice, pregúntaselo junto con lo último que falte, o propón el que encaje.',
-    'Elige el alumno con criterio de coste: lo mecánico, al más barato o con budget bajo; lo delicado o lo que llevará varias sesiones, budget alto (la app le da entonces una ficha en su carpeta para poder retomarla). Usa solo ids que aparezcan en el aula.',
+    'Si no lo haces tú, doItMyself=false. Elige el alumno con criterio de coste: lo mecánico, al más barato o con budget bajo; lo delicado o lo que llevará varias sesiones, budget alto (la app le da entonces una ficha en su carpeta para poder retomarla). Usa solo ids que aparezcan en el aula.',
     'Cuando la ficha esté completa, pon ready=true y en reply resume en una frase por qué la ves lista: la app enseña la ficha a Osel con un botón para apuntarla. No digas que ya está en la pizarra: eso lo hace Osel al confirmar.',
     'Los avisos de los alumnos (permisos, entregas, fallos) los enseña la app en el chat sin pasar por ti. Si Osel te pregunta por una tarea o tiene que decidir, recibes en <tareas> un resumen corto de cada una: contesta con eso, sin pedir más ni leer su carpeta salvo que él lo pida.',
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
@@ -427,7 +440,20 @@ export function fichaToInput(
   now: number = Date.now(),
   /** Los mensajes de Osel de esta ficha, literales (src/core/odd.ts). */
   request: string | null = null,
+  /** La hace el propio profesor, con su IA: sin alumno y a la pizarra ya. */
+  teacher: { doer: TeacherDoer; provider: string } | null = null,
 ): { ok: true; input: NewTaskInput } | { ok: false; errors: string[] } {
+  if (teacher) {
+    // Va a la pizarra ya (o espera a las tareas que necesita), sin alumno ni horario.
+    ficha = {
+      ...ficha,
+      assignedAgentId: null,
+      providerId: teacher.provider,
+      destination: ficha.dependsOn.length > 0 ? 'programada' : 'pizarra',
+      scheduledAt: null,
+      repeat: null,
+    };
+  }
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId) ?? null;
   const providerId =
     agent?.providerId ??
@@ -445,6 +471,7 @@ export function fichaToInput(
     ...(files && files.length > 0 ? { files } : {}),
     providerId,
     assignedAgentId: agent?.id ?? null,
+    ...(teacher ? { teacher: teacher.doer } : {}),
     dependsOn: [...new Set(ficha.dependsOn.map((id) => id.trim().toUpperCase()))],
     zone: ficha.zone.trim().toLowerCase() || 'general',
     start: START[ficha.destination],

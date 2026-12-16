@@ -85,6 +85,8 @@ The engine is a pure function `reducer(state, action) → new state`. **Tasks ar
 
 `npm run app` opens Chalkteacher as a Mac app (Electron). The classroom is saved in SQLite, in the app's data folder, and restored on reopen. `npm run package` puts the built app in `out/`.
 
+**Icon.** The app icon lives in `branding/` (`Chalkteacher.icns` for the bundle). In the Dock, Chalkteacher shows the awake icon (`icono.png`) while the teacher is thinking or any task is running, and the sleeping one (`icono-dormido.png`) when everything is idle or only waiting for your permission (`electron/dock.ts`).
+
 Window security measures: sandbox, context isolation and no Node; the interface is served over `app://aula`, not `file://`; no new windows are opened and no external navigation is allowed; no permissions are granted; IPC uses a closed list of channels (classroom, repository, CLI and real students) that only the app's own interface can call and that validate everything with Zod; and Electron fuses disable `RunAsNode`, `NODE_OPTIONS` and the inspector, and require loading the app from its `asar` with integrity checks.
 
 ## The students
@@ -219,7 +221,8 @@ With a repository selected, the teacher reads it and drafts each task card with 
 | Claude | `claude -p --model … --effort … --tools Read,Glob,Grep --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --system-prompt … --json-schema …` |
 | Codex  | `codex exec --sandbox read-only -m … -c model_reasoning_effort=… --output-schema … -`                                                                            |
 
-- **Read-only**: it doesn't edit, doesn't run commands with side effects and doesn't load MCP. It never needs to ask for permission, so the chat doesn't fill up with prompts.
+- **Read-only while chatting**: it doesn't edit, doesn't run commands with side effects and doesn't load MCP. It never needs to ask for permission, so the chat doesn't fill up with prompts.
+- **Does the small things itself**: when a task isn't worth handing to a student (the teacher already knows where it goes and it would take minutes), the teacher says "I'll do it myself" and the app puts the task on the blackboard straight away, with no card to confirm, assigned to the teacher. It runs like a student's: its own worktree and branch, the same blacklist, guard and permission level, and its delivery waits in **Review** for you to approve, request changes or discard. It uses the teacher's AI, model and effort (not the levels table), takes no desk and does one task at a time. The teacher never asks you to make a change by hand.
 - **Token savings**: "how's it going?", "approve T1", "activate T4" and "which files do they touch?" are answered by code, with no model. Each task card keeps the same CLI session (`--resume`), so it doesn't reread the repository on every message. Confirmation is done by the app, not the model. Every reply shows the model and the tokens spent.
 - **Validated**: it replies in JSON with a fixed schema; the app validates it with Zod and the engine validates the task again before adding it.
 

@@ -301,6 +301,37 @@ test('el director contrata al profesor y lo ajusta desde la rueda de su recuadro
   expect(sent[3]?.memory).toEqual({ general: '- Sin emojis', proyecto: '' });
 });
 
+test('lo pequeño lo hace el propio profesor, sin pupitre, y su entrega pasa por Revisar', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('yo', 'si'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Que el login funcione con Enter');
+  await input.press('Enter');
+  const chat = page.getByTestId('chat');
+  // No hay ficha que confirmar: se pone él mismo.
+  await expect(chat).toContainText('Esta la hago yo como T1');
+  await expect(page.getByTestId('ficha')).toHaveCount(0);
+
+  const calls = await page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+  // Con su IA, su modelo y su esfuerzo; las mismas reglas que un alumno.
+  expect(calls[0]).toMatchObject({
+    taskId: 'T1',
+    providerId: 'claude',
+    model: 'opus',
+    effort: 'media',
+  });
+  expect(JSON.stringify(calls[0])).toContain('No hagas commit');
+
+  const review = page.getByTestId('revision-T1');
+  await expect(review).toContainText('Profesor Búho');
+  await expect(review).toContainText('src/login.ts');
+  await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
+  await expect(review).toHaveCount(0);
+});
+
 test('la ficha puede ir al baúl de ideas en vez de a la pizarra', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('destino', 'baul'));
   await mockBridge(page);

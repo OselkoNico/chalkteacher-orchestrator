@@ -770,6 +770,8 @@ export const en: Strings = {
       `Scheduled as ${id}: ${title}. It will move to the blackboard ${when}.`,
     automated: (id: string, title: string, when: string) =>
       `Automation ${id}: ${title}. I'll add a new task ${when}. You'll find it under Scheduled.`,
+    doingItMyself: (id: string, title: string) =>
+      `I'll do this one myself as ${id}: ${title}. I work in my own folder and branch, like a student, and when I'm done it'll be waiting for you in Review.`,
     added: (id: string, title: string) =>
       `Added to the blackboard as ${id}: ${title}. It starts as soon as someone is free.`,
     notUnderstood: "I didn't understand my agent's answer. Try again.",

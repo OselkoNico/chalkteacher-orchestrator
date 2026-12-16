@@ -26,6 +26,8 @@ import type { PermissionRequest } from '../../src/core/permissions';
  */
 
 export interface GuardDeps {
+  /** Alguien empieza o deja de esperar tu respuesta: el icono del Dock lo refleja. */
+  onWaitingChange?: () => void;
   /** Un alumno pide algo en vivo: sale en su sesión, su ficha y el panel. */
   onAsk: (taskId: string, request: PermissionRequest) => void;
   /** Algo que la lista negra le ha negado, para contarlo en su sesión. */
@@ -158,11 +160,15 @@ export function createGuard(deps: GuardDeps) {
       const timer = setTimeout(() => answer(false), deps.askTimeoutMs ?? ASK_TIMEOUT);
       const answer = (allow: boolean, instruction?: string) => {
         clearTimeout(timer);
-        if (waiting.get(taskId) === answer) waiting.delete(taskId);
+        if (waiting.get(taskId) === answer) {
+          waiting.delete(taskId);
+          deps.onWaitingChange?.();
+        }
         const other = instruction?.trim().slice(0, 500) || null;
         resolveAnswer({ allow: allow && other === null, instruction: other });
       };
       waiting.set(taskId, answer);
+      deps.onWaitingChange?.();
       deps.onAsk(taskId, request);
     });
   }

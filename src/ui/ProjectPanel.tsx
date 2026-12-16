@@ -15,6 +15,7 @@ import styles from './ProjectPanel.module.css';
 import { t } from '../i18n';
 import { TeacherTerminal } from './TeacherTerminal';
 import { studentName } from '../core/avatars';
+import { taskDoer } from '../core/engine';
 import { ReviewDiff, type NewComment } from './ReviewDiff';
 import { usePorts } from '../useSystem';
 import { commentPlace, currentCheckpoint, type Checkpoint } from '../core/review';
@@ -208,10 +209,7 @@ export function ProjectPanel({
                   {asking.map((task) => (
                     <div key={task.id} className={styles.asking}>
                       <p className={styles.askingHead}>
-                        <Avatar
-                          animal={state.agents.find((a) => a.id === task.agentId)?.animal ?? ''}
-                          size={20}
-                        />{' '}
+                        <Avatar animal={taskDoer(state, task)?.animal ?? ''} size={20} />{' '}
                         <strong>{task.id}</strong> {task.title}
                       </p>
                       <PermissionBox task={task} onAnswer={onAnswerPermission} />
@@ -371,13 +369,12 @@ function TaskBlock({
   state: ClassroomState;
   children?: ReactNode;
 }) {
-  const agent = state.agents.find((a) => a.id === task.agentId);
+  const doer = taskDoer(state, task);
   const phase = taskPhase(task);
   return (
     <article className={styles.task} data-testid={`panel-${task.id}`}>
       <header className={styles.taskHead}>
-        {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
-        {task.title}
+        {doer && <Avatar animal={doer.animal} size={20} />} <strong>{task.id}</strong> {task.title}
       </header>
       {task.request && (
         <blockquote className={styles.request} title={s.requestHint}>
@@ -400,7 +397,7 @@ function TaskBlock({
       )}
       {phase && (
         <p className={styles.phase} data-testid={`fase-${task.id}`}>
-          {s.isDoing(agent && studentName(agent), PHASE_LABELS[phase])}
+          {s.isDoing(doer?.name, PHASE_LABELS[phase])}
         </p>
       )}
       {children}
@@ -432,6 +429,7 @@ function ReviewItem({
   const [asking, setAsking] = useState(false);
   const [feedback, setFeedback] = useState('');
   const agent = state.agents.find((a) => a.id === task.agentId);
+  const doer = taskDoer(state, task);
   const provider = state.providers.find((p) => p.id === task.providerId);
   const onlyReport = task.changes.length === 0;
   const guardFiles = touchesGuard(task.changes.map((c) => c.path));
@@ -446,7 +444,7 @@ function ReviewItem({
     <div className={styles.review} data-testid={`revision-${task.id}`}>
       <details open>
         <summary className={styles.reviewHead}>
-          {agent && <Avatar animal={agent.animal} size={20} />} <strong>{task.id}</strong>{' '}
+          {doer && <Avatar animal={doer.animal} size={20} />} <strong>{task.id}</strong>{' '}
           {task.title}
           <span className={styles.tag}>{s.inReview}</span>
         </summary>
@@ -454,6 +452,19 @@ function ReviewItem({
           {agent && (
             <p className={styles.usage}>
               {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
+            </p>
+          )}
+          {task.teacher && (
+            <p className={styles.usage}>
+              {task.teacher.name} ·{' '}
+              {agentLabel(
+                task,
+                provider?.name,
+                real.clis,
+                task.model ?? task.teacher.model,
+                null,
+                taskEffort(task),
+              )}
             </p>
           )}
           {onlyReport && <p className={styles.description}>{s.onlyReport}</p>}
@@ -518,7 +529,7 @@ function ReviewItem({
             <ReviewDiff
               patch={patch}
               comments={comments}
-              onAdd={review && agent ? (c) => review.addComment(task.id, c) : undefined}
+              onAdd={review && doer ? (c) => review.addComment(task.id, c) : undefined}
               onRemove={review ? (id) => review.removeComment(task.id, id) : undefined}
             />
           )}
@@ -541,7 +552,7 @@ function ReviewItem({
             {patch === null ? s.showChanges : s.hideChanges}
           </button>
         )}
-        {onRequestChanges && agent && (
+        {onRequestChanges && doer && (
           <button
             type="button"
             className={styles.more}
@@ -563,7 +574,7 @@ function ReviewItem({
         )}
       </div>
       {/* Vuelve al mismo alumno, que sigue en su carpeta y su sesión con lo que le pidas. */}
-      {asking && onRequestChanges && agent && (
+      {asking && onRequestChanges && doer && (
         <form
           className={styles.changes}
           onSubmit={(event) => {
@@ -601,9 +612,9 @@ function ReviewItem({
             maxLength={2000}
             rows={3}
             placeholder={
-              comments.length > 0 ? s.feedbackOptional : s.feedbackPlaceholder(studentName(agent))
+              comments.length > 0 ? s.feedbackOptional : s.feedbackPlaceholder(doer.name)
             }
-            aria-label={s.feedbackLabel(studentName(agent))}
+            aria-label={s.feedbackLabel(doer.name)}
             onChange={(event) => setFeedback(event.target.value)}
           />
           <button
@@ -611,7 +622,7 @@ function ReviewItem({
             className={styles.approve}
             disabled={!feedback.trim() && comments.length === 0}
           >
-            {s.sendBack(studentName(agent))}
+            {s.sendBack(doer.name)}
           </button>
         </form>
       )}
@@ -693,10 +704,11 @@ function Ports({
   const { ports, error, open, stop } = usePorts(true);
   const owner = (taskId: string | null) => {
     if (taskId === null) return s.portOwnerTerminal;
-    const agent = state.agents.find(
-      (a) => a.id === state.tasks.find((t) => t.id === taskId)?.agentId,
+    const doer = taskDoer(
+      state,
+      state.tasks.find((t) => t.id === taskId),
     );
-    return agent ? `${studentName(agent)} · ${taskId}` : taskId;
+    return doer ? `${doer.name} · ${taskId}` : taskId;
   };
   return (
     <section aria-label={s.ports} data-testid="puertos">

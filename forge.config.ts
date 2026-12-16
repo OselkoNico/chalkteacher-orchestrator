@@ -15,6 +15,8 @@ const NATIVE_MODULES = ['node-pty'];
 const config: ForgeConfig = {
   packagerConfig: {
     name: 'Chalkteacher',
+    icon: path.resolve('branding/Chalkteacher.icns'),
+    extraResource: ['icono.png', 'icono-dormido.png'].map((file) => path.resolve('branding', file)),
     appBundleId: 'dev.oselkonico.chalkteacher',
     // node-pty entero fuera del asar: su `spawn-helper` hay que poder ejecutarlo.
     asar: { unpack: '**/node_modules/node-pty/**' },

@@ -26,6 +26,8 @@ import { runCli, type RunOptions } from './runner';
  * tu suscripción, en la raíz del repositorio y con permisos de SOLO LECTURA.
  * No edita, no ejecuta órdenes y no tiene MCP: nunca necesita pedir permiso,
  * así que el chat no se llena de avisos. Contesta en JSON con un esquema fijo.
+ * Lo pequeño que decide hacer él mismo no pasa por aquí: la app lo lanza como
+ * la tarea de un alumno (src/core/engine.ts), en su carpeta y con su guardia.
  */
 
 const EFFORT: Record<Effort, string> = { baja: 'low', media: 'medium', alta: 'high' };

@@ -1,6 +1,7 @@
 import { STATUS_LABELS, type ClassroomState } from './types';
 import { t } from '../i18n';
 import { studentName } from './avatars';
+import { taskDoer } from './engine';
 
 /**
  * Lo que el chat del profesor contesta con código, sin preguntar al modelo ni
@@ -79,11 +80,11 @@ function filesSummary(state: ClassroomState): string {
         t.files.length > 0,
     )
     .map((task) => {
-      const agent = state.agents.find((a) => a.id === task.agentId);
+      const who = taskDoer(state, task)?.name ?? '?';
       const files = task.files.join(', ');
       return task.status === 'en_revision'
-        ? s.deliveredFiles(agent ? studentName(agent) : '?', task.id, files)
-        : `${agent ? studentName(agent) : '?'}: ${files}`;
+        ? s.deliveredFiles(who, task.id, files)
+        : `${who}: ${files}`;
     });
   return lines.length > 0 ? lines.join('\n') : s.noFiles;
 }
