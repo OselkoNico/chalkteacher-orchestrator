@@ -24,6 +24,7 @@ import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
 import type { ChatSession } from '../src/core/history';
 import type { Skill } from '../src/core/skills';
+import type { BrowserAction, BrowserBounds, BrowserState, Selection } from '../src/core/browser';
 
 /** Lo que devuelve cambiar de proyecto: la carpeta, el aula guardada y si el profesor se fue con él. */
 export interface RepoChoice {
@@ -97,7 +98,35 @@ export const IPC = {
   terminalData: 'terminal:salida',
   terminalExit: 'terminal:fin',
   awakeChanged: 'despierto:cambio',
+  browserOpen: 'navegador:abrir',
+  browserBounds: 'navegador:hueco',
+  browserGo: 'navegador:ir',
+  browserPick: 'navegador:elegir',
+  browserCancelPick: 'navegador:no-elegir',
+  browserOutside: 'navegador:fuera',
+  browserClose: 'navegador:cerrar',
+  browserState: 'navegador:estado',
 } as const;
+
+/**
+ * El navegador de la app: ver tu proyecto en localhost y señalar en él lo
+ * que quieres cambiar. La vista la pinta el proceso principal encima del
+ * hueco que la ventana le deja.
+ */
+export interface BrowserBridge {
+  /** Abre una dirección de tu ordenador («5173», «localhost:3000/ajustes»…). */
+  open(url: string): Promise<{ ok: boolean; error: string | null }>;
+  /** Dónde está su hueco en la ventana; null lo esconde. */
+  setBounds(bounds: BrowserBounds | null): Promise<void>;
+  go(action: BrowserAction): Promise<void>;
+  /** Clic en un elemento o arrastre de una zona; null si cancelas (Escape). */
+  pick(): Promise<Selection | null>;
+  cancelPick(): Promise<void>;
+  /** La página de ahora, en tu navegador de siempre. */
+  openOutside(): Promise<void>;
+  close(): Promise<void>;
+  onState(listener: (state: BrowserState) => void): () => void;
+}
 
 /**
  * Lo que la ventana puede pedir al proceso principal. Todo lo que llega en
@@ -248,9 +277,9 @@ export interface DesktopBridge {
   cliVersions(): Promise<Record<RealProvider, CliVersions>>;
   /** Actualiza un CLI. Se niega con alumnos trabajando. */
   updateCli(provider: RealProvider): Promise<CliUpdateResult>;
-  /** Mantener el ordenador despierto mientras trabajan los alumnos o el profesor. */
+  /** El botón de la taza: Mac y pantalla despiertos hasta volver a pulsarlo. */
   getAwake(): Promise<AwakeState>;
-  setAwake(enabled: boolean): Promise<AwakeState>;
+  setAwake(on: boolean): Promise<AwakeState>;
   onAwake(listener: (state: AwakeState) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   /**
@@ -260,4 +289,5 @@ export interface DesktopBridge {
   agentSnapshot(): Promise<FeedSnapshot>;
   /** Lo que cuentan los alumnos (eventos, fin de turno, permisos), numerado y en lotes. */
   onAgentFeed(listener: (batch: FeedBatch) => void): () => void;
+  browser: BrowserBridge;
 }

@@ -10,6 +10,7 @@ import { checksSummary, PHASE_LABELS, taskPhase } from '../core/delivery';
 import type { Approval, RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task } from '../core/types';
 import { ActionLog } from './ActionLog';
+import { portUrl } from '../core/browser';
 import styles from './ProjectPanel.module.css';
 import { t } from '../i18n';
 import { TeacherTerminal } from './TeacherTerminal';
@@ -43,6 +44,8 @@ interface Props {
     branch: string | null;
     owner: string | null;
   }) => void;
+  /** Abre una dirección en el navegador de la app. Sin él, los puertos se abren fuera. */
+  onBrowse?: (url: string) => void;
   /** El archivo abierto ahora en el centro, para marcarlo en la lista. */
   openPath?: { path: string; taskId: string | null } | null;
 }
@@ -94,6 +97,7 @@ export function ProjectPanel({
   policy,
   focus = null,
   onOpenFile,
+  onBrowse,
   openPath = null,
 }: Props) {
   const [tab, setTab] = useState<Tab>('revisar');
@@ -243,7 +247,7 @@ export function ProjectPanel({
           {tab === 'proyecto' && policy && (
             <PermissionSettings policy={state.permissions} handlers={policy} />
           )}
-          {tab === 'proyecto' && real.available && <Ports state={state} />}
+          {tab === 'proyecto' && real.available && <Ports state={state} onBrowse={onBrowse} />}
           {tab === 'proyecto' && (
             <section aria-label={s.filesLabel}>
               <h3 className={styles.heading}>
@@ -679,7 +683,13 @@ function Checkpoints({
  * Los puertos que escuchan programas de los alumnos o de tu terminal. Se
  * miran cada pocos segundos solo mientras esta lista está a la vista.
  */
-function Ports({ state }: { state: ClassroomState }) {
+function Ports({
+  state,
+  onBrowse,
+}: {
+  state: ClassroomState;
+  onBrowse?: ((url: string) => void) | undefined;
+}) {
   const { ports, error, open, stop } = usePorts(true);
   const owner = (taskId: string | null) => {
     if (taskId === null) return s.portOwnerTerminal;
@@ -707,11 +717,22 @@ function Ports({ state }: { state: ClassroomState }) {
               <button
                 type="button"
                 className={styles.more}
-                title={s.openPortHint(port.port)}
-                onClick={() => open(port.port)}
+                title={onBrowse ? s.openPortHint(port.port) : s.openPortOutside(port.port)}
+                onClick={() => (onBrowse ? onBrowse(portUrl(port.port)) : open(port.port))}
               >
                 {s.openPort}
               </button>
+              {onBrowse && (
+                <button
+                  type="button"
+                  className={styles.more}
+                  title={s.openPortOutside(port.port)}
+                  aria-label={s.openPortOutside(port.port)}
+                  onClick={() => open(port.port)}
+                >
+                  ↗
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.more}

@@ -22,6 +22,10 @@ Everything is real: the students work through the official Claude Code and Codex
 
 ![Reviewing a delivery: checkpoints and a comment on a diff line](docs/capturas/revision.webp)
 
+**The built-in browser:** your app on localhost next to the teacher's chat. Point at a button and say what should change.
+
+![The built-in browser: a button pointed at, with the change request for the teacher](docs/capturas/navegador.webp)
+
 The screenshots always show the current state: every PR that changes something visible replaces them in `docs/capturas/`, without keeping old versions.
 
 ## Getting started
@@ -159,9 +163,25 @@ On top of the blacklist (which always wins), each project has a **permission lev
 
 ### Ports, CLI updates and keeping the computer awake
 
-- **Open ports.** The Project tab lists the ports that programs started by a student's CLI or by your terminal are listening on (a dev server, a test server), with who started each one. **Open** opens `http://localhost:<port>` in your browser and **Stop** stops that program. The app asks the system (`lsof` and `ps`, no model) every few seconds, only while the list is on screen, and attributes each port by walking up the process parents to a student's CLI or your shell; ports of other programs on your computer are not shown. A student's programs still stop when their turn ends.
+- **Open ports.** The Project tab lists the ports that programs started by a student's CLI or by your terminal are listening on (a dev server, a test server), with who started each one. **Open** opens `http://localhost:<port>` in the app's browser (see below), **↗** in your own browser, and **Stop** stops that program. The app asks the system (`lsof` and `ps`, no model) every few seconds, only while the list is on screen, and attributes each port by walking up the process parents to a student's CLI or your shell; ports of other programs on your computer are not shown. A student's programs still stop when their turn ends.
 - **Updating the CLIs.** School settings shows, next to each CLI's version, the latest one published on npm, and **Update to x.y.z** when there's a newer one. It updates the way it was installed: `claude update` for Claude Code, and for Codex `npm install --global @openai/codex@latest` with the npm of that same Node install, or `brew upgrade codex`. It refuses while students or the teacher are working.
-- **Computer awake.** While a student or the teacher is working, the app keeps the system from sleeping (Electron's `powerSaveBlocker`, `prevent-app-suspension`; the screen can still turn off) and releases it as soon as nobody is working. The status bar shows ☕ **Awake** meanwhile. On by default; it can be turned off in School settings.
+- **Coffee button.** A coffee cup button at the right of the status bar keeps the Mac and its screen awake (Electron's `powerSaveBlocker`, `prevent-display-sleep`) until you click it again, so you can leave the computer and keep working from your phone. While it's on, the cup steams and reads **Awake**. It always starts off when the app opens.
+
+### Built-in browser
+
+The **Browser** button in the center header opens your project's page inside the app, next to the teacher's chat if you split the view (or **Open** on a port in the Project tab). It is for looking at what you are building and asking for changes on the spot:
+
+1. Click **Point**, then click an element or drag over an area. The page doesn't receive that click, so pointing at a button doesn't press it. Escape cancels.
+2. A card shows a screenshot of what you pointed at and a short CSS selector for it. Type what should change and click **Ask the teacher**.
+3. The teacher gets your words as you wrote them, plus where it is: the address, the selector, its visible text and its HTML, trimmed. With that, it finds the code with a search and drafts the task card as usual. Your words travel verbatim to the student's brief.
+
+What it is and isn't:
+
+- **Only addresses on your computer** (`localhost`, `127.0.0.1`, `*.localhost`). Anything else, typed, linked or reached through a redirect, is blocked at the request; **↗** opens the current page in your own browser.
+- The page lives in its own view (Electron's `WebContentsView`), sandboxed, with no preload and no Node, in an in-memory session that shares nothing with the app: no cookies on disk, no permissions (camera, microphone…), no downloads and no new windows. It can't reach the app's bridge.
+- The pointer runs in an **isolated world**: it shares the DOM with the page but not its JavaScript, so the page can't see or change what you selected. Its overlay lives in a closed shadow root, so the page's styles can't distort it.
+- The teacher receives **text, not the image**: an image costs far more tokens, and the selector and HTML are enough to find the code. The screenshot is only for you, to check you pointed at the right thing; it isn't saved.
+- Typing `5173` or `:3000/settings` in the address bar is enough.
 
 ### Trying it on your Mac
 
@@ -249,10 +269,10 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
 5. ~~**See ports, update the AI CLIs and keep the computer awake.**~~ PR 39.
 6. ~~**Automations and cron.**~~ PR 40.
-7. **Built-in browser with area selection.**
+7. ~~**Built-in browser with area selection.**~~ PR 41.
 8. ~~**Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.~~ PR 42.
 
-Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, Linear and Jira, Slack and Telegram bots, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
+Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
 Meanwhile: record important architecture decisions as short notes in `docs/adr/`.
 

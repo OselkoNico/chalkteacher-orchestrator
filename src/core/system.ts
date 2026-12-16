@@ -55,9 +55,8 @@ export function isNewer(latest: string | null, installed: string | null): boolea
   return false;
 }
 
-/** Estado de «mantener despierto»: si lo quieres y si ahora mismo lo está. */
+/** El botón de la taza: si ahora mismo el Mac y la pantalla se mantienen despiertos. */
 export const AwakeStateSchema = z.object({
-  enabled: z.boolean(),
   active: z.boolean(),
 });
 export type AwakeState = z.infer<typeof AwakeStateSchema>;

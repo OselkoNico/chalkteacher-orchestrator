@@ -13,6 +13,7 @@ import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
 import { FileView, type OpenedFile } from './ui/FileView';
+import { BrowserView, type BrowserTarget } from './ui/BrowserView';
 import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
@@ -89,7 +90,13 @@ function Classroom() {
    * Dividido, el chat a un lado y el archivo al otro.
    */
   const [file, setFile] = useState<OpenedFile | null>(null);
-  const [fileVisible, setFileVisible] = useState(false);
+  /**
+   * El navegador de la app va en el mismo sitio que el archivo: uno de los
+   * dos delante (side) y, sin dividir, solo si lo has pedido (sideVisible).
+   */
+  const [browser, setBrowser] = useState<BrowserTarget | null>(null);
+  const [side, setSide] = useState<'archivo' | 'navegador'>('archivo');
+  const [sideVisible, setSideVisible] = useState(false);
   const [split, setSplit] = useState(readSplit);
   // Al cambiar de proyecto, el archivo del anterior se cierra.
   const [fileRepo, setFileRepo] = useState(classroom.real.repo);
@@ -100,18 +107,26 @@ function Classroom() {
 
   function select(next: View) {
     setView(next);
-    if (!split) setFileVisible(false);
+    if (!split) setSideVisible(false);
   }
 
   function openFile(opened: Omit<OpenedFile, 'at'>) {
     setFile({ ...opened, at: Date.now() });
-    setFileVisible(true);
+    setSide('archivo');
+    setSideVisible(true);
+  }
+
+  /** Abre el navegador (con una dirección, la carga; sin ella, vuelve a lo que había). */
+  function openBrowser(url: string | null) {
+    if (url !== null || browser === null) setBrowser({ url, at: Date.now() });
+    setSide('navegador');
+    setSideVisible(true);
   }
 
   function toggleSplit() {
     const next = !split;
     setSplit(next);
-    setFileVisible(true);
+    setSideVisible(true);
     try {
       localStorage.setItem(SPLIT_KEY, next ? 'si' : 'no');
     } catch {
@@ -142,8 +157,13 @@ function Classroom() {
   const panelVisible = showPanel && !noPanelView;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
-  const showFile = file !== null && !onBoard && (split || fileVisible);
-  const showMain = !showFile || split;
+  const showFile = file !== null && side === 'archivo' && !onBoard && (split || sideVisible);
+  const showBrowser =
+    browser !== null && side === 'navegador' && !onBoard && (split || sideVisible);
+  const showSide = showFile || showBrowser;
+  const showMain = !showSide || split;
+  const fileChip = file !== null && !showFile && !onBoard;
+  const browserChip = !showBrowser && !noPanelView;
 
   return (
     <div className={styles.app}>
@@ -184,7 +204,7 @@ function Classroom() {
         </aside>
         <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
 
-        <div className={showFile && split ? `${styles.center} ${styles.split}` : styles.center}>
+        <div className={showSide && split ? `${styles.center} ${styles.split}` : styles.center}>
           <main className={showMain ? styles.pane : `${styles.pane} ${styles.hiddenPane}`}>
             <header className={styles.paneHead}>
               <h2 className={styles.paneTitle}>
@@ -231,11 +251,14 @@ function Classroom() {
                           ? BOARD_TITLES[boardView].meta
                           : teacherMeta(teacher, classroom.real.repo)}
               </span>
-              {file && !showFile && !onBoard && (
+              {file && fileChip && (
                 <button
                   type="button"
                   className={styles.fileChip}
-                  onClick={() => setFileVisible(true)}
+                  onClick={() => {
+                    setSide('archivo');
+                    setSideVisible(true);
+                  }}
                   title={s.backTo(file.path)}
                 >
                   <svg
@@ -251,11 +274,32 @@ function Classroom() {
                   {file.path.split('/').at(-1)}
                 </button>
               )}
+              {browserChip && (
+                <button
+                  type="button"
+                  className={fileChip ? `${styles.fileChip} ${styles.afterChip}` : styles.fileChip}
+                  onClick={() => openBrowser(null)}
+                  title={browser ? t.browser.backTo : t.browser.openHint}
+                  data-testid="abrir-navegador"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                  </svg>
+                  {t.browser.open}
+                </button>
+              )}
               {!noPanelView && (
                 <button
                   type="button"
                   className={
-                    file && !showFile
+                    fileChip || browserChip
                       ? `${styles.panelToggle} ${styles.afterChip}`
                       : styles.panelToggle
                   }
@@ -382,7 +426,38 @@ function Classroom() {
                 real={classroom.real}
                 split={split}
                 onToggleSplit={toggleSplit}
-                onClose={() => setFile(null)}
+                onClose={() => {
+                  setFile(null);
+                  if (browser) setSide('navegador');
+                }}
+              />
+            </div>
+          )}
+          {browser && (
+            <div
+              className={showBrowser ? styles.filePane : `${styles.filePane} ${styles.hiddenPane}`}
+            >
+              <BrowserView
+                target={browser}
+                // Un aviso a pantalla completa quedaría debajo de la página: se esconde mientras.
+                visible={showBrowser && classroom.real.editorAsk === null}
+                split={split}
+                onToggleSplit={toggleSplit}
+                onClose={() => {
+                  setBrowser(null);
+                  if (file) setSide('archivo');
+                }}
+                busy={teacher.thinking}
+                onAsk={
+                  teacher.available && teacher.config && !teacher.thinking
+                    ? (text: string) => {
+                        classroom.sendToTeacher(text);
+                        // Para ver cómo lo prepara el profesor.
+                        setView('profesor');
+                        if (!split) setSideVisible(false);
+                      }
+                    : null
+                }
               />
             </div>
           )}
@@ -405,6 +480,7 @@ function Classroom() {
               policy={classroom.policy}
               real={classroom.real}
               onOpenFile={openFile}
+              onBrowse={(url: string) => openBrowser(url)}
               openPath={showFile ? file : null}
             />
           </aside>

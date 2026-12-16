@@ -75,8 +75,12 @@ export const es = {
   statusBar: {
     paused: 'Clase en pausa',
     running: 'Clase en marcha',
-    awake: 'Despierto',
-    awakeHint: 'Hay alumnos o el profesor trabajando: el ordenador no se duerme hasta que acaben.',
+    awakeOn: 'Despierto',
+    awakeOff: 'Café',
+    awakeOnHint:
+      'El Mac y la pantalla se mantienen encendidos hasta que vuelvas a pulsar. Pulsa para dejarlo dormir.',
+    awakeOffHint:
+      'Pulsa para que el Mac y la pantalla no se apaguen: puedes dejar el ordenador y seguir desde el móvil.',
     working: (n: number) => `${n} en marcha`,
     toReview: (n: number) => `${n} para revisar`,
     waiting: (n: number) => `${n} esperando`,
@@ -333,6 +337,45 @@ export const es = {
     openInYourEditor: 'Abrir en tu editor',
   },
 
+  browser: {
+    label: 'Navegador',
+    open: 'Navegador',
+    openHint: 'Abrir el navegador de la app, para ver tu proyecto en localhost',
+    backTo: 'Volver al navegador',
+    address: 'Dirección',
+    placeholder: 'localhost:5173',
+    go: 'Ir',
+    back: 'Atrás',
+    forward: 'Adelante',
+    reload: 'Recargar',
+    stop: 'Parar',
+    pick: 'Señalar',
+    pickHint: 'Señala lo que quieres cambiar: clic en un elemento o arrastra para una zona',
+    picking: 'Clic en un elemento o arrastra una zona. Escape para cancelar.',
+    cancelPick: 'Cancelar',
+    outside: 'Abrir en tu navegador',
+    onlyBrowser: 'Ver solo el navegador',
+    split: 'Dividir en dos columnas',
+    splitHint: 'Dividir: el chat a un lado y el navegador al otro',
+    close: 'Cerrar el navegador',
+    empty:
+      'Escribe una dirección de tu ordenador, como localhost:5173, o pulsa «Abrir» en un puerto de la pestaña Proyecto. Luego «Señalar» lo que quieras cambiar y pídeselo al profesor.',
+    onlyLocal: 'Solo abre direcciones de tu ordenador (localhost). Las demás, en tu navegador.',
+    selection: 'Lo que has señalado',
+    areaLabel: (w: number, h: number) => `zona de ${w}×${h} px`,
+    requestLabel: '¿Qué quieres cambiar?',
+    requestPlaceholder: 'Por ejemplo: que este botón sea más grande y diga «Guardar cambios»',
+    ask: 'Pedírselo al profesor',
+    askBusy: 'El profesor está pensando…',
+    discard: 'Descartar',
+    preview: 'Captura de lo señalado',
+    /** Lo que se le cuenta al profesor debajo de tu petición. */
+    promptElement: (url: string) => `📍 En el navegador (${url}), elemento señalado:`,
+    promptArea: (url: string, w: number, h: number) =>
+      `📍 En el navegador (${url}), zona señalada de ${w}×${h} px.`,
+    promptInside: 'Dentro de la zona:',
+  },
+
   permissionSettings: {
     proposalsLabel: 'Reglas propuestas',
     proposalTitle: 'Te propongo una regla',
@@ -538,10 +581,6 @@ export const es = {
     updateManual: 'No sé cómo lo instalaste: actualízalo a mano.',
     updated: (v: string) => `Actualizado: ahora tienes la ${v}.`,
     updateFailed: 'No se pudo actualizar:',
-    awake: 'Ordenador despierto',
-    awakeNote:
-      'Mientras trabajan los alumnos o el profesor, el ordenador no se duerme (la pantalla sí puede apagarse). En cuanto acaban, vuelve a lo normal.',
-    awakeToggle: 'Mantenerlo despierto mientras trabajan',
     language: 'Idioma',
     languageNote:
       'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que escriben el profesor y los alumnos con su modelo sigue en castellano.',
@@ -571,7 +610,8 @@ export const es = {
     noPorts: 'Ninguno: ni los alumnos ni tu terminal tienen un servidor en marcha.',
     portOwnerTerminal: 'tu terminal',
     openPort: 'Abrir',
-    openPortHint: (port: number) => `Abre http://localhost:${port} en tu navegador`,
+    openPortHint: (port: number) => `Abre http://localhost:${port} en el navegador de la app`,
+    openPortOutside: (port: number) => `Abrir http://localhost:${port} en tu navegador`,
     stopPort: 'Parar',
     stopPortHint: (command: string) => `Para ${command}`,
     files: 'Archivos',

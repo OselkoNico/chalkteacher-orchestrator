@@ -71,11 +71,21 @@ const bridge: DesktopBridge = {
   cliVersions: () => ipcRenderer.invoke(IPC.cliVersions),
   updateCli: (provider) => ipcRenderer.invoke(IPC.cliUpdate, provider),
   getAwake: () => ipcRenderer.invoke(IPC.awakeGet),
-  setAwake: (enabled) => ipcRenderer.invoke(IPC.awakeSet, enabled),
+  setAwake: (on) => ipcRenderer.invoke(IPC.awakeSet, on),
   onAwake: (listener) => subscribe(IPC.awakeChanged, listener),
   onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),
   agentSnapshot: () => ipcRenderer.invoke(IPC.agentSnapshot),
   onAgentFeed: (listener) => subscribe(IPC.agentFeed, listener),
+  browser: {
+    open: (url) => ipcRenderer.invoke(IPC.browserOpen, url),
+    setBounds: (bounds) => ipcRenderer.invoke(IPC.browserBounds, bounds),
+    go: (action) => ipcRenderer.invoke(IPC.browserGo, action),
+    pick: () => ipcRenderer.invoke(IPC.browserPick),
+    cancelPick: () => ipcRenderer.invoke(IPC.browserCancelPick),
+    openOutside: () => ipcRenderer.invoke(IPC.browserOutside),
+    close: () => ipcRenderer.invoke(IPC.browserClose),
+    onState: (listener) => subscribe(IPC.browserState, listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('chalk', bridge);

@@ -72,8 +72,11 @@ export const en: Strings = {
   statusBar: {
     paused: 'Class paused',
     running: 'Class running',
-    awake: 'Awake',
-    awakeHint: "Students or the teacher are working: the computer won't sleep until they finish.",
+    awakeOn: 'Awake',
+    awakeOff: 'Coffee',
+    awakeOnHint: 'Your Mac and its screen stay on until you click again. Click to let it sleep.',
+    awakeOffHint:
+      "Click so your Mac and its screen don't turn off: you can leave the computer and carry on from your phone.",
     working: (n: number) => `${n} in progress`,
     toReview: (n: number) => `${n} to review`,
     waiting: (n: number) => `${n} waiting`,
@@ -335,6 +338,46 @@ export const en: Strings = {
     openInYourEditor: 'Open in your editor',
   },
 
+  browser: {
+    label: 'Browser',
+    open: 'Browser',
+    openHint: "Open the app's browser, to see your project on localhost",
+    backTo: 'Back to the browser',
+    address: 'Address',
+    placeholder: 'localhost:5173',
+    go: 'Go',
+    back: 'Back',
+    forward: 'Forward',
+    reload: 'Reload',
+    stop: 'Stop',
+    pick: 'Point',
+    pickHint: 'Point at what you want to change: click an element or drag for an area',
+    picking: 'Click an element or drag an area. Escape to cancel.',
+    cancelPick: 'Cancel',
+    outside: 'Open in your browser',
+    onlyBrowser: 'Show only the browser',
+    split: 'Split into two columns',
+    splitHint: 'Split: the chat on one side and the browser on the other',
+    close: 'Close the browser',
+    empty:
+      'Type an address on your computer, like localhost:5173, or click "Open" on a port in the Project tab. Then "Point" at what you want to change and ask the teacher.',
+    onlyLocal:
+      'Only addresses on your computer (localhost) open here. Others open in your browser.',
+    selection: 'What you pointed at',
+    areaLabel: (w: number, h: number) => `${w}×${h} px area`,
+    requestLabel: 'What do you want to change?',
+    requestPlaceholder: 'For example: make this button bigger and say "Save changes"',
+    ask: 'Ask the teacher',
+    askBusy: 'The teacher is thinking…',
+    discard: 'Discard',
+    preview: 'Screenshot of what you pointed at',
+    /** What the teacher is told below your request. */
+    promptElement: (url: string) => `📍 In the browser (${url}), selected element:`,
+    promptArea: (url: string, w: number, h: number) =>
+      `📍 In the browser (${url}), selected ${w}×${h} px area.`,
+    promptInside: 'Inside the area:',
+  },
+
   permissionSettings: {
     proposalsLabel: 'Suggested rules',
     proposalTitle: 'I suggest a rule',
@@ -541,10 +584,6 @@ export const en: Strings = {
     updateManual: "I don't know how you installed it: update it yourself.",
     updated: (v: string) => `Updated: you now have ${v}.`,
     updateFailed: "Couldn't update:",
-    awake: 'Computer awake',
-    awakeNote:
-      "While students or the teacher are working, the computer doesn't sleep (the screen can still turn off). As soon as they finish, it goes back to normal.",
-    awakeToggle: 'Keep it awake while they work',
     language: 'Language',
     languageNote:
       'The interface language. Changing it reloads the window; what the teacher and students write with their model stays in Spanish.',
@@ -575,7 +614,8 @@ export const en: Strings = {
     noPorts: 'None: neither the students nor your terminal have a server running.',
     portOwnerTerminal: 'your terminal',
     openPort: 'Open',
-    openPortHint: (port: number) => `Opens http://localhost:${port} in your browser`,
+    openPortHint: (port: number) => `Opens http://localhost:${port} in the app's browser`,
+    openPortOutside: (port: number) => `Open http://localhost:${port} in your browser`,
     stopPort: 'Stop',
     stopPortHint: (command: string) => `Stops ${command}`,
     files: 'Files',

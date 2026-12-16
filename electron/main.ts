@@ -61,6 +61,8 @@ import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { createTerminals, type Terminals } from './terminal';
+import { createBrowser, isBrowserContents, type BuiltInBrowser } from './browser';
+import { BrowserActionSchema, BrowserBoundsSchema } from '../src/core/browser';
 import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
 import { pendingFiles } from '../src/core/delivery';
@@ -94,29 +96,23 @@ let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
 let feed: Feed | null = null;
 let terminals: Terminals | null = null;
+let browser: BuiltInBrowser | null = null;
 
-/** Turnos del profesor en marcha: también cuentan para no dormir el ordenador. */
+/** Turnos del profesor en marcha: no se le cambia el CLI a mitad de turno. */
 let teacherTurns = 0;
-/** El bloqueo de reposo activo, si lo hay (powerSaveBlocker). */
+/** El bloqueo de reposo del botón de la taza, si está encendido (powerSaveBlocker). */
 let awakeBlocker: number | null = null;
-const AWAKE_KEY = 'despierto';
-
-/** ¿Quieres que el ordenador no se duerma mientras trabajan? Sí, salvo que lo quites. */
-function awakeEnabled(): boolean {
-  return store?.getSetting(AWAKE_KEY) !== '0';
-}
 
 /**
- * Mantiene el ordenador despierto (sin reposo del sistema; la pantalla sí se
- * puede apagar) mientras haya un alumno o el profesor trabajando, y lo suelta
- * en cuanto no queda nadie. Se llama cada vez que algo de eso cambia.
+ * El botón de la taza de café: encendido, el Mac no se duerme y la pantalla
+ * no se apaga (`prevent-display-sleep`) hasta que lo vuelvas a pulsar, para
+ * que puedas dejar el ordenador y seguir desde el móvil. Al abrir la app
+ * siempre empieza apagado: nada se queda encendido sin que lo pidas.
  */
-function syncAwake(): void {
-  const busy = (agents?.runningTasks().length ?? 0) > 0 || teacherTurns > 0;
-  const want = awakeEnabled() && busy;
-  if (want && awakeBlocker === null) {
-    awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
-  } else if (!want && awakeBlocker !== null) {
+function setAwake(on: boolean): void {
+  if (on && awakeBlocker === null) {
+    awakeBlocker = powerSaveBlocker.start('prevent-display-sleep');
+  } else if (!on && awakeBlocker !== null) {
     powerSaveBlocker.stop(awakeBlocker);
     awakeBlocker = null;
   }
@@ -124,7 +120,7 @@ function syncAwake(): void {
 }
 
 function awakeState(): AwakeState {
-  return { enabled: awakeEnabled(), active: awakeBlocker !== null };
+  return { active: awakeBlocker !== null && powerSaveBlocker.isStarted(awakeBlocker) };
 }
 
 /** El pid de cada CLI de alumno (con su tarea) y de tu terminal (con null). */
@@ -172,6 +168,33 @@ function registerTerminals(repo: () => string | null): void {
     live.resize(TEACHER_TERMINAL, size.cols, size.rows);
   });
   handle(IPC.terminalClose, () => live.close(TEACHER_TERMINAL));
+}
+
+/**
+ * El navegador de la app, para ver tu proyecto en localhost y señalar qué
+ * cambiar. La ventana solo dice dónde va y qué dirección escribiste: la
+ * dirección se valida aquí y solo se abren las de tu ordenador.
+ */
+function registerBrowser(): void {
+  const live = createBrowser({
+    window: () => BrowserWindow.getAllWindows()[0] ?? null,
+    onState: (state) => toWindow(IPC.browserState, state),
+    words: {
+      notLocal:
+        'Solo se abren direcciones de tu ordenador (localhost). Las demás, en tu navegador.',
+      failed: (reason) => `No se ha podido abrir: ${reason}.`,
+    },
+  });
+  browser = live;
+  handle(IPC.browserOpen, (input) => live.open(z.string().max(2000).parse(input)));
+  handle(IPC.browserBounds, (input) =>
+    live.setBounds(input === null ? null : BrowserBoundsSchema.parse(input)),
+  );
+  handle(IPC.browserGo, (input) => live.go(BrowserActionSchema.parse(input)));
+  handle(IPC.browserPick, () => live.pick());
+  handle(IPC.browserCancelPick, () => live.cancelPick());
+  handle(IPC.browserOutside, () => live.openOutside());
+  handle(IPC.browserClose, () => live.close());
 }
 
 function rendererRoot(): string {
@@ -365,10 +388,8 @@ function registerIpc(
       };
     }
     teacherTurns += 1;
-    syncAwake();
     const turn = await owl.ask(request, current).finally(() => {
       teacherTurns -= 1;
-      syncAwake();
     });
     if (request.config.provider === 'codex') void limits?.refresh();
     const wanted = turn.answer?.remember ?? [];
@@ -620,7 +641,6 @@ function registerIpc(
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
     manager.start(request);
-    syncAwake();
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
   handle(IPC.agentAnswer, (taskId, allow, instruction) => {
@@ -663,8 +683,7 @@ function registerIpc(
   });
   handle(IPC.awakeGet, () => awakeState());
   handle(IPC.awakeSet, (input) => {
-    classroom.setSetting(AWAKE_KEY, z.boolean().parse(input) ? '1' : '0');
-    syncAwake();
+    setAwake(z.boolean().parse(input));
     return awakeState();
   });
   handle(IPC.taskDiscard, async (taskId, branch) => {
@@ -717,6 +736,8 @@ function lockDown(): void {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   app.on('web-contents-created', (_event, contents) => {
+    // El navegador de la app lleva sus propias reglas (electron/browser.ts).
+    if (isBrowserContents(contents)) return;
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event, url) => {
       if (!isOurUrl(url)) event.preventDefault();
@@ -744,6 +765,8 @@ function createWindow(): void {
     },
   });
   window.once('ready-to-show', () => window.show());
+  // Su navegador va dentro de la ventana: se cierra con ella.
+  window.on('closed', () => browser?.close());
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
@@ -808,7 +831,6 @@ if (!app.requestSingleInstanceLock()) {
       },
       onDone: (taskId: string, result: RunResult) => {
         studentFeed.done(taskId, result);
-        syncAwake();
         // Codex apunta sus límites en su sesión al acabar cada turno.
         void limits?.refresh();
       },
@@ -830,6 +852,7 @@ if (!app.requestSingleInstanceLock()) {
       studentFeed.snapshot(manager.runningTasks(), (taskId) => studentGuard.asking(taskId)),
     );
     registerTerminals(() => classroom.getSetting('repo'));
+    registerBrowser();
     limits.start();
     void adoptLoginShellPath();
     createWindow();
@@ -885,6 +908,7 @@ if (!app.requestSingleInstanceLock()) {
     limits?.stop();
     feed?.close();
     terminals?.closeAll();
+    browser?.close();
     store?.close();
     store = null;
   });
