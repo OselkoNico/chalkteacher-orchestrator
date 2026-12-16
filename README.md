@@ -269,7 +269,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 4. ~~**Checkpoints to undo.** Line comments on diffs that travel with "Request changes" to the same student, as a short list.~~ PR 38.
 5. ~~**See ports, update the AI CLIs and keep the computer awake.**~~ PR 39.
 6. ~~**Automations and cron.**~~ PR 40.
-7. **Built-in browser with area selection.**
+7. ~~**Built-in browser with area selection.**~~ PR 41.
 8. **Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
