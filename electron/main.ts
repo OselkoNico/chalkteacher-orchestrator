@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  nativeImage,
   net,
   powerSaveBlocker,
   protocol,
@@ -14,6 +15,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
+import { createDockIndicator } from './dock';
 import { pathToFileURL } from 'node:url';
 import {
   ConfirmMessageSchema,
@@ -92,6 +94,21 @@ let terminals: Terminals | null = null;
 
 /** Turnos del profesor en marcha: no se le cambia el CLI a mitad de turno. */
 let teacherTurns = 0;
+
+let updateDock = () => {};
+
+function setupDock(manager: AgentManager, studentGuard: Guard) {
+  const dock = app.dock;
+  if (!dock) return;
+  const dir = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'branding');
+  const awake = nativeImage.createFromPath(path.join(dir, 'icono.png'));
+  const asleep = nativeImage.createFromPath(path.join(dir, 'icono-dormido.png'));
+  if (awake.isEmpty() || asleep.isEmpty()) return;
+  const indicate = createDockIndicator((active) => dock.setIcon(active ? awake : asleep));
+  updateDock = () => indicate(teacherTurns, manager.runningTasks(), studentGuard.asking);
+  updateDock();
+}
+
 /** El bloqueo de reposo del botón de la taza, si está encendido (powerSaveBlocker). */
 let awakeBlocker: number | null = null;
 
@@ -343,8 +360,10 @@ function registerIpc(
       };
     }
     teacherTurns += 1;
+    updateDock();
     const turn = await owl.ask(request, current).finally(() => {
       teacherTurns -= 1;
+      updateDock();
     });
     if (request.config.provider === 'codex') void limits?.refresh();
     const wanted = turn.answer?.remember ?? [];
@@ -563,6 +582,7 @@ function registerIpc(
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
     manager.start(request);
+    updateDock();
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
   handle(IPC.agentAnswer, (taskId, allow, instruction) => {
@@ -727,6 +747,7 @@ if (!app.requestSingleInstanceLock()) {
     const studentFeed = createFeed({ send: (batch) => toWindow(IPC.agentFeed, batch) });
     feed = studentFeed;
     guard = createGuard({
+      onWaitingChange: () => updateDock(),
       onAsk: (taskId, request) => studentFeed.ask(taskId, request),
       busy: (taskId, path) => agents?.busy(taskId, path) ?? null,
       onBlocked: (taskId, text) =>
@@ -748,6 +769,7 @@ if (!app.requestSingleInstanceLock()) {
         else studentFeed.event(taskId, event);
       },
       onDone: (taskId: string, result: RunResult) => {
+        updateDock();
         studentFeed.done(taskId, result);
         // Codex apunta sus límites en su sesión al acabar cada turno.
         void limits?.refresh();
@@ -762,6 +784,7 @@ if (!app.requestSingleInstanceLock()) {
       onLimits: (found) => limits?.recordClaude(found),
       memory: (repo) => readMemory(classroom, repo),
     });
+    setupDock(agents, guard);
     registerIpc(classroom, agents, teacher);
     const studentGuard = guard;
     const manager = agents;

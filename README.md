@@ -81,6 +81,8 @@ The engine is a pure function `reducer(state, action) → new state`. **Tasks ar
 
 `npm run app` opens Chalkteacher as a Mac app (Electron). The classroom is saved in SQLite, in the app's data folder, and restored on reopen. `npm run package` puts the built app in `out/`.
 
+**Icon.** The app icon lives in `branding/` (`Chalkteacher.icns` for the bundle). In the Dock, Chalkteacher shows the awake icon (`icono.png`) while the teacher is thinking or any task is running, and the sleeping one (`icono-dormido.png`) when everything is idle or only waiting for your permission (`electron/dock.ts`).
+
 Window security measures: sandbox, context isolation and no Node; the interface is served over `app://aula`, not `file://`; no new windows are opened and no external navigation is allowed; no permissions are granted; IPC uses a closed list of channels (classroom, repository, CLI and real students) that only the app's own interface can call and that validate everything with Zod; and Electron fuses disable `RunAsNode`, `NODE_OPTIONS` and the inspector, and require loading the app from its `asar` with integrity checks.
 
 ## The students
