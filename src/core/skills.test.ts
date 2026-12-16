@@ -16,6 +16,7 @@ describe('skills que se cargan poco a poco', () => {
       name: 'release-notes',
       description: 'Write the release notes from merged PRs.',
       path: '.claude/skills/release-notes/SKILL.md',
+      committed: true,
     });
   });
 
