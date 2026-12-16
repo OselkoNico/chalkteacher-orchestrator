@@ -319,28 +319,59 @@ export function useTeacher(
         session.current = null;
         recap.current = compactRecap(answer.ficha || ficha ? saidNow : [], answer.reply);
       }
+      const memoryLines: TeacherLine[] =
+        result.memoryFull.length > 0
+          ? [{ from: 'profesor', text: t.teacherLines.memoryFull(result.memoryFull.join('», «')) }]
+          : [];
+      if (result.remembered.length > 0) loadMemory();
+      const current = answer.ficha ?? ficha;
+      if (answer.doItMyself && answer.ready && current) {
+        // No merece alumno: lo hace él mismo, sin esperar a que confirmes la ficha.
+        const words = literalRequest([...said, text.trim()]);
+        const doer = {
+          animal: config.animal,
+          name: teacherTitle(config),
+          model: config.model,
+          effort: config.effort,
+        };
+        const own = fichaToInput(state, current, Date.now(), words, {
+          doer,
+          provider: config.provider,
+        });
+        if (own.ok) {
+          const id = `T${state.nextTaskNumber}`;
+          send({ type: 'createTask', now: Date.now(), input: own.input });
+          forget();
+          say([
+            { from: 'profesor', text: answer.reply, markdown: true, meta },
+            { from: 'profesor', text: t.teacherLines.doingItMyself(id, `«${own.input.title}»`) },
+            ...memoryLines,
+          ]);
+          return;
+        }
+        // Si la ficha no vale, se queda como propuesta normal y te dice qué falta.
+        setFicha(current);
+        setReady(false);
+        say([
+          { from: 'profesor', text: answer.reply, markdown: true, meta },
+          { from: 'profesor', text: t.teacherLines.cannotAdd(own.errors.join('; ')) },
+          ...memoryLines,
+        ]);
+        return;
+      }
       if (answer.ficha) setFicha(answer.ficha);
       // Sin ficha entre manos era charla: no forma parte de ninguna petición.
       else if (!ficha) setSaid([]);
       setReady(answer.ready && (answer.ficha ?? ficha) !== null);
-      const lines: TeacherLine[] = [
-        {
-          from: 'profesor',
-          text: answer.reply,
-          markdown: true,
-          meta: compacted ? [meta, t.teacherLines.compacted].filter(Boolean).join(' · ') : meta,
-        },
-      ];
-      if (result.memoryFull.length > 0) {
-        lines.push({
-          from: 'profesor',
-          text: t.teacherLines.memoryFull(result.memoryFull.join('», «')),
-        });
-      }
-      if (result.remembered.length > 0) loadMemory();
-      say(lines);
+      const shownMeta = compacted
+        ? [meta, t.teacherLines.compacted].filter(Boolean).join(' · ')
+        : meta;
+      say([
+        { from: 'profesor', text: answer.reply, markdown: true, meta: shownMeta },
+        ...memoryLines,
+      ]);
     },
-    [bridge, config, state, ficha, said, say, loadMemory],
+    [bridge, config, state, ficha, said, send, forget, say, loadMemory],
   );
 
   return {

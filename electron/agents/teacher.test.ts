@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEACHER } from '../../src/core/teacherBrain';
 import { createTeacher, parseAnswer, teacherClaudeArgs, teacherCodexArgs } from './teacher';
 
-const answer = { reply: 'Hola', ficha: null, ready: false, remember: [] };
+const answer = { reply: 'Hola', ficha: null, ready: false, doItMyself: false, remember: [] };
 
 describe('profesor real en el proceso principal', () => {
   it('Claude solo puede leer, sin MCP ni comandos, y sigue su sesión', () => {

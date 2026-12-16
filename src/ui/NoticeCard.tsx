@@ -6,7 +6,7 @@ import { NOTICE_TITLES, isPending, resolvedLabel, type Notice } from '../core/no
 import type { ClassroomState } from '../core/types';
 import styles from './NoticeCard.module.css';
 import { t } from '../i18n';
-import { studentName } from '../core/avatars';
+import { taskDoer } from '../core/engine';
 
 const s = t.notices;
 
@@ -69,13 +69,13 @@ export function NoticeCard({ notices, handlers }: { notices: Notice[]; handlers:
 function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandlers }) {
   const { state } = handlers;
   const task = state.tasks.find((t) => t.id === notice.taskId);
-  const agent = state.agents.find((a) => a.id === task?.agentId);
+  const doer = taskDoer(state, task);
   const pending = isPending(state, notice);
   const head = (
     <>
-      {agent && <Avatar animal={agent.animal} size={18} />}
+      {doer && <Avatar animal={doer.animal} size={18} />}
       <span className={styles.line}>
-        <strong>{agent ? studentName(agent) : s.aStudent}</strong> · {notice.taskId}{' '}
+        <strong>{doer ? doer.name : s.aStudent}</strong> · {notice.taskId}{' '}
         {pending
           ? task?.permission?.tool === GATE_TOOL
             ? t.gate.notice

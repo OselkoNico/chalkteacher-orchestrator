@@ -23,6 +23,7 @@ import { isLongTask, taskNotes } from './core/odd';
 import {
   DEFAULT_LEVELS,
   LevelTableSchema,
+  ModelNameSchema,
   resolveLevel,
   type LevelPlan,
   type LevelTable,
@@ -270,8 +271,9 @@ export function useRealAgents(
       if (task.permission?.state === 'pendiente') continue;
       // Se cortó al cerrar la app: espera a que pulses «Reanudar».
       if (task.interruption === 'esperando') continue;
+      // El profesor no ocupa pupitre: sus tareas no tienen alumno.
       const agent = state.agents.find((a) => a.id === task.agentId);
-      if (!agent || !task.branch || !isRealProvider(task.providerId)) continue;
+      if ((!agent && !task.teacher) || !task.branch || !isRealProvider(task.providerId)) continue;
       started.current.set(task.id, task.resumes);
       bridge
         .startAgent({
@@ -576,11 +578,15 @@ export type RealAgents = ReturnType<typeof useRealAgents>;
  * mismos que usó al empezar aunque hayas cambiado la tabla.
  */
 export function launchPlan(
-  task: Pick<Task, 'plan' | 'budget' | 'sessionId'>,
+  task: Pick<Task, 'plan' | 'budget' | 'sessionId'> & Partial<Pick<Task, 'teacher'>>,
   table: LevelTable,
   provider: RealProvider,
 ): LevelPlan {
-  return task.sessionId !== null && task.plan
-    ? task.plan
-    : resolveLevel(table, provider, task.budget);
+  if (task.sessionId !== null && task.plan) return task.plan;
+  // El profesor trabaja con lo suyo, no con la tabla de los alumnos.
+  if (task.teacher) {
+    const model = ModelNameSchema.safeParse(task.teacher.model);
+    return { model: model.success ? model.data : null, effort: task.teacher.effort };
+  }
+  return resolveLevel(table, provider, task.budget);
 }
