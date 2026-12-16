@@ -420,7 +420,10 @@ export async function mockBridge(page: Page) {
       microphoneAccess: () => Promise.resolve(true),
       transcribe: (wav: Uint8Array) => {
         teacher.push({ transcribe: wav.length > 44 });
-        return Promise.resolve({ ok: true, text: 'revisa la tarea tres' });
+        // Tarda un poco, como Whisper de verdad, para ver el aviso de «Transcribiendo».
+        return new Promise((resolve) =>
+          setTimeout(() => resolve({ ok: true, text: 'revisa la tarea tres' }), 600),
+        );
       },
       cloneRepo: (source: string, current: unknown) => {
         teacher.push({ cloneRepo: source, current: current !== undefined });

@@ -124,3 +124,35 @@
     animation: none;
   }
 }
+
+/* Transcribiendo: el micro gira y el texto se ve en amarillo, para que se note que trabaja. */
+.mic[data-phase='transcribing'] {
+  opacity: 1;
+  color: var(--tiza-amarilla);
+  border-color: rgb(244 224 122 / 55%);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(244 224 122 / 25%);
+  border-top-color: var(--tiza-amarilla);
+  border-radius: 50%;
+  animation: giro 0.8s linear infinite;
+}
+
+.hint[data-phase='transcribing'] {
+  color: var(--tiza-amarilla);
+}
+
+@keyframes giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

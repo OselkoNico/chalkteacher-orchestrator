@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -243,10 +243,14 @@ export function createWhisper({ dataDir, getSetting, setSetting, notify }: Optio
       const file = join(dir, 'grabacion.wav');
       try {
         await writeFile(file, wav);
-        const { stdout } = await run(cli, whisperArgs(model, file, current.language), {
-          timeout: 180_000,
-          maxBuffer: 4 * 1024 * 1024,
-        });
+        const { stdout } = await run(
+          cli,
+          whisperArgs(model, file, current.language, availableParallelism()),
+          {
+            timeout: 180_000,
+            maxBuffer: 4 * 1024 * 1024,
+          },
+        );
         return { ok: true, text: cleanTranscript(stdout) };
       } catch (failure) {
         const detail = String(failure instanceof Error ? failure.message : failure);

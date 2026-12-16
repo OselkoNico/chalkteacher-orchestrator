@@ -40,12 +40,13 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
 
   // El contador mientras grabas; a los 5 minutos para solo.
   useEffect(() => {
-    if (phase !== 'recording') return;
+    if (phase === 'idle') return;
+    // Grabando: cuánto llevas. Transcribiendo: cuánto lleva Whisper, para que veas que sigue.
     const started = Date.now();
     const timer = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - started) / 1000);
       setSeconds(elapsed);
-      if (elapsed >= MAX_RECORDING_SECONDS) void finish();
+      if (phase === 'recording' && elapsed >= MAX_RECORDING_SECONDS) void finish();
     }, 250);
     return () => window.clearInterval(timer);
   }, [phase]);
@@ -77,6 +78,7 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
     const bridge = desktopBridge();
     if (!current || !bridge) return;
     recording.current = null;
+    setSeconds(0);
     setPhase('transcribing');
     try {
       const result = await bridge.transcribe(await current.stop());
@@ -151,11 +153,15 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           }}
         />
         <div className={styles.tools}>
-          <span className={styles.hint} role={problem ? 'alert' : undefined}>
+          <span
+            className={styles.hint}
+            data-phase={phase}
+            role={problem ? 'alert' : phase === 'transcribing' ? 'status' : undefined}
+          >
             {phase === 'recording'
               ? t.composer.recording(formatSeconds(seconds))
               : phase === 'transcribing'
-                ? t.composer.transcribing
+                ? t.composer.transcribing(formatSeconds(seconds))
                 : (problem ?? t.composer.hint)}
           </span>
           {engine && (
@@ -179,20 +185,25 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
                     : t.composer.dictateHint
               }
               disabled={phase === 'transcribing'}
+              aria-busy={phase === 'transcribing'}
               onClick={dictate}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
+              {phase === 'transcribing' ? (
+                <span className={styles.spinner} aria-hidden="true" />
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+              )}
             </button>
           )}
           <button

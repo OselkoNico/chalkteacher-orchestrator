@@ -83,7 +83,13 @@ test.describe('en un Mac', () => {
     await expect(page.getByText(/Grabando 0:0/)).toBeVisible();
     await page.waitForTimeout(400);
     await page.getByRole('button', { name: 'Terminar y transcribir' }).click();
+    await expect(page.getByRole('status')).toContainText('Transcribiendo en tu Mac… 0:00');
+    await expect(page.getByRole('button', { name: 'Dictar con Whisper' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     await expect(box).toHaveValue('Profe, revisa la tarea tres');
+    await expect(page.getByRole('status')).toHaveCount(0);
     expect(await pushed(page)).toContainEqual({ transcribe: true });
   });
 

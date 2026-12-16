@@ -177,13 +177,15 @@ export function isWav(bytes: Uint8Array): boolean {
   return tag(0) === 'RIFF' && tag(8) === 'WAVE';
 }
 
-/** Argumentos de whisper-cli: texto a secas por stdout, sin marcas de tiempo ni registros. */
+/** Argumentos de whisper-cli: texto a secas por stdout, sin marcas de tiempo ni registros, con los hilos que dé el Mac. */
 export function whisperArgs(
   modelPath: string,
   wavPath: string,
   language: DictationLanguage,
+  threads = 4,
 ): string[] {
-  return ['-m', modelPath, '-f', wavPath, '-l', language, '-nt', '-np', '-sns'];
+  const t = String(Math.max(1, Math.min(16, Math.floor(threads))));
+  return ['-m', modelPath, '-f', wavPath, '-l', language, '-t', t, '-nt', '-np', '-sns'];
 }
 
 /**

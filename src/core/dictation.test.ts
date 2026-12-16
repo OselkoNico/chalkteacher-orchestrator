@@ -69,10 +69,13 @@ describe('dictado', () => {
       '/a.wav',
       '-l',
       'es',
+      '-t',
+      '4',
       '-nt',
       '-np',
       '-sns',
     ]);
+    expect(whisperArgs('/m.bin', '/a.wav', 'auto', 10)).toContain('10');
     expect(modelUrl(whisperModel('base'))).toBe(
       'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin',
     );

@@ -20,7 +20,7 @@ export const en: Strings = {
     stopDictation: 'Finish and transcribe',
     stopDictationHint: 'Stop recording and transcribe (Esc discards the recording)',
     recording: (time: string) => `Recording ${time} · click the mic to finish, Esc to discard`,
-    transcribing: 'Transcribing on your Mac…',
+    transcribing: (time: string) => `Transcribing on your Mac… ${time}`,
     micDenied:
       'No microphone permission. Allow Chalkteacher in System Settings › Privacy & Security › Microphone.',
     heardNothing: "I didn't hear anything. Try again, a bit closer to the mic.",

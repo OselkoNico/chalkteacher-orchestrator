@@ -24,7 +24,7 @@ export const es = {
     stopDictationHint: 'Terminar de grabar y transcribir (Esc descarta la grabación)',
     recording: (time: string) =>
       `Grabando ${time} · pulsa el micro para terminar, Esc para descartar`,
-    transcribing: 'Transcribiendo en tu Mac…',
+    transcribing: (time: string) => `Transcribiendo en tu Mac… ${time}`,
     micDenied:
       'Sin permiso para el micro. Dáselo a Chalkteacher en Ajustes del Sistema › Privacidad y seguridad › Micrófono.',
     heardNothing: 'No he oído nada. Prueba otra vez, un poco más cerca del micro.',
