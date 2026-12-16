@@ -192,6 +192,7 @@ function Classroom() {
             canConfigure={teacher.config !== null}
             vacant={teacher.mustHire}
             onTransfer={() => void classroom.transferTeacher()}
+            onClone={classroom.cloneProject}
             transferError={classroom.transferError}
             classrooms={classroom.classrooms}
             onOpenClassroom={(path) => {

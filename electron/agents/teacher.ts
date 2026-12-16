@@ -15,6 +15,7 @@ import {
 /** Lo que contesta un turno; la memoria la guarda después quien lo llama. */
 export type TeacherTurn = Omit<TeacherResult, 'remembered' | 'memoryFull'>;
 import type { Effort } from '../../src/core/types';
+import type { Skill } from '../../src/core/skills';
 import { createClaudeParser } from './claude';
 import { createCodexParser } from './codex';
 import type { CliParser } from './parser';
@@ -93,6 +94,8 @@ export interface TeacherDeps {
   onLimits?: (limits: ProviderLimits) => void;
   /** La memoria del profesor para este repositorio (general y del proyecto). */
   memory?: (repo: string) => TeacherMemory;
+  /** Las skills del repositorio (solo su resumen): se leen al empezar cada sesión. */
+  skills?: (repo: string) => Promise<Skill[]>;
   /** Para las pruebas: otro programa en lugar del CLI de verdad. */
   command?: (config: TeacherConfig) => string;
   run?: (options: RunOptions) => ReturnType<typeof runCli>;
@@ -118,7 +121,10 @@ export function createTeacher(deps: TeacherDeps) {
     let model: string | null = null;
     const system =
       (sessionId ? prompts.get(sessionId) : undefined) ??
-      teacherSystemPrompt(animalName(config.animal), deps.memory?.(repo));
+      teacherSystemPrompt(animalName(config.animal), deps.memory?.(repo), {
+        personality: config.personality,
+        skills: (await deps.skills?.(repo).catch(() => [])) ?? [],
+      });
 
     if (config.provider === 'claude') {
       parser = createClaudeParser(repo);
@@ -186,13 +192,21 @@ export function createTeacher(deps: TeacherDeps) {
 /** La respuesta en JSON, validada. Admite que venga envuelta en un bloque de código. */
 export function parseAnswer(raw: string | null) {
   if (!raw) return null;
-  const json = /```(?:json)?\s*([\s\S]*?)```/.exec(raw)?.[1] ?? raw;
-  try {
-    const parsed = TeacherReplySchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
+  const text = raw.trim();
+  // Primero tal cual. Un bloque de código solo si envuelve toda la respuesta: si
+  // no, un ``` dentro de su mensaje (una skill, un ejemplo) se tomaba por el JSON.
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(text)?.[1];
+  const braces = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  for (const candidate of [text, fenced, braces]) {
+    if (!candidate) continue;
+    try {
+      const parsed = TeacherReplySchema.safeParse(JSON.parse(candidate));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // Se prueba la siguiente forma.
+    }
   }
+  return null;
 }
 
 /** Lo que enseña el chat mientras piensa: qué lee o busca. Sus mensajes intermedios no. */

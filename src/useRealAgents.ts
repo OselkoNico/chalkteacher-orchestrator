@@ -293,6 +293,7 @@ export function useRealAgents(
               !task.permission.instruction
             ),
           baseBranches: approvedBases(state.tasks, task),
+          teacher: Boolean(task.teacher),
           notes: isLongTask(task) ? taskNotes(task) : null,
           resume:
             task.interruption === 'reanudando' && task.sessionId
@@ -447,6 +448,18 @@ export function useRealAgents(
     [bridge],
   );
 
+  /** Clona un repositorio de GitHub en la carpeta que elijas y entra en él. */
+  const cloneRepo = useCallback(
+    async (source: string, current?: ClassroomState) => {
+      if (!bridge) return null;
+      const picked = await bridge.cloneRepo(source, current);
+      setRepo(picked.path);
+      setRepoError(picked.error);
+      return picked;
+    },
+    [bridge],
+  );
+
   /** Pasa a otra aula que ya tiene profesor, sin selector de carpetas. */
   const openClassroom = useCallback(
     async (path: string, current: ClassroomState) => {
@@ -533,6 +546,7 @@ export function useRealAgents(
     repo,
     repoError,
     chooseRepo,
+    cloneRepo,
     openClassroom,
     repoFiles,
     openFile,

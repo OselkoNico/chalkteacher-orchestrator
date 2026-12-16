@@ -39,6 +39,10 @@ describe('profesor real en el proceso principal', () => {
     expect(parseAnswer(JSON.stringify(answer))).toEqual(answer);
     expect(parseAnswer('```json\n' + JSON.stringify(answer) + '\n```')).toEqual(answer);
     expect(parseAnswer('no es json')).toBeNull();
+    // Un bloque de código dentro de su mensaje no se confunde con la respuesta.
+    const withCode = { ...answer, reply: 'La skill:\n```md\n---\nname: x\n---\n```' };
+    expect(parseAnswer(JSON.stringify(withCode))).toEqual(withCode);
+    expect(parseAnswer(`Aquí va:\n${JSON.stringify(withCode)}`)).toEqual(withCode);
   });
 
   it('a Codex le da las instrucciones solo al empezar la sesión', async () => {
@@ -70,6 +74,48 @@ describe('profesor real en el proceso principal', () => {
     await teacher.ask({ config, prompt: 'otra', sessionId: 'abcdef12-3456' }, '/repo');
     expect(prompts[0]).toContain('Profesor Búho');
     expect(prompts[1]).toBe('otra');
+  });
+
+  it('las skills y la personalidad entran al empezar la sesión, y solo entonces', async () => {
+    const prompts: string[] = [];
+    let scans = 0;
+    const teacher = createTeacher({
+      dataDir: mkdtempSync(join(tmpdir(), 'profesor-')),
+      onActivity: () => undefined,
+      skills: () => {
+        scans += 1;
+        return Promise.resolve([
+          {
+            name: 'deploy',
+            description: 'Deploy the app',
+            path: '.claude/skills/deploy/SKILL.md',
+            committed: true,
+          },
+        ]);
+      },
+      run: (options) => {
+        prompts.push(options.prompt);
+        return Promise.resolve({
+          ok: true,
+          summary: JSON.stringify(answer),
+          error: null,
+          usage: null,
+          sessionId: 'abcdef12-3456',
+          denied: null,
+        });
+      },
+    });
+    const config = {
+      ...DEFAULT_TEACHER,
+      provider: 'codex' as const,
+      model: 'gpt-6.2-sol',
+      personality: 'cercano' as const,
+    };
+    await teacher.ask({ config, prompt: 'hola', sessionId: null }, '/repo');
+    await teacher.ask({ config, prompt: 'otra', sessionId: 'abcdef12-3456' }, '/repo');
+    expect(prompts[0]).toContain('- deploy: Deploy the app (.claude/skills/deploy/SKILL.md)');
+    expect(prompts[0]).toContain('Tu personalidad: cercano');
+    expect(scans).toBe(1);
   });
 
   it('si contesta mal, lo dice en vez de inventar la ficha', async () => {

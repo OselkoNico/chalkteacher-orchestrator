@@ -321,6 +321,21 @@ export function useClassroom() {
     await arrive(await real.chooseRepo(leaving ? state : undefined), leaving, 'trasladar');
   }, [real, state, flushConversation, arrive]);
 
+  /** Lo mismo, pero con un repositorio de GitHub que se clona primero. */
+  const cloneProject = useCallback(
+    async (source: string) => {
+      const leaving = real.repo;
+      if (leaving) {
+        const blocker = transferBlocker(state);
+        setTransferError(blocker);
+        if (blocker) return;
+      }
+      await flushConversation();
+      await arrive(await real.cloneRepo(source, leaving ? state : undefined), leaving, 'trasladar');
+    },
+    [real, state, flushConversation, arrive],
+  );
+
   /** Pasar a otra aula de la barra lateral. */
   const openClassroom = useCallback(
     async (path: string) => {
@@ -592,6 +607,7 @@ export function useClassroom() {
     history,
     teacher,
     transferTeacher,
+    cloneProject,
     transferError,
     classrooms,
     openClassroom,

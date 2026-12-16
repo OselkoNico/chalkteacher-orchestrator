@@ -11,6 +11,7 @@ import {
   programadaLabel,
   remember,
   teacherSystemPrompt,
+  TeacherConfigSchema,
   TeacherReplySchema,
   transferBlocker,
   type Ficha,
@@ -199,5 +200,22 @@ describe('trasladar al profesor', () => {
     expect(fresh.tasks).toEqual([]);
     expect(fresh.log).toEqual([]);
     expect(fresh.nextTaskNumber).toBe(1);
+  });
+});
+
+describe('personalidad del profesor', () => {
+  it('directo es el de siempre; las demás añaden una línea de tono', () => {
+    expect(teacherSystemPrompt('Búho', undefined, { personality: 'directo' })).toBe(
+      teacherSystemPrompt('Búho'),
+    );
+    expect(teacherSystemPrompt('Búho', undefined, { personality: 'didactico' })).toContain(
+      'Tu personalidad: didáctico',
+    );
+  });
+
+  it('un profesor guardado sin personalidad sigue valiendo', () => {
+    const saved = { animal: 'buho', provider: 'claude', model: 'opus', effort: 'media' };
+    expect(TeacherConfigSchema.parse(saved).personality).toBeUndefined();
+    expect(TeacherConfigSchema.safeParse({ ...saved, personality: 'malvado' }).success).toBe(false);
   });
 });

@@ -324,6 +324,58 @@ export async function mockBridge(page: Page) {
         return Promise.resolve();
       },
       getTeacherMemory: () => Promise.resolve({ general: '', proyecto: '' }),
+      // Una skill en el proyecto; el profesor solo ve su resumen.
+      teacherSkills: () =>
+        Promise.resolve([
+          {
+            name: 'release-notes',
+            description: 'Write the release notes from merged PRs.',
+            path: '.claude/skills/release-notes/SKILL.md',
+          },
+        ]),
+      getPrincipal: () => Promise.resolve(localStorage.getItem('director') ?? 'Osel'),
+      setPrincipal: (name: string) => {
+        teacher.push({ principal: name });
+        localStorage.setItem('director', name);
+        return Promise.resolve();
+      },
+      startDictation: () => {
+        teacher.push({ dictation: true });
+        return Promise.resolve(true);
+      },
+      // Tu cuenta vía gh: conectada con dos repos, o sin sesión con «github»=«sin-sesion».
+      githubAccount: () =>
+        Promise.resolve(
+          localStorage.getItem('github') === 'sin-sesion'
+            ? { connected: false, reason: 'sin-sesion' }
+            : {
+                connected: true,
+                login: 'OselkoNico',
+                repos: [
+                  {
+                    fullName: 'OselkoNico/chalkteacher-orchestrator',
+                    private: false,
+                    description: 'Chalkteacher',
+                    updatedAt: '2026-12-16T10:00:00Z',
+                  },
+                  {
+                    fullName: 'OselkoNico/porfolio',
+                    private: true,
+                    description: null,
+                    updatedAt: '2026-12-01T10:00:00Z',
+                  },
+                ],
+              },
+        ),
+      cloneRepo: (source: string, current: unknown) => {
+        teacher.push({ cloneRepo: source, current: current !== undefined });
+        return Promise.resolve({
+          path: '/Users/osel/clonado',
+          error: null,
+          state: null,
+          teacherMoved: true,
+        });
+      },
       setTeacherMemory: (memory: unknown) => {
         teacher.push({ memory });
         return Promise.resolve();
@@ -354,7 +406,13 @@ export async function mockBridge(page: Page) {
                 error: null,
                 sessionId: 'sesion-profe-1',
                 model: 'claude-opus-5-5',
-                usage: { inputTokens: 900, cachedTokens: 9000, outputTokens: 300, costUsd: 0.03 },
+                usage: {
+                  inputTokens: 900,
+                  // «contexto»: un turno que ya arrastra mucho, para probar la compresión.
+                  cachedTokens: localStorage.getItem('contexto') === 'grande' ? 150_000 : 9000,
+                  outputTokens: 300,
+                  costUsd: 0.03,
+                },
                 answer: {
                   reply: 'He mirado `src/login.ts`. La ficha está **lista**.',
                   ready: true,

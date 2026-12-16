@@ -70,3 +70,32 @@
   width: 15px;
   height: 15px;
 }
+
+/* El micro, junto a Enviar: más discreto, del color de la tiza. */
+.mic {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--linea-2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.mic:hover {
+  color: var(--tiza-amarilla);
+  border-color: var(--tiza-amarilla);
+}
+
+.mic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mic + .send {
+  margin-left: 0;
+}

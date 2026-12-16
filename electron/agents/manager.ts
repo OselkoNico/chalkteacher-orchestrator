@@ -218,13 +218,15 @@ export function createAgentManager(deps: ManagerDeps) {
 
     // Claude Code pregunta al guardia antes de cada herramienta.
     const watch =
-      request.providerId === 'claude' && deps.guard ? await deps.guard.register(taskId, cwd) : null;
+      request.providerId === 'claude' && deps.guard
+        ? await deps.guard.register(taskId, cwd, request.teacher)
+        : null;
     const grace = deps.guardGraceMs ?? 2500;
     const mine = { cwd, files: new Set<string>() };
     touching.set(taskId, mine);
     /** El vigilante: si algo de la lista negra llega a ejecutarse, se para en el acto. */
     const inspect = async (watched: Watched): Promise<string | null> => {
-      const context = contextFor(cwd);
+      const context = contextFor(cwd, request.teacher);
       const target = watched.kind === 'orden' ? watched.command : watched.path;
       const verdict =
         watched.kind === 'orden' ? judgeCommand(target, context) : judgePath(target, context);

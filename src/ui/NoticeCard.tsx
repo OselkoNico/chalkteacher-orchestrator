@@ -56,7 +56,7 @@ export function NoticeCard({ notices, handlers }: { notices: Notice[]; handlers:
 
   return (
     <section className={styles.card} aria-label={s.label} data-testid="avisos">
-      <p className={styles.kicker}>{notices.length === 1 ? s.one : s.many(notices.length)}</p>
+      <p className={styles.kicker}>{kicker(state, notices)}</p>
       <ul className={styles.rows}>
         {notices.map((notice) => (
           <NoticeRow key={notice.key} notice={notice} handlers={handlers} />
@@ -64,6 +64,15 @@ export function NoticeCard({ notices, handlers }: { notices: Notice[]; handlers:
       </ul>
     </section>
   );
+}
+
+/** «Aviso de un alumno», «Aviso del profesor» si es una tarea que hizo él, o «Avisos» si hay de los dos. */
+function kicker(state: ClassroomState, notices: Notice[]): string {
+  const byTeacher = notices.filter((n) => state.tasks.find((t) => t.id === n.taskId)?.teacher);
+  if (byTeacher.length === notices.length)
+    return notices.length === 1 ? s.teacherOne : s.teacherMany(notices.length);
+  if (byTeacher.length === 0) return notices.length === 1 ? s.one : s.many(notices.length);
+  return s.mixed(notices.length);
 }
 
 function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandlers }) {

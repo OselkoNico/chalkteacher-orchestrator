@@ -15,6 +15,7 @@ import {
 } from './types';
 import { t } from '../i18n';
 import { animalLabel, studentName } from './avatars';
+import { SKILL_KEEPER_RULE, skillsIndex, type Skill } from './skills';
 
 /**
  * El Profesor Búho real. Un modelo caro (Opus, con el CLI de Claude Code y tu
@@ -224,12 +225,33 @@ export function animalName(animal: TeacherAnimal): string {
   return animalLabel(animal, TEACHER_ANIMALS.find((x) => x.id === animal)?.name ?? 'Búho');
 }
 
-/** El profesor de un proyecto: su animal y con qué piensa (IA, modelo y esfuerzo). */
+/**
+ * Cómo habla el profesor. Solo cambia el tono de sus mensajes, nunca las
+ * reglas de la ficha ni del reparto. Sin elegir, directo (el de siempre).
+ */
+export const PERSONALITIES = ['directo', 'didactico', 'cercano', 'exigente'] as const;
+export const PersonalitySchema = z.enum(PERSONALITIES);
+export type Personality = z.infer<typeof PersonalitySchema>;
+
+/** Una línea por personalidad: se paga en cada sesión, así que corta. */
+const PERSONALITY_PROMPT: Record<Personality, string | null> = {
+  directo: null,
+  didactico:
+    'Tu personalidad: didáctico. Cuando propongas algo, explica en una o dos frases por qué, para que Osel aprenda; sin sermones ni teoría que no pida.',
+  cercano:
+    'Tu personalidad: cercano y animado. Tono cálido y algún guiño de aula, sin perder la brevedad.',
+  exigente:
+    'Tu personalidad: exigente. Cuestiona las peticiones vagas y no des la ficha por lista hasta que doneWhen sea comprobable.',
+};
+
+/** El profesor de un proyecto: su animal, con qué piensa (IA, modelo y esfuerzo) y su tono. */
 export const TeacherConfigSchema = z.object({
   animal: TeacherAnimalSchema,
   provider: RealProviderSchema,
   model: z.string().regex(/^[\w.:/[\]-]{1,80}$/, 'Nombre de modelo no válido'),
   effort: EffortSchema,
+  /** Sin ella, directo: así los profesores guardados antes siguen igual. */
+  personality: PersonalitySchema.optional(),
 });
 export type TeacherConfig = z.infer<typeof TeacherConfigSchema>;
 
@@ -323,7 +345,11 @@ export const TeacherActivitySchema = z.object({ text: z.string().max(300) });
 export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
 
 /** Las instrucciones fijas del profesor. Cortas: se pagan en cada sesión. */
-export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_MEMORY): string {
+export function teacherSystemPrompt(
+  name: string,
+  memory: TeacherMemory = EMPTY_MEMORY,
+  extras: { personality?: Personality | undefined; skills?: readonly Skill[] } = {},
+): string {
   const lines = [
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no repartes (la app reparte con código), pero lo que no merece alumno lo haces tú mismo.',
@@ -339,6 +365,10 @@ export function teacherSystemPrompt(name: string, memory: TeacherMemory = EMPTY_
     'Si Osel solo charla o pregunta algo del proyecto, contesta breve con ficha=null (o la ficha que lleváis, sin cambios). Escribe siempre en español, tuteando, sin rodeos.',
     'Si Osel te pide recordar algo o deja clara una preferencia duradera, añádelo a remember en una línea corta (general: cómo trabaja él; proyecto: este repositorio). No repitas lo que ya recuerdas.',
   ];
+  const tone = PERSONALITY_PROMPT[extras.personality ?? 'directo'];
+  if (tone) lines.push(tone);
+  // Solo el resumen de cada skill: el SKILL.md lo lee cuando lo necesita.
+  lines.push(SKILL_KEEPER_RULE, ...skillsIndex(extras.skills ?? []));
   // La memoria va como foto fija al empezar la sesión: así no rompe la caché del prompt.
   if (memory.general.trim())
     lines.push('', '<recuerdos_generales>', memory.general.trim(), '</recuerdos_generales>');
@@ -373,6 +403,8 @@ export function buildTeacherPrompt(
   message: string,
   ficha: Ficha | null,
   now: Date = new Date(),
+  /** El resumen de la charla anterior, si se acaba de comprimir (compaction.ts). */
+  recap: string | null = null,
 ): string {
   const lines = [
     `<ahora>${localDateTime(now)}</ahora>`,
@@ -380,6 +412,7 @@ export function buildTeacherPrompt(
     classroomContext(state),
     '</aula>',
   ];
+  if (recap) lines.push('<resumen_de_la_charla>', recap, '</resumen_de_la_charla>');
   if (ficha) lines.push('<ficha_actual>', JSON.stringify(ficha), '</ficha_actual>');
   // Solo si Osel pregunta por ellas o tiene que decidir: un resumen corto, nunca el registro.
   const briefs = briefsFor(state, message);

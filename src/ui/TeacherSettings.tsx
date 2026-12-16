@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   animalName,
   DEFAULT_TEACHER,
   MEMORY_LIMITS,
   modelLabel,
+  PERSONALITIES,
   teacherTitle,
+  type Personality,
   type ModelOption,
   type TeacherAnimal,
   type TeacherConfig,
@@ -16,6 +18,8 @@ import { Avatar } from './Avatar';
 import styles from './TeacherSettings.module.css';
 import { t } from '../i18n';
 import { MAX_TEACHERS } from '../core/classrooms';
+import { SkillListSchema, type Skill } from '../core/skills';
+import { desktopBridge } from '../desktop';
 
 const s = t.teacherSettings;
 
@@ -80,7 +84,8 @@ export function TeacherSettings({
     otherAnimal ||
     otherAi ||
     draft.model !== current.model ||
-    draft.effort !== current.effort;
+    draft.effort !== current.effort ||
+    (draft.personality ?? 'directo') !== (current.personality ?? 'directo');
 
   function pickProvider(provider: TeacherConfig['provider']) {
     const list = teacher.models[provider];
@@ -166,6 +171,24 @@ export function TeacherSettings({
         </div>
         <p className={styles.note}>{s.modelNote}</p>
 
+        <div className={styles.row}>
+          <label>
+            {s.personality}
+            <select
+              aria-label={s.personalityLabel}
+              value={draft.personality ?? 'directo'}
+              onChange={(e) => setDraft({ ...draft, personality: e.target.value as Personality })}
+            >
+              {PERSONALITIES.map((p) => (
+                <option key={p} value={p}>
+                  {s.personalities[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className={styles.note}>{s.personalityNote}</p>
+
         {otherAnimal && (
           <p className={styles.warning} role="status" data-testid="aviso-profesor">
             {s.replaces(animalName(draft.animal), teacherTitle(current), project)}
@@ -205,6 +228,8 @@ export function TeacherSettings({
           </button>
         </div>
 
+        {current && <SkillList />}
+
         {current && <MemoryEditor teacher={teacher} project={project} />}
 
         {current && (onVacation || onRetire) && (
@@ -234,6 +259,46 @@ export function TeacherSettings({
 /** El modelo guardado sale aunque su CLI ya no lo liste, para no perderlo sin querer. */
 function withCurrent(list: ModelOption[], model: string): ModelOption[] {
   return list.some((m) => m.value === model) ? list : [{ value: model, label: model }, ...list];
+}
+
+/** Las skills del proyecto tal como las ve el profesor: nombre, resumen y ruta. */
+function SkillList() {
+  const [skills, setSkills] = useState<Skill[] | null>(null);
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    let live = true;
+    bridge.teacherSkills().then(
+      (list) => {
+        const parsed = SkillListSchema.safeParse(list);
+        if (live) setSkills(parsed.success ? parsed.data : []);
+      },
+      () => live && setSkills([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (skills === null) return null;
+  return (
+    <div className={styles.memoryBox} data-testid="skills-profesor">
+      <h4>{s.skills}</h4>
+      <p className={styles.note}>{s.skillsNote}</p>
+      {skills.length === 0 ? (
+        <p className={styles.note}>{s.noSkills}</p>
+      ) : (
+        <ul className={styles.skills}>
+          {skills.map((skill) => (
+            <li key={skill.path}>
+              <strong>{skill.name}</strong> <span>{skill.description}</span>
+              <code>{skill.path}</code>
+              {!skill.committed && <em className={styles.uncommitted}>{s.skillUncommitted}</em>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /** La memoria del profesor, en dos capas, con su tope a la vista. */

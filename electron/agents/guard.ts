@@ -41,6 +41,8 @@ export interface GuardDeps {
 interface Run {
   taskId: string;
   cwd: string;
+  /** La tarea la hace el profesor: puede escribir en las skills del proyecto. */
+  teacher: boolean;
   calls: number;
   /** Lo que ya se le ha negado (órdenes y rutas), para el vigilante. */
   denied: Set<string>;
@@ -100,7 +102,7 @@ export function createGuard(deps: GuardDeps) {
   async function decide(run: Run, input: unknown): Promise<object> {
     const call = readCall(input);
     if (!call) return deny('No entiendo esta herramienta: por seguridad, no.');
-    let verdict = judgeCall(call, run.cwd);
+    let verdict = judgeCall(call, run.cwd, run.teacher);
     // Pisar a otro alumno: el archivo tiene cambios de otra tarea aún sin aprobar.
     const other =
       verdict.kind === 'libre' && EDITS.has(call.tool)
@@ -178,9 +180,9 @@ export function createGuard(deps: GuardDeps) {
      * Prepara la vigilancia de una tarea. Devuelve los ajustes con el hook
      * para pasárselos a Claude Code (`--settings`) y cómo saber qué ha negado.
      */
-    async register(taskId: string, cwd: string) {
+    async register(taskId: string, cwd: string, teacher = false) {
       const token = randomBytes(32).toString('hex');
-      const run: Run = { taskId, cwd, calls: 0, denied: new Set() };
+      const run: Run = { taskId, cwd, teacher, calls: 0, denied: new Set() };
       runs.set(token, run);
       const url = `http://127.0.0.1:${await listen()}/hook/${token}`;
       return {
@@ -273,8 +275,8 @@ function readCall(input: unknown): Call | null {
 }
 
 /** Lo que dice la lista negra de una llamada a una herramienta. */
-export function judgeCall(call: Call, cwd: string): Verdict {
-  const context = contextFor(cwd);
+export function judgeCall(call: Call, cwd: string, teacher = false): Verdict {
+  const context = contextFor(cwd, teacher);
   switch (call.tool) {
     case 'Bash':
       return judgeCommand(call.target, context);
@@ -296,9 +298,10 @@ export function judgeCall(call: Call, cwd: string): Verdict {
 }
 
 /** Lo que necesita la lista negra de la carpeta de la tarea: scripts y programas instalados. */
-export function contextFor(cwd: string): JudgeContext {
+export function contextFor(cwd: string, teacher = false): JudgeContext {
   return {
     cwd,
+    skillWriter: teacher,
     home: homedir(),
     scripts: readScripts(cwd),
     localBin: (name) =>

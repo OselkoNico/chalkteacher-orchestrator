@@ -23,6 +23,7 @@ import type { ClassroomState, FileChange } from '../src/core/types';
 import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
 import type { ChatSession } from '../src/core/history';
+import type { Skill } from '../src/core/skills';
 import type { BrowserAction, BrowserBounds, BrowserState, Selection } from '../src/core/browser';
 
 /** Lo que devuelve cambiar de proyecto: la carpeta, el aula guardada y si el profesor se fue con él. */
@@ -41,6 +42,8 @@ export const IPC = {
   save: 'aula:guardar',
   repoGet: 'repo:obtener',
   repoChoose: 'repo:elegir',
+  repoClone: 'repo:clonar',
+  githubAccount: 'github:cuenta',
   clis: 'clis:estado',
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
@@ -65,6 +68,10 @@ export const IPC = {
   teacherTaken: 'profesor:ocupados',
   teacherMemoryGet: 'profesor:memoria',
   teacherMemorySet: 'profesor:recordar',
+  teacherSkills: 'profesor:skills',
+  principalGet: 'director:obtener',
+  principalSet: 'director:guardar',
+  dictationStart: 'dictado:empezar',
   historyList: 'historial:lista',
   historyGet: 'historial:abrir',
   historySave: 'historial:guardar',
@@ -143,6 +150,18 @@ export interface DesktopBridge {
     /** Con «nueva»: el profesor que acabas de contratar para ese proyecto. */
     hire?: TeacherConfig,
   ): Promise<RepoChoice>;
+  /**
+   * Clona un repositorio de GitHub (`dueño/nombre`, https o SSH) en la carpeta
+   * que elijas y lo abre como proyecto, igual que chooseRepo.
+   */
+  cloneRepo(
+    source: string,
+    current?: ClassroomState,
+    mode?: 'trasladar' | 'nueva',
+    hire?: TeacherConfig,
+  ): Promise<RepoChoice>;
+  /** Tu cuenta de GitHub vía `gh` (sin guardar tokens) y tus repos, para elegir uno. */
+  githubAccount(): Promise<unknown>;
   /** Las aulas con profesor (y la actual), para la barra lateral. */
   listClassrooms(): Promise<unknown>;
   /** Pasa a otra aula que ya tiene profesor, guardando la actual. */
@@ -229,6 +248,16 @@ export interface DesktopBridge {
   /** La memoria del profesor de este proyecto y la general. */
   getTeacherMemory(): Promise<TeacherMemory>;
   setTeacherMemory(memory: TeacherMemory): Promise<void>;
+  /** Las skills del proyecto (solo nombre, resumen y ruta) que ve el profesor. */
+  teacherSkills(): Promise<Skill[]>;
+  /** Cómo te llama la app al saludarte («director …»). Vacío: sin nombre. */
+  getPrincipal(): Promise<string>;
+  setPrincipal(name: string): Promise<void>;
+  /**
+   * Empieza el dictado del sistema en la caja de texto con el foco (el de
+   * macOS, en tu Mac y sin enviar tu voz a la app). false: aquí no hay.
+   */
+  startDictation(): Promise<boolean>;
   /** Las conversaciones guardadas de este proyecto, la más reciente primero. */
   listConversations(): Promise<unknown>;
   /** Una conversación guardada, con sus mensajes (null si ya no está). */

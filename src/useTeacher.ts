@@ -21,6 +21,7 @@ import {
 } from './core/teacherBrain';
 import type { ClassroomState } from './core/types';
 import { literalRequest } from './core/odd';
+import { compactRecap, shouldCompact } from './core/compaction';
 import { desktopBridge } from './desktop';
 import { t } from './i18n';
 
@@ -72,6 +73,11 @@ export function useTeacher(
   const session = useRef<string | null>(null);
   /** Cada turno lleva un número: la respuesta de uno cancelado se descarta. */
   const turn = useRef(0);
+  /**
+   * El resumen con el que empieza la próxima sesión, si la anterior se ha
+   * comprimido por larga (compaction.ts). Lo monta la app, sin gastar tokens.
+   */
+  const recap = useRef<string | null>(null);
   /**
    * Lo que le has dicho al profesor para esta ficha, tal cual: va literal en
    * el encargo del alumno (ODD), sin que el modelo lo resuma.
@@ -139,6 +145,7 @@ export function useTeacher(
   const forget = useCallback(() => {
     turn.current += 1;
     session.current = null;
+    recap.current = null;
     setFicha(null);
     setSaid([]);
     setReady(false);
@@ -160,7 +167,8 @@ export function useTeacher(
         config !== null &&
         parsed.data.provider === config.provider &&
         parsed.data.model === config.model &&
-        parsed.data.effort === config.effort;
+        parsed.data.effort === config.effort &&
+        (parsed.data.personality ?? 'directo') === (config.personality ?? 'directo');
       setConfigState(parsed.data);
       if (newTeacher) {
         if (thinking) void bridge.stopTeacher();
@@ -251,11 +259,15 @@ export function useTeacher(
       setActivity(null);
       say([{ from: 'tu', text: text.trim() }]);
       setSaid((before) => [...before, text.trim()]);
+      const saidNow = [...said, text.trim()];
+      // Solo al empezar sesión: si sigue la de antes, ya lo sabe.
+      const summary = session.current === null ? recap.current : null;
+      recap.current = null;
       let raw: unknown;
       try {
         raw = await bridge.askTeacher({
           config,
-          prompt: buildTeacherPrompt(state, text, ficha),
+          prompt: buildTeacherPrompt(state, text, ficha, new Date(), summary),
           sessionId: session.current,
         });
       } catch (error) {
@@ -301,6 +313,12 @@ export function useTeacher(
         return;
       }
       const { answer } = result;
+      // Un turno que ya mueve demasiado contexto: el siguiente empieza sesión nueva con un resumen.
+      const compacted = shouldCompact(result.usage);
+      if (compacted) {
+        session.current = null;
+        recap.current = compactRecap(answer.ficha || ficha ? saidNow : [], answer.reply);
+      }
       const memoryLines: TeacherLine[] =
         result.memoryFull.length > 0
           ? [{ from: 'profesor', text: t.teacherLines.memoryFull(result.memoryFull.join('», «')) }]
@@ -345,7 +363,13 @@ export function useTeacher(
       // Sin ficha entre manos era charla: no forma parte de ninguna petición.
       else if (!ficha) setSaid([]);
       setReady(answer.ready && (answer.ficha ?? ficha) !== null);
-      say([{ from: 'profesor', text: answer.reply, markdown: true, meta }, ...memoryLines]);
+      const shownMeta = compacted
+        ? [meta, t.teacherLines.compacted].filter(Boolean).join(' · ')
+        : meta;
+      say([
+        { from: 'profesor', text: answer.reply, markdown: true, meta: shownMeta },
+        ...memoryLines,
+      ]);
     },
     [bridge, config, state, ficha, said, send, forget, say, loadMemory],
   );
