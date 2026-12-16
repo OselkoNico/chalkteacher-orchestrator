@@ -50,8 +50,11 @@ export const en: Strings = {
   statusBar: {
     paused: 'Class paused',
     running: 'Class running',
-    awake: 'Awake',
-    awakeHint: "Students or the teacher are working: the computer won't sleep until they finish.",
+    awakeOn: 'Awake',
+    awakeOff: 'Coffee',
+    awakeOnHint: 'Your Mac and its screen stay on until you click again. Click to let it sleep.',
+    awakeOffHint:
+      "Click so your Mac and its screen don't turn off: you can leave the computer and carry on from your phone.",
     working: (n: number) => `${n} in progress`,
     toReview: (n: number) => `${n} to review`,
     waiting: (n: number) => `${n} waiting`,
@@ -494,10 +497,6 @@ export const en: Strings = {
     updateManual: "I don't know how you installed it: update it yourself.",
     updated: (v: string) => `Updated: you now have ${v}.`,
     updateFailed: "Couldn't update:",
-    awake: 'Computer awake',
-    awakeNote:
-      "While students or the teacher are working, the computer doesn't sleep (the screen can still turn off). As soon as they finish, it goes back to normal.",
-    awakeToggle: 'Keep it awake while they work',
     language: 'Language',
     languageNote:
       'The interface language. Changing it reloads the window; what the teacher and students write with their model stays in Spanish.',

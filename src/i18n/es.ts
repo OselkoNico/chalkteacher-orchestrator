@@ -53,8 +53,12 @@ export const es = {
   statusBar: {
     paused: 'Clase en pausa',
     running: 'Clase en marcha',
-    awake: 'Despierto',
-    awakeHint: 'Hay alumnos o el profesor trabajando: el ordenador no se duerme hasta que acaben.',
+    awakeOn: 'Despierto',
+    awakeOff: 'Café',
+    awakeOnHint:
+      'El Mac y la pantalla se mantienen encendidos hasta que vuelvas a pulsar. Pulsa para dejarlo dormir.',
+    awakeOffHint:
+      'Pulsa para que el Mac y la pantalla no se apaguen: puedes dejar el ordenador y seguir desde el móvil.',
     working: (n: number) => `${n} en marcha`,
     toReview: (n: number) => `${n} para revisar`,
     waiting: (n: number) => `${n} esperando`,
@@ -491,10 +495,6 @@ export const es = {
     updateManual: 'No sé cómo lo instalaste: actualízalo a mano.',
     updated: (v: string) => `Actualizado: ahora tienes la ${v}.`,
     updateFailed: 'No se pudo actualizar:',
-    awake: 'Ordenador despierto',
-    awakeNote:
-      'Mientras trabajan los alumnos o el profesor, el ordenador no se duerme (la pantalla sí puede apagarse). En cuanto acaban, vuelve a lo normal.',
-    awakeToggle: 'Mantenerlo despierto mientras trabajan',
     language: 'Idioma',
     languageNote:
       'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que escriben el profesor y los alumnos con su modelo sigue en castellano.',
