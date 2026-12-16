@@ -32,6 +32,9 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
   const [seconds, setSeconds] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const recording = useRef<Recording | null>(null);
+  /** Las barras de voz: se mueven tocando su estilo, sin repintar la caja en cada fotograma. */
+  const bars = useRef<HTMLSpanElement>(null);
+  const smooth = useRef(0);
   /** Dónde estaba el cursor al empezar a grabar: ahí va lo dictado. */
   const cursor = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
@@ -65,7 +68,12 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
         setProblem(t.composer.micDenied);
         return;
       }
-      recording.current = await startRecording();
+      recording.current = await startRecording((level) => {
+        // Sube rápido y baja despacio, como un vúmetro.
+        smooth.current = Math.max(level, smooth.current * 0.85);
+        bars.current?.style.setProperty('--nivel', smooth.current.toFixed(3));
+      });
+      smooth.current = 0;
       setSeconds(0);
       setPhase('recording');
     } catch {
@@ -153,6 +161,15 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           }}
         />
         <div className={styles.tools}>
+          {phase === 'recording' && (
+            <span ref={bars} className={styles.voice} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
           <span
             className={styles.hint}
             data-phase={phase}

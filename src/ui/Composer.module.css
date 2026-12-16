@@ -156,3 +156,31 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Barras de voz mientras grabas: crecen con lo fuerte que hablas (--nivel, de 0 a 1). */
+.voice {
+  --nivel: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+
+.voice i {
+  width: 3px;
+  height: calc(4px + 14px * var(--nivel) * var(--peso, 1));
+  border-radius: 2px;
+  background: #ff8a7a;
+  opacity: calc(0.35 + 0.65 * var(--nivel));
+  transition: height 60ms linear;
+}
+
+.voice i:nth-child(1),
+.voice i:nth-child(5) {
+  --peso: 0.45;
+}
+
+.voice i:nth-child(2),
+.voice i:nth-child(4) {
+  --peso: 0.75;
+}

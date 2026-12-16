@@ -81,7 +81,18 @@ test.describe('en un Mac', () => {
     await box.fill('Profe,');
     await page.getByRole('button', { name: 'Dictar con Whisper' }).click();
     await expect(page.getByText(/Grabando 0:0/)).toBeVisible();
-    await page.waitForTimeout(400);
+    // Las barras se mueven con la voz (aquí, el pitido del micro de mentira).
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Number(
+            document
+              .querySelector<HTMLElement>('[class*="voice"]')
+              ?.style.getPropertyValue('--nivel') ?? 0,
+          ),
+        ),
+      )
+      .toBeGreaterThan(0.1);
     await page.getByRole('button', { name: 'Terminar y transcribir' }).click();
     await expect(page.getByRole('status')).toContainText('Transcribiendo en tu Mac… 0:00');
     await expect(page.getByRole('button', { name: 'Dictar con Whisper' })).toHaveAttribute(

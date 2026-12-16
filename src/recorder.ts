@@ -12,7 +12,13 @@ export interface Recording {
   cancel(): void;
 }
 
-export async function startRecording(): Promise<Recording> {
+/**
+ * Lo fuerte que suena el micro ahora mismo, de 0 a 1, para las barras que se
+ * mueven al hablar. Se mide en la ventana y no se guarda nada.
+ */
+export type LevelListener = (level: number) => void;
+
+export async function startRecording(onLevel?: LevelListener): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
@@ -21,7 +27,11 @@ export async function startRecording(): Promise<Recording> {
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
   };
-  const release = () => stream.getTracks().forEach((track) => track.stop());
+  const stopMeter = onLevel ? meter(stream, onLevel) : () => undefined;
+  const release = () => {
+    stopMeter();
+    stream.getTracks().forEach((track) => track.stop());
+  };
   recorder.start();
 
   return {
@@ -58,4 +68,27 @@ async function toWav(blob: Blob): Promise<Uint8Array> {
   source.start();
   const rendered = await offline.startRendering();
   return encodeWav(rendered.getChannelData(0));
+}
+
+/** Mide el volumen (RMS) del micro en cada fotograma y lo pasa a `onLevel`. */
+function meter(stream: MediaStream, onLevel: LevelListener): () => void {
+  const context = new AudioContext();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  let frame = 0;
+  const tick = () => {
+    analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) sum += sample * sample;
+    // La voz normal ronda 0,02-0,1 de RMS: se escala para que llene las barras.
+    onLevel(Math.min(1, Math.sqrt(sum / samples.length) * 8));
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(frame);
+    void context.close();
+  };
 }
