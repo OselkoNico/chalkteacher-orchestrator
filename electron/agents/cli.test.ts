@@ -56,8 +56,9 @@ describe('modelos del profesor', () => {
       additionalModelOptionsCache: [{ value: 'claude-fable-5-2[1m]', label: 'Fable' }],
     });
     const models = claudeModelsFromConfig(config);
-    expect(models.map((m) => m.value)).toEqual(['opus', 'sonnet', 'haiku', 'claude-fable-5-2[1m]']);
+    const aliases = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
+    expect(models.map((m) => m.value)).toEqual([...aliases, 'claude-fable-5-2[1m]']);
     expect(JSON.stringify(models)).not.toContain('secreto');
-    expect(claudeModelsFromConfig(null).map((m) => m.value)).toEqual(['opus', 'sonnet', 'haiku']);
+    expect(claudeModelsFromConfig(null).map((m) => m.value)).toEqual(aliases);
   });
 });

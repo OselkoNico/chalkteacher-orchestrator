@@ -316,6 +316,8 @@ export const es = {
     effort: 'Esfuerzo',
     modelLabel: (provider: string, level: string) => `Modelo de ${provider} en nivel ${level}`,
     cliModel: (model: string | null) => (model ? `el de tu CLI (${model})` : 'el de tu CLI'),
+    otherModel: 'Otro… (escribir el nombre)',
+    backToList: 'Lista',
     invalidModel: 'Sin espacios ni comillas',
     effortLabel: (provider: string, level: string) => `Esfuerzo de ${provider} en nivel ${level}`,
   },
