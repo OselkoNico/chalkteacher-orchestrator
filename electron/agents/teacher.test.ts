@@ -39,6 +39,10 @@ describe('profesor real en el proceso principal', () => {
     expect(parseAnswer(JSON.stringify(answer))).toEqual(answer);
     expect(parseAnswer('```json\n' + JSON.stringify(answer) + '\n```')).toEqual(answer);
     expect(parseAnswer('no es json')).toBeNull();
+    // Un bloque de código dentro de su mensaje no se confunde con la respuesta.
+    const withCode = { ...answer, reply: 'La skill:\n```md\n---\nname: x\n---\n```' };
+    expect(parseAnswer(JSON.stringify(withCode))).toEqual(withCode);
+    expect(parseAnswer(`Aquí va:\n${JSON.stringify(withCode)}`)).toEqual(withCode);
   });
 
   it('a Codex le da las instrucciones solo al empezar la sesión', async () => {

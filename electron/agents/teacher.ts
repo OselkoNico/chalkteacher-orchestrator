@@ -192,13 +192,21 @@ export function createTeacher(deps: TeacherDeps) {
 /** La respuesta en JSON, validada. Admite que venga envuelta en un bloque de código. */
 export function parseAnswer(raw: string | null) {
   if (!raw) return null;
-  const json = /```(?:json)?\s*([\s\S]*?)```/.exec(raw)?.[1] ?? raw;
-  try {
-    const parsed = TeacherReplySchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
+  const text = raw.trim();
+  // Primero tal cual. Un bloque de código solo si envuelve toda la respuesta: si
+  // no, un ``` dentro de su mensaje (una skill, un ejemplo) se tomaba por el JSON.
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(text)?.[1];
+  const braces = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  for (const candidate of [text, fenced, braces]) {
+    if (!candidate) continue;
+    try {
+      const parsed = TeacherReplySchema.safeParse(JSON.parse(candidate));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // Se prueba la siguiente forma.
+    }
   }
+  return null;
 }
 
 /** Lo que enseña el chat mientras piensa: qué lee o busca. Sus mensajes intermedios no. */
