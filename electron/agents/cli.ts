@@ -128,11 +128,17 @@ export function codexModelsFromCache(json: string): ModelOption[] {
   }
 }
 
-/** Los alias de Claude Code siempre apuntan al último modelo de cada familia. */
+/**
+ * Los alias de Claude Code siempre apuntan al último modelo de cada familia.
+ * Claude Code no tiene una orden que liste sus modelos: estos son los alias
+ * de su documentación, y los de tu cuenta se suman desde ~/.claude.json.
+ */
 const CLAUDE_ALIASES: ModelOption[] = [
   { value: 'opus', label: 'Opus' },
   { value: 'sonnet', label: 'Sonnet' },
   { value: 'haiku', label: 'Haiku' },
+  { value: 'opus[1m]', label: 'Opus (1M context)' },
+  { value: 'sonnet[1m]', label: 'Sonnet (1M context)' },
 ];
 
 /**
@@ -164,17 +170,37 @@ export function claudeModelsFromConfig(json: string | null): ModelOption[] {
   ];
 }
 
+/**
+ * El catálogo completo de Codex: `codex debug models` imprime en JSON los
+ * modelos que enseña su selector (los de serie más los que trae del
+ * servidor), con el mismo formato que su caché. Si la orden falla (un Codex
+ * antiguo, sin red), se usa la caché que deja Codex en ~/.codex.
+ */
+async function codexCatalog(codexHome: string): Promise<ModelOption[]> {
+  try {
+    const { stdout } = await run(CLI_COMMAND.codex, ['debug', 'models'], {
+      timeout: 15_000,
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    const models = codexModelsFromCache(stdout);
+    if (models.length) return models;
+  } catch {
+    // Sigue con la caché.
+  }
+  const cache = await readText(join(codexHome, 'models_cache.json'));
+  return cache ? codexModelsFromCache(cache) : [];
+}
+
 export async function teacherModels(): Promise<TeacherModels> {
   const codexHome = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
   const claudeFile = process.env['CLAUDE_CONFIG_DIR']
     ? join(process.env['CLAUDE_CONFIG_DIR'], '.claude.json')
     : join(homedir(), '.claude.json');
-  const [cache, claude, configured] = await Promise.all([
-    readText(join(codexHome, 'models_cache.json')),
+  const [codex, claude, configured] = await Promise.all([
+    codexCatalog(codexHome),
     readText(claudeFile),
     configuredModel('codex'),
   ]);
-  const codex = cache ? codexModelsFromCache(cache) : [];
   if (configured && !codex.some((m) => m.value === configured)) {
     codex.unshift({ value: configured, label: configured });
   }

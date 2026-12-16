@@ -7,6 +7,7 @@ import { LevelSettings } from './LevelSettings';
 import { PrincipalName } from './PrincipalName';
 import { DictationSettings } from './DictationSettings';
 import type { LevelTable } from '../core/levels';
+import type { TeacherModels } from '../core/teacherBrain';
 import styles from './SchoolSettings.module.css';
 import { useCliUpdates } from '../useSystem';
 import { isNewer } from '../core/system';
@@ -28,6 +29,8 @@ interface Props {
   onChangeLevels: (table: LevelTable) => void;
   /** Tras actualizar un CLI, para volver a leer sus versiones. */
   onCliUpdated?: () => void;
+  /** Todos los modelos de cada IA, para elegirlos en la tabla de niveles. */
+  models: TeacherModels;
 }
 
 const CLI_NAMES: Record<RealProvider, string> = { codex: 'Codex CLI', claude: 'Claude Code' };
@@ -47,6 +50,7 @@ export function SchoolSettings({
   levels,
   onChangeLevels,
   onCliUpdated = noop,
+  models,
 }: Props) {
   const updates = useCliUpdates(onCliUpdated);
   const providers = REAL_PROVIDERS.map((id) => ({
@@ -137,6 +141,7 @@ export function SchoolSettings({
           onChange={onChangeLevels}
           providers={providers}
           clis={clis}
+          models={models}
         />
 
         <h4 className={styles.section}>{s.language}</h4>
