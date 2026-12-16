@@ -9,6 +9,7 @@ import {
   protocol,
   session,
   shell,
+  systemPreferences,
   type IpcMainInvokeEvent,
 } from 'electron';
 import { existsSync, statSync } from 'node:fs';
@@ -43,6 +44,8 @@ import { openPorts } from './ports';
 import { findSkills } from './skills';
 import { cloneRepo, githubAccount } from './github';
 import { startDictation } from './dictation';
+import { createWhisper, type Whisper } from './whisper';
+import { DictationSettingsSchema, WhisperModelIdSchema } from '../src/core/dictation';
 import { parseGithubSource } from '../src/core/github';
 import { PrincipalNameSchema } from '../src/core/greeting';
 import { cliVersions, updateCli } from './agents/updates';
@@ -323,6 +326,24 @@ function readMemory(classroom: ClassroomStore, repo: string | null): TeacherMemo
 function writeMemory(classroom: ClassroomStore, repo: string, memory: TeacherMemory): void {
   classroom.setSetting(GENERAL_MEMORY_KEY, memory.general);
   classroom.setSetting(projectMemoryKey(repo), memory.proyecto);
+}
+
+/** El dictado con Whisper local: estado, modelo, instalación y transcribir. */
+function registerDictation(whisper: Whisper): void {
+  handle(IPC.dictationStatus, () => whisper.status());
+  handle(IPC.dictationSave, (input) => whisper.save(DictationSettingsSchema.parse(input)));
+  handle(IPC.dictationDownload, (input) => whisper.download(WhisperModelIdSchema.parse(input)));
+  handle(IPC.dictationCancel, () => whisper.cancelDownload());
+  handle(IPC.dictationRemove, (input) => whisper.removeModel(WhisperModelIdSchema.parse(input)));
+  handle(IPC.dictationInstall, () => whisper.install());
+  // En el Mac, la primera vez sale la ventana de macOS pidiendo el micro.
+  handle(IPC.dictationMic, async () =>
+    process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : true,
+  );
+  handle(IPC.dictationTranscribe, (input) => {
+    if (!(input instanceof Uint8Array)) return { ok: false, reason: 'audio', detail: null };
+    return whisper.transcribe(input);
+  });
 }
 
 function registerIpc(
@@ -751,11 +772,29 @@ function registerIpc(
 }
 
 function lockDown(): void {
-  // Ningún permiso (cámara, micrófono, notificaciones…) por ahora.
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
-    callback(false),
+  // Solo el micro, para el dictado, y solo para la propia interfaz (nunca para
+  // el navegador de la app ni para la cámara). Nada más: ni notificaciones, ni…
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const audioOnly =
+      'mediaTypes' in details &&
+      (details.mediaTypes ?? []).length > 0 &&
+      (details.mediaTypes ?? []).every((type) => type === 'audio');
+    callback(
+      permission === 'media' &&
+        audioOnly &&
+        !isBrowserContents(contents) &&
+        isOurUrl(details.requestingUrl),
+    );
+  });
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) =>
+    Boolean(
+      permission === 'media' &&
+      details.mediaType === 'audio' &&
+      contents &&
+      !isBrowserContents(contents) &&
+      isOurUrl(origin),
+    ),
   );
-  session.defaultSession.setPermissionCheckHandler(() => false);
 
   app.on('web-contents-created', (_event, contents) => {
     // El navegador de la app lleva sus propias reglas (electron/browser.ts).
@@ -871,6 +910,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     setupDock(agents, guard);
     registerIpc(classroom, agents, teacher);
+    registerDictation(
+      createWhisper({
+        dataDir: app.getPath('userData'),
+        getSetting: (key) => classroom.getSetting(key),
+        setSetting: (key, value) => classroom.setSetting(key, value),
+        notify: (status) => toWindow(IPC.dictationChanged, status),
+      }),
+    );
     const studentGuard = guard;
     const manager = agents;
     handle(IPC.agentSnapshot, () =>

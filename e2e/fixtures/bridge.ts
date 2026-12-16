@@ -31,6 +31,38 @@ export async function mockBridge(page: Page) {
     const teacher: unknown[] = [];
     const conversations = new Map<string, { id: string; updatedAt: number; lines: unknown[] }>();
     (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
+    const dictation = () => {
+      const ready = localStorage.getItem('dictado') === 'whisper';
+      const mac = /Mac/.test(navigator.userAgent);
+      const settings = JSON.parse(
+        localStorage.getItem('dictado-ajustes') ??
+          '{"engine":null,"language":"auto","model":"large-v3-turbo-q5_0"}',
+      ) as { engine: string | null; language: string; model: string };
+      const engine =
+        settings.engine === 'mac' && mac ? 'mac' : ready ? 'whisper' : mac ? 'mac' : null;
+      return {
+        settings,
+        engine,
+        macAvailable: mac,
+        whisperCli: ready ? '/opt/homebrew/bin/whisper-cli' : null,
+        brewAvailable: true,
+        downloaded: ready ? ['large-v3-turbo-q5_0'] : [],
+        downloading: null,
+        installing: false,
+        error: null,
+      };
+    };
+    // Un micro de mentira: un pitido, para grabar de verdad con MediaRecorder.
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = () => {
+        const context = new AudioContext();
+        const tone = context.createOscillator();
+        const out = context.createMediaStreamDestination();
+        tone.connect(out);
+        tone.start();
+        return Promise.resolve(out.stream);
+      };
+    }
     (window as unknown as { chalk: unknown }).chalk = {
       // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
       loadClassroom: () =>
@@ -367,6 +399,32 @@ export async function mockBridge(page: Page) {
                 ],
               },
         ),
+      // Dictado: «dictado»=«whisper» deja Whisper listo (CLI y modelo bajado).
+      dictationStatus: () => Promise.resolve(dictation()),
+      saveDictation: (settings: Record<string, unknown>) => {
+        teacher.push({ saveDictation: settings });
+        localStorage.setItem('dictado-ajustes', JSON.stringify(settings));
+        return Promise.resolve(dictation());
+      },
+      downloadWhisperModel: (model: string) => {
+        teacher.push({ downloadWhisper: model });
+        return Promise.resolve(dictation());
+      },
+      cancelWhisperDownload: () => Promise.resolve(),
+      removeWhisperModel: () => Promise.resolve(dictation()),
+      installWhisper: () => {
+        teacher.push({ installWhisper: true });
+        return Promise.resolve(dictation());
+      },
+      onDictation: () => () => undefined,
+      microphoneAccess: () => Promise.resolve(true),
+      transcribe: (wav: Uint8Array) => {
+        teacher.push({ transcribe: wav.length > 44 });
+        // Tarda un poco, como Whisper de verdad, para ver el aviso de «Transcribiendo».
+        return new Promise((resolve) =>
+          setTimeout(() => resolve({ ok: true, text: 'revisa la tarea tres' }), 600),
+        );
+      },
       cloneRepo: (source: string, current: unknown) => {
         teacher.push({ cloneRepo: source, current: current !== undefined });
         return Promise.resolve({

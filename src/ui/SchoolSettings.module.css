@@ -152,3 +152,99 @@
   font: inherit;
   font-size: 13px;
 }
+
+/* Ajustes › Dictado */
+.dictation {
+  display: grid;
+  gap: 10px;
+}
+
+.choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  cursor: pointer;
+}
+
+.choice span,
+.model label {
+  display: grid;
+  gap: 2px;
+}
+
+.choice small,
+.model small,
+.steps small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--texto-tenue);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.steps li[data-done='true']::marker {
+  color: var(--tiza-amarilla);
+}
+
+.steps .ok {
+  color: var(--texto-suave);
+  word-break: break-all;
+}
+
+.models {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.model {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.model[data-chosen='true'] {
+  border-color: rgb(244 224 122 / 45%);
+}
+
+.model label {
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.model label small {
+  grid-column: 2;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress progress {
+  width: 110px;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}

@@ -1,12 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './Composer.module.css';
 import { t } from '../i18n';
 import { desktopBridge } from '../desktop';
+import { insertDictation, MAX_RECORDING_SECONDS } from '../core/dictation';
+import { startRecording, type Recording } from '../recorder';
+import { useDictation } from '../useDictation';
 
-/** El dictado es el de macOS: el botón solo sale en la app de escritorio del Mac. */
-function canDictate(): boolean {
+/** Sin saber aún qué dictado hay: el de macOS, solo en la app de escritorio del Mac. */
+function macFallback(): boolean {
   return desktopBridge() !== undefined && /Mac/.test(navigator.userAgent);
 }
+
+type Phase = 'idle' | 'recording' | 'transcribing';
 
 interface Props {
   label: string;
@@ -20,10 +25,109 @@ interface Props {
 export function Composer({ label, placeholder, onSend, children }: Props) {
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
-  const [dictation] = useState(canDictate);
+  const { status } = useDictation();
+  const [fallback] = useState(macFallback);
+  const engine = status ? status.engine : fallback ? 'mac' : null;
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [seconds, setSeconds] = useState(0);
+  const [problem, setProblem] = useState<string | null>(null);
+  const recording = useRef<Recording | null>(null);
+  /** Las barras de voz: se mueven tocando su estilo, sin repintar la caja en cada fotograma. */
+  const bars = useRef<HTMLSpanElement>(null);
+  const smooth = useRef(0);
+  /** Dónde estaba el cursor al empezar a grabar: ahí va lo dictado. */
+  const cursor = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
-  /** El dictado escribe donde está el foco: primero la caja, luego que empiece. */
+  // Al cerrar la caja con el micro abierto, se suelta el micro.
+  useEffect(() => () => recording.current?.cancel(), []);
+
+  // El contador mientras grabas; a los 5 minutos para solo.
+  useEffect(() => {
+    if (phase === 'idle') return;
+    // Grabando: cuánto llevas. Transcribiendo: cuánto lleva Whisper, para que veas que sigue.
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      setSeconds(elapsed);
+      if (phase === 'recording' && elapsed >= MAX_RECORDING_SECONDS) void finish();
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  async function begin() {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    setProblem(null);
+    const element = box.current;
+    cursor.current = {
+      start: element?.selectionStart ?? text.length,
+      end: element?.selectionEnd ?? text.length,
+    };
+    try {
+      if (!(await bridge.microphoneAccess())) {
+        setProblem(t.composer.micDenied);
+        return;
+      }
+      recording.current = await startRecording((level) => {
+        // Sube rápido y baja despacio, como un vúmetro.
+        smooth.current = Math.max(level, smooth.current * 0.85);
+        bars.current?.style.setProperty('--nivel', smooth.current.toFixed(3));
+      });
+      smooth.current = 0;
+      setSeconds(0);
+      setPhase('recording');
+    } catch {
+      setProblem(t.composer.micDenied);
+    }
+  }
+
+  async function finish() {
+    const current = recording.current;
+    const bridge = desktopBridge();
+    if (!current || !bridge) return;
+    recording.current = null;
+    setSeconds(0);
+    setPhase('transcribing');
+    try {
+      const result = await bridge.transcribe(await current.stop());
+      if (!result.ok) {
+        setProblem(t.composer.transcribeFailed[result.reason](result.detail ?? ''));
+        return;
+      }
+      const dictated = result.text;
+      if (!dictated) {
+        setProblem(t.composer.heardNothing);
+        return;
+      }
+      setText((before) => {
+        const { start, end } = cursor.current;
+        const next = insertDictation(before, dictated, start, end);
+        window.requestAnimationFrame(() => {
+          box.current?.focus();
+          box.current?.setSelectionRange(next.cursor, next.cursor);
+        });
+        return next.text;
+      });
+    } catch {
+      setProblem(t.composer.micDenied);
+    } finally {
+      setPhase('idle');
+    }
+  }
+
+  function cancel() {
+    recording.current?.cancel();
+    recording.current = null;
+    setPhase('idle');
+  }
+
+  /** El dictado del Mac escribe donde está el foco: primero la caja, luego que empiece. */
   function dictate() {
+    if (engine === 'whisper') {
+      if (phase === 'idle') void begin();
+      else if (phase === 'recording') void finish();
+      return;
+    }
     box.current?.focus();
     void desktopBridge()
       ?.startDictation()
@@ -50,31 +154,73 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           maxLength={2000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) submit(e);
+            if (e.key === 'Escape' && phase === 'recording') {
+              e.preventDefault();
+              cancel();
+            } else if (e.key === 'Enter' && !e.shiftKey) submit(e);
           }}
         />
         <div className={styles.tools}>
-          <span className={styles.hint}>{t.composer.hint}</span>
-          {dictation && (
+          {phase === 'recording' && (
+            <span ref={bars} className={styles.voice} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          <span
+            className={styles.hint}
+            data-phase={phase}
+            role={problem ? 'alert' : phase === 'transcribing' ? 'status' : undefined}
+          >
+            {phase === 'recording'
+              ? t.composer.recording(formatSeconds(seconds))
+              : phase === 'transcribing'
+                ? t.composer.transcribing(formatSeconds(seconds))
+                : (problem ?? t.composer.hint)}
+          </span>
+          {engine && (
             <button
               type="button"
               className={styles.mic}
-              aria-label={t.composer.dictate}
-              title={t.composer.dictateHint}
+              data-phase={phase}
+              aria-label={
+                phase === 'recording'
+                  ? t.composer.stopDictation
+                  : engine === 'whisper'
+                    ? t.composer.dictateWhisper
+                    : t.composer.dictate
+              }
+              aria-pressed={engine === 'whisper' ? phase === 'recording' : undefined}
+              title={
+                phase === 'recording'
+                  ? t.composer.stopDictationHint
+                  : engine === 'whisper'
+                    ? t.composer.dictateWhisperHint
+                    : t.composer.dictateHint
+              }
+              disabled={phase === 'transcribing'}
+              aria-busy={phase === 'transcribing'}
               onClick={dictate}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
+              {phase === 'transcribing' ? (
+                <span className={styles.spinner} aria-hidden="true" />
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+              )}
             </button>
           )}
           <button
@@ -98,4 +244,8 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
       </form>
     </div>
   );
+}
+
+function formatSeconds(total: number): string {
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }

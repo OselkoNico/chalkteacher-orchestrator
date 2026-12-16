@@ -5,6 +5,7 @@ import type { LimitsView } from '../useLimits';
 import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import { PrincipalName } from './PrincipalName';
+import { DictationSettings } from './DictationSettings';
 import type { LevelTable } from '../core/levels';
 import type { TeacherModels } from '../core/teacherBrain';
 import styles from './SchoolSettings.module.css';
@@ -161,6 +162,8 @@ export function SchoolSettings({
           </select>
         </label>
         {busy && <p className={styles.note}>{s.languageBusy}</p>}
+
+        <DictationSettings />
 
         <h4 className={styles.section}>{s.editor}</h4>
         <p className={styles.note}>{s.editorNote}</p>

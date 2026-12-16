@@ -99,3 +99,88 @@
 .mic + .send {
   margin-left: 0;
 }
+
+/* Grabando con Whisper: el micro se pone rojo y late. */
+.mic[data-phase='recording'] {
+  color: #ffb4a8;
+  border-color: #ff8a7a;
+  background: rgb(255 138 122 / 14%);
+  animation: latido 1.2s ease-in-out infinite;
+}
+
+.mic[data-phase='transcribing'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+@keyframes latido {
+  50% {
+    box-shadow: 0 0 0 5px rgb(255 138 122 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic[data-phase='recording'] {
+    animation: none;
+  }
+}
+
+/* Transcribiendo: el micro gira y el texto se ve en amarillo, para que se note que trabaja. */
+.mic[data-phase='transcribing'] {
+  opacity: 1;
+  color: var(--tiza-amarilla);
+  border-color: rgb(244 224 122 / 55%);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(244 224 122 / 25%);
+  border-top-color: var(--tiza-amarilla);
+  border-radius: 50%;
+  animation: giro 0.8s linear infinite;
+}
+
+.hint[data-phase='transcribing'] {
+  color: var(--tiza-amarilla);
+}
+
+@keyframes giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Barras de voz mientras grabas: crecen con lo fuerte que hablas (--nivel, de 0 a 1). */
+.voice {
+  --nivel: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+
+.voice i {
+  width: 3px;
+  height: calc(4px + 14px * var(--nivel) * var(--peso, 1));
+  border-radius: 2px;
+  background: #ff8a7a;
+  opacity: calc(0.35 + 0.65 * var(--nivel));
+  transition: height 60ms linear;
+}
+
+.voice i:nth-child(1),
+.voice i:nth-child(5) {
+  --peso: 0.45;
+}
+
+.voice i:nth-child(2),
+.voice i:nth-child(4) {
+  --peso: 0.75;
+}
