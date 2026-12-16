@@ -12,6 +12,7 @@ import styles from './TeacherChat.module.css';
 import { t } from '../i18n';
 import type { ChatSession } from '../core/history';
 import { dateFormat, HistoryList, type ChatHistoryApi } from './ChatHistory';
+import { Greeting } from './Greeting';
 
 const s = t.teacherChat;
 
@@ -88,6 +89,7 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
           {past && <span>{s.pastConversation(dateFormat.format(past.startedAt))}</span>}
         </div>
       )}
+      {ready && browsing === null && notices && <Greeting state={notices.state} />}
       {browsing === 'lista' && history ? (
         <HistoryList history={history} onOpen={setBrowsing} />
       ) : (

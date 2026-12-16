@@ -4,6 +4,7 @@ import type { ClassroomState } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
+import { PrincipalName } from './PrincipalName';
 import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
 import { useAwake, useCliUpdates } from '../useSystem';
@@ -61,6 +62,8 @@ export function SchoolSettings({
       <div className={styles.box}>
         <p className={styles.kicker}>{s.kicker}</p>
         <h3 className={styles.title}>{s.label}</h3>
+
+        <PrincipalName />
 
         <h4 className={styles.section}>{s.limits}</h4>
         <p className={styles.note}>{s.limitsNote}</p>

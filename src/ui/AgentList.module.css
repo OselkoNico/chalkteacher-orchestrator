@@ -358,6 +358,40 @@
   color: var(--tiza-amarilla);
 }
 
+/* Clonar de GitHub: la dirección, una nota y los dos botones, a lo ancho. */
+.clone {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.clone input {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--linea-2);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 11.5px var(--letra-mono);
+}
+
+.clone-note {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--texto-tenue);
+}
+
+.clone-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.clone-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Estado y, debajo, la tarea o el modelo: así nada se corta al estrechar la barra. */
 .student-sub {
   display: flex;

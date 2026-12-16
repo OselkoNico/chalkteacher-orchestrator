@@ -1,5 +1,5 @@
 import { activeNotices } from '../core/notices';
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { AGENT_STATUS_LABELS, agentStatus, boardStatus } from '../core/engine';
 import { agentLabel, agentModel, lastModel, taskEffort, type CliStatus } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
@@ -11,6 +11,7 @@ import { describeUsage } from '../core/limits';
 import styles from './AgentList.module.css';
 import { t } from '../i18n';
 import { studentName } from '../core/avatars';
+import { parseGithubSource } from '../core/github';
 import { MAX_TEACHERS, projectName, teacherCount, type ClassroomInfo } from '../core/classrooms';
 
 const s = t.agentList;
@@ -32,6 +33,8 @@ interface Props {
   vacant?: boolean;
   /** Trasladar al profesor a otro proyecto (o elegir el primero). */
   onTransfer?: () => void;
+  /** Clonar un repositorio de GitHub y entrar en él. */
+  onClone?: (source: string) => Promise<void>;
   /** Por qué no se ha podido trasladar, si no se ha podido. */
   transferError?: string | null;
   /** Las aulas con profesor: la actual y las demás. */
@@ -55,6 +58,7 @@ export function AgentList({
   canConfigure = false,
   vacant = false,
   onTransfer,
+  onClone,
   transferError = null,
   classrooms = [],
   onOpenClassroom,
@@ -69,6 +73,7 @@ export function AgentList({
     <ProjectSection
       real={real}
       onTransfer={onTransfer ?? (() => void real.chooseRepo())}
+      onClone={onClone ?? (async (source) => void (await real.cloneRepo(source)))}
       error={transferError}
     />
   ) : null;
@@ -415,13 +420,18 @@ function MiniBoard({
 function ProjectSection({
   real,
   onTransfer,
+  onClone,
   error,
 }: {
   real: RealAgents;
   onTransfer: () => void;
+  onClone: (source: string) => Promise<void>;
   error: string | null;
 }) {
   const name = real.repo?.split('/').filter(Boolean).pop();
+  const [cloning, setCloning] = useState<'off' | 'form' | 'busy'>('off');
+  const [source, setSource] = useState('');
+  const valid = parseGithubSource(source) !== null;
   return (
     <div className={styles.project} data-testid="repositorio">
       <span className={styles.projectName} title={real.repo ?? undefined}>
@@ -439,6 +449,67 @@ function ProjectSection({
       >
         {real.repo ? s.transfer : s.chooseProject}
       </button>
+      {cloning === 'off' ? (
+        <button
+          type="button"
+          className={styles.projectButton}
+          title={s.cloneHint}
+          onClick={() => setCloning('form')}
+        >
+          {s.clone}
+        </button>
+      ) : (
+        <form
+          className={styles.clone}
+          data-testid="clonar-github"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!valid || cloning === 'busy') return;
+            setCloning('busy');
+            onClone(source.trim())
+              .catch(() => undefined)
+              .finally(() => {
+                setCloning('off');
+                setSource('');
+              });
+          }}
+        >
+          <input
+            aria-label={s.cloneLabel}
+            placeholder={s.clonePlaceholder}
+            value={source}
+            maxLength={300}
+            spellCheck={false}
+            autoFocus
+            disabled={cloning === 'busy'}
+            onChange={(e) => setSource(e.target.value)}
+          />
+          {source.trim() !== '' && !valid && (
+            <span className={styles.projectBlocked}>{s.cloneInvalid}</span>
+          )}
+          <span className={styles.cloneNote}>{s.cloneNote}</span>
+          <span className={styles.cloneActions}>
+            <button
+              type="submit"
+              className={styles.projectButton}
+              disabled={!valid || cloning === 'busy'}
+            >
+              {cloning === 'busy' ? s.cloning : s.cloneGo}
+            </button>
+            <button
+              type="button"
+              className={styles.projectButton}
+              disabled={cloning === 'busy'}
+              onClick={() => {
+                setCloning('off');
+                setSource('');
+              }}
+            >
+              {s.cloneCancel}
+            </button>
+          </span>
+        </form>
+      )}
       {error && (
         <span className={styles.projectBlocked} role="status">
           {error}

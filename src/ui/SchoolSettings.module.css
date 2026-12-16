@@ -133,3 +133,22 @@
   gap: 8px;
   font-size: 13px;
 }
+
+/* Tu nombre de director: la caja y el botón en una línea. */
+.principal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.principal input {
+  width: 220px;
+  padding: 6px 9px;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}

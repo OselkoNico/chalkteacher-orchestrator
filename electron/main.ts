@@ -38,6 +38,11 @@ import { ClassroomStateSchema } from '../src/core/types';
 import { ShaSchema } from '../src/core/review';
 import { PortNumberSchema, type AwakeState } from '../src/core/system';
 import { openPorts } from './ports';
+import { findSkills } from './skills';
+import { cloneRepo } from './github';
+import { startDictation } from './dictation';
+import { parseGithubSource } from '../src/core/github';
+import { PrincipalNameSchema } from '../src/core/greeting';
 import { cliVersions, updateCli } from './agents/updates';
 import { ChatSessionSchema } from '../src/core/history';
 import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/classrooms';
@@ -320,6 +325,16 @@ function registerIpc(
     if (!current) throw new Error('Elige primero el repositorio del proyecto.');
     writeMemory(classroom, current, TeacherMemorySchema.parse(input));
   });
+  // Solo el resumen de cada skill: el SKILL.md entero lo lee el profesor si lo necesita.
+  handle(IPC.teacherSkills, async () => {
+    const current = repo();
+    return current ? findSkills(current) : [];
+  });
+  handle(IPC.principalGet, () => classroom.getSetting('director') ?? '');
+  handle(IPC.principalSet, (input) => {
+    classroom.setSetting('director', PrincipalNameSchema.parse(input));
+  });
+  handle(IPC.dictationStart, () => startDictation());
   // El historial de conversaciones es del proyecto elegido; sin proyecto, vacío.
   handle(IPC.historyList, () => {
     const current = repo();
@@ -425,6 +440,39 @@ function registerIpc(
     const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const folder = picked.filePaths[0];
     if (picked.canceled || !folder) return same;
+    return enterProject(folder, input, mode, hire);
+  });
+
+  /**
+   * Conectar un repositorio de GitHub: se clona en la carpeta que elijas y se
+   * entra en él como en cualquier otro proyecto (mismas reglas que elegirlo).
+   */
+  handle(IPC.repoClone, async (source, input, mode, hire) => {
+    const leaving = classroom.getSetting('repo');
+    const same = { path: leaving, error: null, state: null, teacherMoved: false };
+    const parsed = parseGithubSource(z.string().max(300).parse(source));
+    if (!parsed) return { ...same, error: 'Eso no parece un repositorio de GitHub.' };
+    const window = BrowserWindow.getFocusedWindow();
+    const options = {
+      title: `¿Dónde guardo ${parsed.name}?`,
+      buttonLabel: 'Clonar aquí',
+      properties: ['openDirectory' as const, 'createDirectory' as const],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const parent = picked.filePaths[0];
+    if (picked.canceled || !parent) return same;
+    const cloned = await cloneRepo(parsed, parent);
+    if (!cloned.ok) return { ...same, error: cloned.error };
+    return enterProject(cloned.path, input, mode, hire);
+  });
+
+  /** Entra en el proyecto de esa carpeta: guarda el aula que se deja y trae la suya. */
+  async function enterProject(folder: string, input: unknown, mode: unknown, hire: unknown) {
+    const move = mode !== 'nueva';
+    const leaving = classroom.getSetting('repo');
+    const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const root = await repoRoot(folder);
     if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
     if (root === leaving) return same;
@@ -438,7 +486,7 @@ function registerIpc(
       }
     }
     return { ...result, hired: false };
-  });
+  }
 
   /** Las aulas con profesor, para la barra lateral. */
   handle(IPC.classroomsList, () => classroomList(classroom, repo()));
@@ -773,6 +821,7 @@ if (!app.requestSingleInstanceLock()) {
       onActivity: (text) => toWindow(IPC.teacherActivity, { text }),
       onLimits: (found) => limits?.recordClaude(found),
       memory: (repo) => readMemory(classroom, repo),
+      skills: (repo) => findSkills(repo),
     });
     registerIpc(classroom, agents, teacher);
     const studentGuard = guard;

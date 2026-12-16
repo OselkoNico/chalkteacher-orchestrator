@@ -11,6 +11,28 @@ export const en: Strings = {
   composer: {
     hint: 'Enter sends · Shift + Enter, new line',
     send: 'Send',
+    dictate: 'Dictate',
+    dictateHint:
+      "Dictate with your voice (macOS dictation, on your Mac). If it doesn't start, turn it on in System Settings › Keyboard › Dictation.",
+  },
+
+  greeting: {
+    hello: {
+      morning: (name: string) => `Good morning, principal${name ? ` ${name}` : ''}.`,
+      afternoon: (name: string) => `Good afternoon, principal${name ? ` ${name}` : ''}.`,
+      night: (name: string) => `Good evening, principal${name ? ` ${name}` : ''}.`,
+    },
+    label: 'Greeting for the principal',
+    close: 'Close the greeting',
+    nothing: 'All quiet: nothing is waiting for you.',
+    review: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} to review`,
+    permission: (n: number) =>
+      `${n} ${n === 1 ? 'student is' : 'students are'} waiting for your permission`,
+    interrupted: (n: number) => `${n} ${n === 1 ? 'task was' : 'tasks were'} left halfway`,
+    board: (n: number) => `${n} on the blackboard not started yet`,
+    nextScheduled: (when: string) => `the next scheduled one ${when}`,
+    today: (time: string) => `today at ${time}`,
+    otherDay: (day: string, time: string) => `on ${day} at ${time}`,
   },
 
   editorPicker: {
@@ -122,6 +144,16 @@ export const en: Strings = {
     chooseRepoHint: 'Choose the repository folder',
     transfer: 'Move the teacher',
     chooseProject: 'Choose project…',
+    clone: 'From GitHub…',
+    cloneHint: 'Clone a GitHub repository and open it as a project',
+    cloneLabel: 'GitHub repository',
+    clonePlaceholder: 'owner/name, https://github.com/… or git@github.com:…',
+    cloneGo: 'Clone and open…',
+    cloning: 'Cloning…',
+    cloneCancel: 'Cancel',
+    cloneNote:
+      'Next you pick the folder to keep it in. It uses your git credentials (your SSH key or `gh`); students work on your copy and you decide when to push.',
+    cloneInvalid: "That doesn't look like a GitHub repository.",
     seat: (n: number, name: string) => `Desk ${n}: ${name}`,
     working: (n: number) => `${n} working`,
     waiting: (n: number) => `${n} waiting`,
@@ -442,6 +474,21 @@ export const en: Strings = {
     effort: 'Effort',
     effortLabel: "Teacher's effort",
     modelNote: 'Planning works best with a strong model: students run on cheaper models.',
+    personality: 'Personality',
+    personalityLabel: "Teacher's personality",
+    personalities: {
+      directo: 'Direct: short and to the point',
+      didactico: 'Teaching: explains the why',
+      cercano: 'Friendly: warm and upbeat',
+      exigente: 'Demanding: nothing is ready halfway',
+    },
+    personalityNote:
+      'It only changes how they talk to you, not how they prepare task cards. Changing it restarts the conversation; memory stays.',
+    skills: 'Project skills',
+    skillsNote:
+      "The folders with a SKILL.md in the repository's .claude/skills and .agents/skills. The teacher only sees their summary and reads one in full when the task needs it, so no tokens go to the rest.",
+    noSkills:
+      'This project has no skills. Create a folder in .claude/skills/<name>/ with a SKILL.md that starts with "name" and "description".',
     replaces: (animal: string, current: string, project: string) =>
       `Teacher ${animal} will replace ${current} in ${project}: the chat starts over with their greeting. The project memory stays.`,
     otherAi:
@@ -502,6 +549,12 @@ export const en: Strings = {
     languageNote:
       'The interface language. Changing it reloads the window; what the teacher and students write with their model stays in Spanish.',
     languageBusy: 'Wait until no students are working to change it.',
+    principal: 'Your name',
+    principalNote:
+      'How the app greets you when it opens: "Good morning, principal …", with what is waiting for you. The app writes the greeting itself, spending no tokens.',
+    principalLabel: 'Your name as principal',
+    principalSave: 'Save',
+    principalSaved: 'Saved.',
     defaultModel: 'default model',
   },
 
@@ -712,6 +765,7 @@ export const en: Strings = {
     title: (animal: string) => `Teacher ${animal}`,
     someTeacher: 'the teacher',
     welcome: 'Hi, Osel! Tell me what you want to do in the project.',
+    compacted: 'context compressed',
     hired: (title: string) =>
       `Thanks for hiring me, principal! I'm ${title}. Tell me what you want to do in the project and we'll prepare the task card together.`,
     newProject: 'the new project',

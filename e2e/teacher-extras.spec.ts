@@ -1,0 +1,125 @@
+import { expect, test } from '@playwright/test';
+import { mockBridge } from './fixtures/bridge';
+
+/**
+ * Lo que rodea al profesor: el saludo al director, su personalidad, las skills
+ * del proyecto, el dictado y conectar un repositorio de GitHub. Con el puente
+ * de mentira (e2e/fixtures/bridge.ts): nada llama a un modelo.
+ */
+type Pushed = Record<string, unknown>;
+const pushed = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => (window as unknown as { __teacher: Pushed[] }).__teacher);
+
+test('al abrir, la app saluda al director con lo que le espera, y se cambia su nombre en Ajustes', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const greeting = page.getByTestId('saludo-director');
+  await expect(greeting).toContainText(
+    /(Buenos días|Buenas tardes|Buenas noches), director Osel\./,
+  );
+  await expect(greeting).toContainText('Todo en orden');
+
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  const settings = page.getByTestId('ajustes-escuela');
+  const name = settings.getByLabel('Tu nombre de director');
+  await expect(name).toHaveValue('Osel');
+  await name.fill('Osel Nicolás');
+  await settings.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(settings).toContainText('Guardado.');
+  expect(await pushed(page)).toContainEqual({ principal: 'Osel Nicolás' });
+
+  // Cerrado, no vuelve hasta que abras la app otra vez.
+  await page.getByRole('button', { name: /Profesor Búho/ }).click();
+  await page.getByRole('button', { name: 'Cerrar el saludo' }).click();
+  await expect(page.getByTestId('saludo-director')).toHaveCount(0);
+});
+
+test('la personalidad del profesor se elige en su rueda, y ahí se ven las skills del proyecto', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ajustes del profesor' }).click();
+  const settings = page.getByTestId('ajustes-profesor');
+  await expect(settings.getByTestId('skills-profesor')).toContainText(
+    'release-notes Write the release notes from merged PRs.',
+  );
+  await settings.getByLabel('Personalidad del profesor').selectOption('didactico');
+  await settings.getByRole('button', { name: 'Guardar cambios' }).click();
+  expect(await pushed(page)).toContainEqual({
+    config: {
+      animal: 'buho',
+      provider: 'claude',
+      model: 'opus',
+      effort: 'media',
+      personality: 'didactico',
+    },
+  });
+});
+
+test.describe('en un Mac', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+  });
+
+  test('el micro empieza el dictado de macOS en la caja del profesor', async ({ page }) => {
+    await mockBridge(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Dictar con la voz' }).click();
+    await expect(page.getByLabel('Mensaje para el profesor')).toBeFocused();
+    expect(await pushed(page)).toContainEqual({ dictation: true });
+  });
+});
+
+test('sin Mac no hay botón de dictado', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictar con la voz' })).toHaveCount(0);
+});
+
+test('un repositorio de GitHub se clona y se abre como proyecto', async ({ page }) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Desde GitHub…' }).click();
+  const form = page.getByTestId('clonar-github');
+  const input = form.getByLabel('Repositorio de GitHub');
+  await input.fill('esto no');
+  await expect(form).toContainText('Eso no parece un repositorio de GitHub.');
+  await expect(form.getByRole('button', { name: 'Clonar y abrir…' })).toBeDisabled();
+  await input.fill('git@github.com-personal:OselkoNico/chalkteacher-orchestrator.git');
+  await form.getByRole('button', { name: 'Clonar y abrir…' }).click();
+  await expect(page.getByTestId('chat')).toContainText('clonado');
+  expect(await pushed(page)).toContainEqual({
+    cloneRepo: 'git@github.com-personal:OselkoNico/chalkteacher-orchestrator.git',
+    current: true,
+  });
+});
+
+test('una charla que ya arrastra mucho contexto sigue en una sesión nueva con un resumen', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('contexto', 'grande'));
+  await mockBridge(page);
+  await page.goto('/');
+  const input = page.getByLabel('Mensaje para el profesor');
+  await input.fill('Quiero que el login funcione con Enter');
+  await input.press('Enter');
+  await expect(page.getByTestId('chat')).toContainText('contexto comprimido');
+  await input.fill('y que avise si falla');
+  await input.press('Enter');
+  await expect(page.getByTestId('chat').locator('[data-from="tu"]')).toHaveCount(2);
+  await expect.poll(async () => (await pushed(page)).filter((p) => 'prompt' in p).length).toBe(2);
+  const asks = (await pushed(page)).filter((p) => 'prompt' in p) as {
+    prompt: string;
+    sessionId: string | null;
+  }[];
+  expect(asks[0]?.prompt).not.toContain('<resumen_de_la_charla>');
+  // La segunda empieza de cero, con tus palabras literales en el resumen.
+  expect(asks[1]?.sessionId).toBeNull();
+  expect(asks[1]?.prompt).toContain('<resumen_de_la_charla>');
+  expect(asks[1]?.prompt).toContain('Quiero que el login funcione con Enter');
+});
