@@ -709,13 +709,23 @@ test('se comenta una línea del diff, viaja con «Pedir cambios» y se vuelve a 
   await page.screenshot({ path: 'test-results/puntos.png' });
 });
 
-test('puertos abiertos, actualizar un CLI y el ordenador despierto', async ({ page }) => {
+test('puertos abiertos, actualizar un CLI y el botón de la taza', async ({ page }) => {
   await mockBridge(page);
   await page.goto('/');
   const calls = () => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
 
-  // El ordenador se mantiene despierto mientras trabajan: se ve abajo.
-  await expect(page.getByTestId('despierto-activo')).toContainText('Despierto');
+  // Abajo, la taza de café empieza apagada; al pulsarla, el Mac y la pantalla no se duermen.
+  const coffee = page.getByTestId('cafe');
+  await expect(coffee).toHaveText('Café');
+  await expect(coffee).toHaveAttribute('aria-pressed', 'false');
+  await coffee.click();
+  await expect(coffee).toHaveText('Despierto');
+  await expect(coffee).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('barra-estado').screenshot({ path: 'test-results/cafe.png' });
+  // Al volver a pulsarla, se apaga.
+  await coffee.click();
+  await expect(coffee).toHaveText('Café');
+  expect(await calls()).toEqual([{ awake: true }, { awake: false }]);
 
   // En Proyecto, el servidor que lanzó tu terminal: se abre o se para.
   await page.getByRole('tab', { name: 'Proyecto' }).click();
@@ -725,7 +735,7 @@ test('puertos abiertos, actualizar un CLI y el ordenador despierto', async ({ pa
   await port.getByRole('button', { name: 'Abrir' }).click();
   await port.getByRole('button', { name: 'Parar' }).click();
   await expect(page.getByTestId('puertos')).toContainText('Ninguno');
-  expect(await calls()).toEqual([{ openPort: 5173 }, { stopPort: 4242 }]);
+  expect((await calls()).slice(2)).toEqual([{ openPort: 5173 }, { stopPort: 4242 }]);
 
   // En los ajustes de la escuela, Codex tiene versión nueva y Claude Code está al día.
   await page.getByTestId('abrir-ajustes-escuela').click();
@@ -736,10 +746,6 @@ test('puertos abiertos, actualizar un CLI y el ordenador despierto', async ({ pa
   );
   await expect(page.getByTestId('cli-codex')).toContainText('al día');
   await page.screenshot({ path: 'test-results/sistema.png' });
-
-  // Se puede quitar: deja de mantenerse despierto.
-  await page.getByTestId('despierto').uncheck();
-  await expect(page.getByTestId('despierto-activo')).toHaveCount(0);
 });
 
 test('una automatización se prepara con el profesor y apunta su tarea cuando toca', async ({

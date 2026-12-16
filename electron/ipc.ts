@@ -222,9 +222,9 @@ export interface DesktopBridge {
   cliVersions(): Promise<Record<RealProvider, CliVersions>>;
   /** Actualiza un CLI. Se niega con alumnos trabajando. */
   updateCli(provider: RealProvider): Promise<CliUpdateResult>;
-  /** Mantener el ordenador despierto mientras trabajan los alumnos o el profesor. */
+  /** El botón de la taza: Mac y pantalla despiertos hasta volver a pulsarlo. */
   getAwake(): Promise<AwakeState>;
-  setAwake(enabled: boolean): Promise<AwakeState>;
+  setAwake(on: boolean): Promise<AwakeState>;
   onAwake(listener: (state: AwakeState) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   /**

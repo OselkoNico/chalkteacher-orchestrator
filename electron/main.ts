@@ -90,28 +90,21 @@ let limits: Limits | null = null;
 let feed: Feed | null = null;
 let terminals: Terminals | null = null;
 
-/** Turnos del profesor en marcha: también cuentan para no dormir el ordenador. */
+/** Turnos del profesor en marcha: no se le cambia el CLI a mitad de turno. */
 let teacherTurns = 0;
-/** El bloqueo de reposo activo, si lo hay (powerSaveBlocker). */
+/** El bloqueo de reposo del botón de la taza, si está encendido (powerSaveBlocker). */
 let awakeBlocker: number | null = null;
-const AWAKE_KEY = 'despierto';
-
-/** ¿Quieres que el ordenador no se duerma mientras trabajan? Sí, salvo que lo quites. */
-function awakeEnabled(): boolean {
-  return store?.getSetting(AWAKE_KEY) !== '0';
-}
 
 /**
- * Mantiene el ordenador despierto (sin reposo del sistema; la pantalla sí se
- * puede apagar) mientras haya un alumno o el profesor trabajando, y lo suelta
- * en cuanto no queda nadie. Se llama cada vez que algo de eso cambia.
+ * El botón de la taza de café: encendido, el Mac no se duerme y la pantalla
+ * no se apaga (`prevent-display-sleep`) hasta que lo vuelvas a pulsar, para
+ * que puedas dejar el ordenador y seguir desde el móvil. Al abrir la app
+ * siempre empieza apagado: nada se queda encendido sin que lo pidas.
  */
-function syncAwake(): void {
-  const busy = (agents?.runningTasks().length ?? 0) > 0 || teacherTurns > 0;
-  const want = awakeEnabled() && busy;
-  if (want && awakeBlocker === null) {
-    awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
-  } else if (!want && awakeBlocker !== null) {
+function setAwake(on: boolean): void {
+  if (on && awakeBlocker === null) {
+    awakeBlocker = powerSaveBlocker.start('prevent-display-sleep');
+  } else if (!on && awakeBlocker !== null) {
     powerSaveBlocker.stop(awakeBlocker);
     awakeBlocker = null;
   }
@@ -119,7 +112,7 @@ function syncAwake(): void {
 }
 
 function awakeState(): AwakeState {
-  return { enabled: awakeEnabled(), active: awakeBlocker !== null };
+  return { active: awakeBlocker !== null && powerSaveBlocker.isStarted(awakeBlocker) };
 }
 
 /** El pid de cada CLI de alumno (con su tarea) y de tu terminal (con null). */
@@ -350,10 +343,8 @@ function registerIpc(
       };
     }
     teacherTurns += 1;
-    syncAwake();
     const turn = await owl.ask(request, current).finally(() => {
       teacherTurns -= 1;
-      syncAwake();
     });
     if (request.config.provider === 'codex') void limits?.refresh();
     const wanted = turn.answer?.remember ?? [];
@@ -572,7 +563,6 @@ function registerIpc(
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
     manager.start(request);
-    syncAwake();
   });
   handle(IPC.agentStop, (input) => manager.stop(TaskIdSchema.parse(input)));
   handle(IPC.agentAnswer, (taskId, allow, instruction) => {
@@ -615,8 +605,7 @@ function registerIpc(
   });
   handle(IPC.awakeGet, () => awakeState());
   handle(IPC.awakeSet, (input) => {
-    classroom.setSetting(AWAKE_KEY, z.boolean().parse(input) ? '1' : '0');
-    syncAwake();
+    setAwake(z.boolean().parse(input));
     return awakeState();
   });
   handle(IPC.taskDiscard, async (taskId, branch) => {
@@ -760,7 +749,6 @@ if (!app.requestSingleInstanceLock()) {
       },
       onDone: (taskId: string, result: RunResult) => {
         studentFeed.done(taskId, result);
-        syncAwake();
         // Codex apunta sus límites en su sesión al acabar cada turno.
         void limits?.refresh();
       },
