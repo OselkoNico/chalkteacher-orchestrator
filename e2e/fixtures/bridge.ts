@@ -24,6 +24,7 @@ export async function mockBridge(page: Page) {
     /** Lo que cambia en el ordenador de mentira: versión de Codex, el puerto y el reposo. */
     const system = { codex: '0.174.0', portStopped: false, awake: false };
     const awakeListeners: ((state: unknown) => void)[] = [];
+    const browserListeners: ((state: unknown) => void)[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
     // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
     const teacher: unknown[] = [];
@@ -386,6 +387,53 @@ export async function mockBridge(page: Page) {
       agentSnapshot: () => Promise.resolve({ run: 'prueba', running: [], items: [] }),
       answerAgent: () => Promise.resolve(),
       discardTask: () => Promise.resolve(),
+      // El navegador de la app: la página la pinta el proceso principal, aquí solo se apunta.
+      browser: {
+        open: (url: string) => {
+          calls.push({ browserOpen: url });
+          const state = {
+            url: /^\d+$/.test(url) ? `http://localhost:${url}/` : url,
+            title: 'Mi app',
+            loading: false,
+            canGoBack: false,
+            canGoForward: false,
+            error: null,
+          };
+          browserListeners.forEach((listener) => listener(state));
+          return Promise.resolve({ ok: true, error: null });
+        },
+        setBounds: (bounds: unknown) => {
+          (window as unknown as { __browserBounds: unknown }).__browserBounds = bounds;
+          return Promise.resolve();
+        },
+        go: () => Promise.resolve(),
+        pick: () =>
+          Promise.resolve({
+            kind: 'elemento',
+            url: 'http://localhost:5173/',
+            rect: { x: 10, y: 10, width: 120, height: 32 },
+            viewport: { width: 800, height: 600 },
+            elements: [
+              {
+                selector: 'form.login > button.primary',
+                tag: 'button',
+                text: 'Entrar',
+                html: '<button class="primary">Entrar</button>',
+              },
+            ],
+            image: null,
+          }),
+        cancelPick: () => Promise.resolve(),
+        openOutside: () => Promise.resolve(),
+        close: () => {
+          calls.push({ browserClose: true });
+          return Promise.resolve();
+        },
+        onState: (listener: (state: unknown) => void) => {
+          browserListeners.push(listener);
+          return () => undefined;
+        },
+      },
     };
   });
 }

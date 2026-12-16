@@ -732,7 +732,7 @@ test('puertos abiertos, actualizar un CLI y el botón de la taza', async ({ page
   const port = page.getByTestId('puerto-5173');
   await expect(port).toContainText(':5173');
   await expect(port).toContainText('node · tu terminal');
-  await port.getByRole('button', { name: 'Abrir' }).click();
+  await port.getByRole('button', { name: 'Abrir http://localhost:5173 en tu navegador' }).click();
   await port.getByRole('button', { name: 'Parar' }).click();
   await expect(page.getByTestId('puertos')).toContainText('Ninguno');
   expect((await calls()).slice(2)).toEqual([{ openPort: 5173 }, { stopPort: 4242 }]);
@@ -789,4 +789,57 @@ test('una automatización se prepara con el profesor y apunta su tarea cuando to
   await card.getByRole('button', { name: 'Borrar' }).click();
   await card.getByRole('button', { name: '¿Borrar? Sus tareas siguen' }).click();
   await expect(page.getByTestId('automatizaciones')).toContainText('Ninguna');
+});
+
+test('en el navegador de la app se señala un botón y se le pide el cambio al profesor', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls);
+
+  // «Abrir» en un puerto lo abre dentro de la app, al lado del chat si está dividido.
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByTestId('puerto-5173').getByRole('button', { name: 'Abrir', exact: true }).click();
+  const browser = page.getByTestId('navegador');
+  await expect(browser).toBeVisible();
+  await expect(browser.getByLabel('Dirección')).toHaveValue('http://localhost:5173/');
+  expect(await calls()).toEqual([{ browserOpen: 'http://localhost:5173/' }]);
+  // La página nativa va encima del hueco: la ventana le dice dónde.
+  const bounds = await page.evaluate(
+    () =>
+      (window as unknown as { __browserBounds: { width: number; height: number } | null })
+        .__browserBounds,
+  );
+  expect(bounds?.width).toBeGreaterThan(200);
+  expect(bounds?.height).toBeGreaterThan(200);
+
+  // Señalar: lo elegido sale con su selector, y tu petición va al profesor con dónde está.
+  await browser.getByTestId('senalar').click();
+  const selection = page.getByTestId('seleccion');
+  await expect(selection).toContainText('form.login > button.primary «Entrar»');
+  await selection.getByLabel('¿Qué quieres cambiar?').fill('Que el botón diga «Iniciar sesión»');
+  await page.screenshot({ path: 'test-results/navegador.png' });
+  await selection.getByRole('button', { name: 'Pedírselo al profesor' }).click();
+
+  // Vuelve al profesor para ver cómo prepara la ficha; el navegador queda en su botón.
+  await expect(page.getByTestId('ficha')).toContainText('lista para apuntar');
+  await expect(page.getByTestId('chat')).toContainText('Que el botón diga «Iniciar sesión»');
+  const asked = await page.evaluate(
+    () => (window as unknown as { __teacher: { prompt: string }[] }).__teacher,
+  );
+  expect(asked[0]?.prompt).toContain('Que el botón diga «Iniciar sesión»');
+  expect(asked[0]?.prompt).toContain(
+    '📍 En el navegador (http://localhost:5173/), elemento señalado:',
+  );
+  expect(asked[0]?.prompt).toContain('`form.login > button.primary` «Entrar»');
+  expect(
+    await page.evaluate(() => (window as unknown as { __browserBounds: unknown }).__browserBounds),
+  ).toBeNull();
+  // Escondido no se cierra: su botón lo trae con la misma página.
+  await page.getByTestId('abrir-navegador').click();
+  await expect(browser.getByLabel('Dirección')).toHaveValue('http://localhost:5173/');
+  await browser.getByRole('button', { name: 'Cerrar el navegador' }).click();
+  await expect(browser).toHaveCount(0);
+  expect(await calls()).toContainEqual({ browserClose: true });
 });

@@ -56,6 +56,8 @@ import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
 import { IPC } from './ipc';
 import { createTerminals, type Terminals } from './terminal';
+import { createBrowser, isBrowserContents, type BuiltInBrowser } from './browser';
+import { BrowserActionSchema, BrowserBoundsSchema } from '../src/core/browser';
 import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
 import { pendingFiles } from '../src/core/delivery';
@@ -89,6 +91,7 @@ let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
 let feed: Feed | null = null;
 let terminals: Terminals | null = null;
+let browser: BuiltInBrowser | null = null;
 
 /** Turnos del profesor en marcha: no se le cambia el CLI a mitad de turno. */
 let teacherTurns = 0;
@@ -160,6 +163,33 @@ function registerTerminals(repo: () => string | null): void {
     live.resize(TEACHER_TERMINAL, size.cols, size.rows);
   });
   handle(IPC.terminalClose, () => live.close(TEACHER_TERMINAL));
+}
+
+/**
+ * El navegador de la app, para ver tu proyecto en localhost y señalar qué
+ * cambiar. La ventana solo dice dónde va y qué dirección escribiste: la
+ * dirección se valida aquí y solo se abren las de tu ordenador.
+ */
+function registerBrowser(): void {
+  const live = createBrowser({
+    window: () => BrowserWindow.getAllWindows()[0] ?? null,
+    onState: (state) => toWindow(IPC.browserState, state),
+    words: {
+      notLocal:
+        'Solo se abren direcciones de tu ordenador (localhost). Las demás, en tu navegador.',
+      failed: (reason) => `No se ha podido abrir: ${reason}.`,
+    },
+  });
+  browser = live;
+  handle(IPC.browserOpen, (input) => live.open(z.string().max(2000).parse(input)));
+  handle(IPC.browserBounds, (input) =>
+    live.setBounds(input === null ? null : BrowserBoundsSchema.parse(input)),
+  );
+  handle(IPC.browserGo, (input) => live.go(BrowserActionSchema.parse(input)));
+  handle(IPC.browserPick, () => live.pick());
+  handle(IPC.browserCancelPick, () => live.cancelPick());
+  handle(IPC.browserOutside, () => live.openOutside());
+  handle(IPC.browserClose, () => live.close());
 }
 
 function rendererRoot(): string {
@@ -658,6 +688,8 @@ function lockDown(): void {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   app.on('web-contents-created', (_event, contents) => {
+    // El navegador de la app lleva sus propias reglas (electron/browser.ts).
+    if (isBrowserContents(contents)) return;
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event, url) => {
       if (!isOurUrl(url)) event.preventDefault();
@@ -685,6 +717,8 @@ function createWindow(): void {
     },
   });
   window.once('ready-to-show', () => window.show());
+  // Su navegador va dentro de la ventana: se cierra con ella.
+  window.on('closed', () => browser?.close());
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
@@ -769,6 +803,7 @@ if (!app.requestSingleInstanceLock()) {
       studentFeed.snapshot(manager.runningTasks(), (taskId) => studentGuard.asking(taskId)),
     );
     registerTerminals(() => classroom.getSetting('repo'));
+    registerBrowser();
     limits.start();
     void adoptLoginShellPath();
     createWindow();
@@ -824,6 +859,7 @@ if (!app.requestSingleInstanceLock()) {
     limits?.stop();
     feed?.close();
     terminals?.closeAll();
+    browser?.close();
     store?.close();
     store = null;
   });
