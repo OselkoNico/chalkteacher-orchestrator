@@ -18,6 +18,11 @@ const config: ForgeConfig = {
     icon: path.resolve('branding/Chalkteacher.icns'),
     extraResource: ['icono.png', 'icono-dormido.png'].map((file) => path.resolve('branding', file)),
     appBundleId: 'dev.oselkonico.chalkteacher',
+    // El dictado con Whisper graba el micro: macOS pide un motivo para dejarlo.
+    extendInfo: {
+      NSMicrophoneUsageDescription:
+        'Chalkteacher records your voice only while you dictate, and transcribes it on this Mac.',
+    },
     // node-pty entero fuera del asar: su `spawn-helper` hay que poder ejecutarlo.
     asar: { unpack: '**/node_modules/node-pty/**' },
   },

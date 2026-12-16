@@ -17,6 +17,52 @@ export const es = {
     dictate: 'Dictar con la voz',
     dictateHint:
       'Dictar con la voz (el dictado de macOS, en tu Mac). Si no arranca, actívalo en Ajustes del Sistema › Teclado › Dictado.',
+    dictateWhisper: 'Dictar con Whisper',
+    dictateWhisperHint:
+      'Graba tu voz y la transcribe Whisper en tu Mac. Vuelve a pulsar para terminar; Esc para descartar.',
+    stopDictation: 'Terminar y transcribir',
+    stopDictationHint: 'Terminar de grabar y transcribir (Esc descarta la grabación)',
+    recording: (time: string) =>
+      `Grabando ${time} · pulsa el micro para terminar, Esc para descartar`,
+    transcribing: 'Transcribiendo en tu Mac…',
+    micDenied:
+      'Sin permiso para el micro. Dáselo a Chalkteacher en Ajustes del Sistema › Privacidad y seguridad › Micrófono.',
+    heardNothing: 'No he oído nada. Prueba otra vez, un poco más cerca del micro.',
+    transcribeFailed: {
+      audio: () => 'La grabación no se pudo leer. Prueba otra vez.',
+      cli: () => 'Falta whisper.cpp: instálalo en Ajustes › Dictado.',
+      model: () => 'Falta el modelo de Whisper: bájalo en Ajustes › Dictado.',
+      failed: (why: string) => `No se pudo transcribir: ${why}`,
+    },
+  },
+
+  dictation: {
+    title: 'Dictado',
+    note: 'Lo que usa el botón del micro al escribir al profesor o a un alumno. Whisper local graba tu voz y la transcribe en tu Mac: no sale del ordenador, no gasta tokens y la grabación se borra en cuanto hay texto.',
+    whisper: 'Whisper local (recomendado)',
+    whisperNote: 'Graba y transcribe dentro de la app con whisper.cpp.',
+    whisperNotReady:
+      'Prepáralo con los dos pasos de abajo. Mientras tanto, el micro usa el dictado del Mac.',
+    mac: 'Dictado del Mac',
+    macNote: 'El de macOS (pulsar dos veces Fn). La app no ve el audio.',
+    stepCli: 'Instalar whisper.cpp',
+    found: (path: string) => `listo (${path})`,
+    install: 'Instalar con Homebrew',
+    installing: 'Instalando con Homebrew… puede tardar unos minutos.',
+    installManual: 'Instala Homebrew (brew.sh) y vuelve, o ejecuta «brew install whisper-cpp».',
+    stepModel: 'Bajar un modelo (una sola vez)',
+    modelHint: {
+      'large-v3-turbo-q5_0': 'el mejor para tu Mac',
+      small: 'buena calidad, algo más lento',
+      base: 'el más ligero, menos preciso',
+    },
+    download: 'Bajar',
+    downloading: 'bajando…',
+    cancel: 'Cancelar',
+    removeModel: 'Borrar',
+    language: 'Idioma de lo que dictas',
+    languages: { auto: 'Detectar solo', es: 'Español', en: 'Inglés' },
+    failed: (why: string) => `Algo falló: ${why}`,
   },
 
   greeting: {
@@ -93,7 +139,7 @@ export const es = {
     pausedChip: 'Clase en pausa · ▶ Reanudar',
     runningChip: 'Clase en marcha · ⏸ Pausar',
     settingsHint:
-      'Ajustes de la escuela: límites de uso, consumo de los alumnos, idioma y tu editor',
+      'Ajustes de la escuela: límites de uso, consumo de los alumnos, idioma, dictado y tu editor',
     settings: '⚙ Ajustes',
   },
 
@@ -720,7 +766,7 @@ export const es = {
     schoolSettings: 'Ajustes de la escuela',
     principal: 'Eres el director de la escuela',
     pickStudentsMeta: 'Qué animales salen y en qué orden, por IA',
-    schoolMeta: 'Límites, consumo, niveles, idioma y tu editor, para todos los proyectos',
+    schoolMeta: 'Límites, consumo, niveles, idioma, dictado y tu editor, para todos los proyectos',
     noBranch: 'sin rama',
     backTo: (path: string) => `Volver a ${path}`,
     hidePanel: 'Ocultar proyecto',

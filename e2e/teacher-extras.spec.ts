@@ -72,6 +72,55 @@ test.describe('en un Mac', () => {
     await expect(page.getByLabel('Mensaje para el profesor')).toBeFocused();
     expect(await pushed(page)).toContainEqual({ dictation: true });
   });
+
+  test('con Whisper listo, el micro graba y escribe lo transcrito en la caja', async ({ page }) => {
+    await mockBridge(page);
+    await page.addInitScript(() => localStorage.setItem('dictado', 'whisper'));
+    await page.goto('/');
+    const box = page.getByLabel('Mensaje para el profesor');
+    await box.fill('Profe,');
+    await page.getByRole('button', { name: 'Dictar con Whisper' }).click();
+    await expect(page.getByText(/Grabando 0:0/)).toBeVisible();
+    await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Terminar y transcribir' }).click();
+    await expect(box).toHaveValue('Profe, revisa la tarea tres');
+    expect(await pushed(page)).toContainEqual({ transcribe: true });
+  });
+
+  test('Esc descarta la grabación sin transcribir', async ({ page }) => {
+    await mockBridge(page);
+    await page.addInitScript(() => localStorage.setItem('dictado', 'whisper'));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Dictar con Whisper' }).click();
+    await expect(page.getByText(/Grabando/)).toBeVisible();
+    await page.getByLabel('Mensaje para el profesor').press('Escape');
+    await expect(page.getByRole('button', { name: 'Dictar con Whisper' })).toBeVisible();
+    expect(await pushed(page)).not.toContainEqual({ transcribe: true });
+  });
+});
+
+test('en Ajustes se prepara Whisper: instalar whisper.cpp, bajar el modelo y elegir el dictado', async ({
+  page,
+}) => {
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  const dictation = page.getByTestId('ajustes-dictado');
+  await expect(dictation.getByRole('radio', { name: /Whisper local/ })).toBeDisabled();
+  await dictation.getByRole('button', { name: 'Instalar con Homebrew' }).click();
+  await dictation.getByRole('button', { name: 'Bajar' }).first().click();
+  expect(await pushed(page)).toEqual(
+    expect.arrayContaining([{ installWhisper: true }, { downloadWhisper: 'large-v3-turbo-q5_0' }]),
+  );
+
+  await page.evaluate(() => localStorage.setItem('dictado', 'whisper'));
+  await page.reload();
+  await page.getByTestId('abrir-ajustes-escuela').click();
+  await expect(dictation.getByRole('radio', { name: /Whisper local/ })).toBeChecked();
+  await dictation.getByLabel('Idioma de lo que dictas').selectOption('es');
+  expect(await pushed(page)).toContainEqual({
+    saveDictation: { engine: null, language: 'es', model: 'large-v3-turbo-q5_0' },
+  });
 });
 
 test('sin Mac no hay botón de dictado', async ({ page }) => {

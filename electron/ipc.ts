@@ -23,6 +23,12 @@ import type { ClassroomState, FileChange } from '../src/core/types';
 import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
 import type { ChatSession } from '../src/core/history';
+import type {
+  DictationSettings,
+  DictationStatus,
+  TranscribeResult,
+  WhisperModelId,
+} from '../src/core/dictation';
 import type { Skill } from '../src/core/skills';
 import type { BrowserAction, BrowserBounds, BrowserState, Selection } from '../src/core/browser';
 
@@ -72,6 +78,15 @@ export const IPC = {
   principalGet: 'director:obtener',
   principalSet: 'director:guardar',
   dictationStart: 'dictado:empezar',
+  dictationStatus: 'dictado:estado',
+  dictationSave: 'dictado:guardar',
+  dictationDownload: 'dictado:bajar',
+  dictationCancel: 'dictado:cancelar',
+  dictationRemove: 'dictado:borrar',
+  dictationInstall: 'dictado:instalar',
+  dictationMic: 'dictado:micro',
+  dictationTranscribe: 'dictado:transcribir',
+  dictationChanged: 'dictado:cambio',
   historyList: 'historial:lista',
   historyGet: 'historial:abrir',
   historySave: 'historial:guardar',
@@ -258,6 +273,20 @@ export interface DesktopBridge {
    * macOS, en tu Mac y sin enviar tu voz a la app). false: aquí no hay.
    */
   startDictation(): Promise<boolean>;
+  /** Qué dictado hay: motor elegido, whisper.cpp, modelos bajados, descarga en curso. */
+  dictationStatus(): Promise<DictationStatus>;
+  saveDictation(settings: DictationSettings): Promise<DictationStatus>;
+  /** Baja un modelo de Whisper (una vez). El progreso llega por onDictation. */
+  downloadWhisperModel(model: WhisperModelId): Promise<DictationStatus>;
+  cancelWhisperDownload(): Promise<void>;
+  removeWhisperModel(model: WhisperModelId): Promise<DictationStatus>;
+  /** `brew install whisper-cpp`. Termina en segundo plano; avisa por onDictation. */
+  installWhisper(): Promise<DictationStatus>;
+  /** Pide a macOS permiso para el micro (la primera vez sale su ventana). */
+  microphoneAccess(): Promise<boolean>;
+  /** Transcribe en tu Mac un WAV de 16 kHz mono grabado por la ventana. */
+  transcribe(wav: Uint8Array): Promise<TranscribeResult>;
+  onDictation(listener: (status: DictationStatus) => void): () => void;
   /** Las conversaciones guardadas de este proyecto, la más reciente primero. */
   listConversations(): Promise<unknown>;
   /** Una conversación guardada, con sus mensajes (null si ya no está). */

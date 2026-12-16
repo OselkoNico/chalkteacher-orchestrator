@@ -185,6 +185,13 @@ What it is and isn't:
 - The teacher receives **text, not the image**: an image costs far more tokens, and the selector and HTML are enough to find the code. The screenshot is only for you, to check you pointed at the right thing; it isn't saved.
 - Typing `5173` or `:3000/settings` in the address bar is enough.
 
+### Voice dictation
+
+The mic button next to **Send** dictates into any chat box (the teacher's or a student's). Pick the engine in School settings › Dictation:
+
+- **Local Whisper** (recommended). Click the mic, talk, click again: the app records and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) transcribes on your Mac, then the text goes where your cursor was. Escape discards the recording. Nothing leaves the computer, it spends no tokens and the recording is deleted as soon as there is text. Setup, once, from Settings: **Install with Homebrew** (`brew install whisper-cpp`) and **Download** a model (`large-v3-turbo-q5_0`, 547 MiB, checked against its SHA-1). See `docs/adr/0005`.
+- **Mac dictation**: the macOS one, as if you pressed Fn twice. Used until Whisper is ready.
+
 ### Trying it on your Mac
 
 ```bash
@@ -274,6 +281,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 6. ~~**Automations and cron.**~~ PR 40.
 7. ~~**Built-in browser with area selection.**~~ PR 41.
 8. ~~**Progressively loaded skills**, teacher context compression, personality in Settings, voice dictation, greeting the "principal" on launch and connecting a GitHub repository.~~ PR 42.
+9. ~~**Built-in dictation with local Whisper**, so the mic doesn't depend on macOS dictation.~~ Branch `feature/local-dictation`.
 
 Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 

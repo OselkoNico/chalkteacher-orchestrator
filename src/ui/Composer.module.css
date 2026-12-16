@@ -99,3 +99,28 @@
 .mic + .send {
   margin-left: 0;
 }
+
+/* Grabando con Whisper: el micro se pone rojo y late. */
+.mic[data-phase='recording'] {
+  color: #ffb4a8;
+  border-color: #ff8a7a;
+  background: rgb(255 138 122 / 14%);
+  animation: latido 1.2s ease-in-out infinite;
+}
+
+.mic[data-phase='transcribing'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+@keyframes latido {
+  50% {
+    box-shadow: 0 0 0 5px rgb(255 138 122 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic[data-phase='recording'] {
+    animation: none;
+  }
+}

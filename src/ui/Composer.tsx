@@ -1,12 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './Composer.module.css';
 import { t } from '../i18n';
 import { desktopBridge } from '../desktop';
+import { insertDictation, MAX_RECORDING_SECONDS } from '../core/dictation';
+import { startRecording, type Recording } from '../recorder';
+import { useDictation } from '../useDictation';
 
-/** El dictado es el de macOS: el botón solo sale en la app de escritorio del Mac. */
-function canDictate(): boolean {
+/** Sin saber aún qué dictado hay: el de macOS, solo en la app de escritorio del Mac. */
+function macFallback(): boolean {
   return desktopBridge() !== undefined && /Mac/.test(navigator.userAgent);
 }
+
+type Phase = 'idle' | 'recording' | 'transcribing';
 
 interface Props {
   label: string;
@@ -20,10 +25,99 @@ interface Props {
 export function Composer({ label, placeholder, onSend, children }: Props) {
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
-  const [dictation] = useState(canDictate);
+  const { status } = useDictation();
+  const [fallback] = useState(macFallback);
+  const engine = status ? status.engine : fallback ? 'mac' : null;
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [seconds, setSeconds] = useState(0);
+  const [problem, setProblem] = useState<string | null>(null);
+  const recording = useRef<Recording | null>(null);
+  /** Dónde estaba el cursor al empezar a grabar: ahí va lo dictado. */
+  const cursor = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
-  /** El dictado escribe donde está el foco: primero la caja, luego que empiece. */
+  // Al cerrar la caja con el micro abierto, se suelta el micro.
+  useEffect(() => () => recording.current?.cancel(), []);
+
+  // El contador mientras grabas; a los 5 minutos para solo.
+  useEffect(() => {
+    if (phase !== 'recording') return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      setSeconds(elapsed);
+      if (elapsed >= MAX_RECORDING_SECONDS) void finish();
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  async function begin() {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    setProblem(null);
+    const element = box.current;
+    cursor.current = {
+      start: element?.selectionStart ?? text.length,
+      end: element?.selectionEnd ?? text.length,
+    };
+    try {
+      if (!(await bridge.microphoneAccess())) {
+        setProblem(t.composer.micDenied);
+        return;
+      }
+      recording.current = await startRecording();
+      setSeconds(0);
+      setPhase('recording');
+    } catch {
+      setProblem(t.composer.micDenied);
+    }
+  }
+
+  async function finish() {
+    const current = recording.current;
+    const bridge = desktopBridge();
+    if (!current || !bridge) return;
+    recording.current = null;
+    setPhase('transcribing');
+    try {
+      const result = await bridge.transcribe(await current.stop());
+      if (!result.ok) {
+        setProblem(t.composer.transcribeFailed[result.reason](result.detail ?? ''));
+        return;
+      }
+      const dictated = result.text;
+      if (!dictated) {
+        setProblem(t.composer.heardNothing);
+        return;
+      }
+      setText((before) => {
+        const { start, end } = cursor.current;
+        const next = insertDictation(before, dictated, start, end);
+        window.requestAnimationFrame(() => {
+          box.current?.focus();
+          box.current?.setSelectionRange(next.cursor, next.cursor);
+        });
+        return next.text;
+      });
+    } catch {
+      setProblem(t.composer.micDenied);
+    } finally {
+      setPhase('idle');
+    }
+  }
+
+  function cancel() {
+    recording.current?.cancel();
+    recording.current = null;
+    setPhase('idle');
+  }
+
+  /** El dictado del Mac escribe donde está el foco: primero la caja, luego que empiece. */
   function dictate() {
+    if (engine === 'whisper') {
+      if (phase === 'idle') void begin();
+      else if (phase === 'recording') void finish();
+      return;
+    }
     box.current?.focus();
     void desktopBridge()
       ?.startDictation()
@@ -50,17 +144,41 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           maxLength={2000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) submit(e);
+            if (e.key === 'Escape' && phase === 'recording') {
+              e.preventDefault();
+              cancel();
+            } else if (e.key === 'Enter' && !e.shiftKey) submit(e);
           }}
         />
         <div className={styles.tools}>
-          <span className={styles.hint}>{t.composer.hint}</span>
-          {dictation && (
+          <span className={styles.hint} role={problem ? 'alert' : undefined}>
+            {phase === 'recording'
+              ? t.composer.recording(formatSeconds(seconds))
+              : phase === 'transcribing'
+                ? t.composer.transcribing
+                : (problem ?? t.composer.hint)}
+          </span>
+          {engine && (
             <button
               type="button"
               className={styles.mic}
-              aria-label={t.composer.dictate}
-              title={t.composer.dictateHint}
+              data-phase={phase}
+              aria-label={
+                phase === 'recording'
+                  ? t.composer.stopDictation
+                  : engine === 'whisper'
+                    ? t.composer.dictateWhisper
+                    : t.composer.dictate
+              }
+              aria-pressed={engine === 'whisper' ? phase === 'recording' : undefined}
+              title={
+                phase === 'recording'
+                  ? t.composer.stopDictationHint
+                  : engine === 'whisper'
+                    ? t.composer.dictateWhisperHint
+                    : t.composer.dictateHint
+              }
+              disabled={phase === 'transcribing'}
               onClick={dictate}
             >
               <svg
@@ -98,4 +216,8 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
       </form>
     </div>
   );
+}
+
+function formatSeconds(total: number): string {
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
