@@ -3,12 +3,12 @@ import {
   EFFORT_WORDS,
   LEVEL_WORDS,
   LEVELS,
-  MODEL_HINTS,
   ModelNameSchema,
   withLevel,
   type LevelTable,
 } from '../core/levels';
 import type { CliStatus, RealProvider } from '../core/live';
+import { modelLabel, type ModelOption, type TeacherModels } from '../core/teacherBrain';
 import { EffortSchema, type Budget, type Effort, type Provider } from '../core/types';
 import styles from './LevelSettings.module.css';
 import { t } from '../i18n';
@@ -21,13 +21,18 @@ interface Props {
   providers: { id: RealProvider; provider: Provider | undefined }[];
   /** Para decir qué modelo es «el de tu CLI». */
   clis: CliStatus | null;
+  /** Todos los modelos que ofrece cada CLI (los mismos que el selector del profesor). */
+  models: TeacherModels;
 }
+
+/** El valor del desplegable que abre la casilla para escribir otro nombre. */
+const OTHER = '__otro__';
 
 /**
  * La tabla de niveles: el profesor solo elige el nivel de cada tarea y aquí
  * decides qué modelo y qué esfuerzo usa cada IA en cada nivel.
  */
-export function LevelSettings({ levels, onChange, providers, clis }: Props) {
+export function LevelSettings({ levels, onChange, providers, clis, models }: Props) {
   return (
     <div className={styles.grid} data-testid="niveles">
       {providers.map(({ id, provider }) => (
@@ -47,23 +52,17 @@ export function LevelSettings({ levels, onChange, providers, clis }: Props) {
             <tbody>
               {LEVELS.map((level) => (
                 <LevelRow
-                  key={`${level}-${levels[id][level].model ?? ''}`}
+                  key={`${level}-${levels[id][level].model ?? ''}-${models[id].length}`}
                   provider={id}
                   level={level}
                   levels={levels}
                   onChange={onChange}
                   cliModel={clis?.[id].model ?? null}
+                  options={models[id]}
                 />
               ))}
             </tbody>
           </table>
-          <datalist id={`modelos-${id}`}>
-            {[...new Set([...(clis?.[id].model ? [clis[id].model] : []), ...MODEL_HINTS[id]])].map(
-              (model) => (
-                <option key={model} value={model} />
-              ),
-            )}
-          </datalist>
         </div>
       ))}
     </div>
@@ -76,16 +75,31 @@ function LevelRow({
   levels,
   onChange,
   cliModel,
+  options,
 }: {
   provider: RealProvider;
   level: Budget;
   levels: LevelTable;
   onChange: (table: LevelTable) => void;
   cliModel: string | null;
+  options: ModelOption[];
 }) {
   const plan = levels[provider][level];
+  const known = plan.model === null || options.some((option) => option.value === plan.model);
+  /** Escribiendo un nombre que no está en la lista (o uno guardado que ya no sale en ella). */
+  const [typing, setTyping] = useState(!known);
   const [draft, setDraft] = useState(plan.model ?? '');
   const [error, setError] = useState(false);
+
+  const choose = (value: string) => {
+    if (value === OTHER) {
+      setDraft(plan.model ?? '');
+      setTyping(true);
+      return;
+    }
+    const model = value === '' ? null : value;
+    if (model !== plan.model) onChange(withLevel(levels, provider, level, { model }));
+  };
 
   /** Vacío: el modelo de tu CLI. Si no es un nombre válido, no se guarda. */
   const commit = () => {
@@ -105,21 +119,57 @@ function LevelRow({
     <tr>
       <td>{LEVEL_WORDS[level]}</td>
       <td>
-        <input
-          className={error ? `${styles.model} ${styles.invalid}` : styles.model}
-          aria-label={s.modelLabel(provider, level)}
-          aria-invalid={error}
-          data-testid={`nivel-${provider}-${level}-modelo`}
-          list={`modelos-${provider}`}
-          value={draft}
-          placeholder={s.cliModel(cliModel)}
-          spellCheck={false}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit();
-          }}
-        />
+        {typing ? (
+          <div className={styles.typing}>
+            <input
+              className={error ? `${styles.model} ${styles.invalid}` : styles.model}
+              aria-label={s.modelLabel(provider, level)}
+              aria-invalid={error}
+              data-testid={`nivel-${provider}-${level}-modelo`}
+              value={draft}
+              placeholder={s.cliModel(cliModel)}
+              spellCheck={false}
+              autoFocus={known}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={commit}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commit();
+              }}
+            />
+            {options.length > 0 && (
+              <button
+                type="button"
+                className={styles.back}
+                data-testid={`nivel-${provider}-${level}-lista`}
+                onClick={() => {
+                  setError(false);
+                  setTyping(false);
+                  if (plan.model !== null && !options.some((o) => o.value === plan.model))
+                    onChange(withLevel(levels, provider, level, { model: null }));
+                }}
+              >
+                {s.backToList}
+              </button>
+            )}
+          </div>
+        ) : (
+          <select
+            className={styles.model}
+            aria-label={s.modelLabel(provider, level)}
+            data-testid={`nivel-${provider}-${level}-modelo`}
+            value={plan.model ?? ''}
+            onChange={(event) => choose(event.target.value)}
+          >
+            <option value="">{s.cliModel(cliModel)}</option>
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {modelLabel(option)}
+                {option.label !== option.value ? ` · ${option.value}` : ''}
+              </option>
+            ))}
+            <option value={OTHER}>{s.otherModel}</option>
+          </select>
+        )}
         {error && <small className={styles.error}>{s.invalidModel}</small>}
       </td>
       <td>

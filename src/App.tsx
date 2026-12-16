@@ -368,6 +368,7 @@ function Classroom() {
                   levels={classroom.real.levels}
                   onChangeLevels={classroom.real.saveLevels}
                   onCliUpdated={classroom.real.refreshClis}
+                  models={teacher.models}
                 />
               ) : picking ? (
                 <StudentPicker state={state} onChange={classroom.setStudentOrder} />

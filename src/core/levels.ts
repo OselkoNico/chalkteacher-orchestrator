@@ -62,12 +62,6 @@ export const DEFAULT_LEVELS: LevelTable = {
   claude: structuredClone(DEFAULT_ROW),
 };
 
-/** Modelos que conoce cada CLI por su alias, para sugerirlos al escribir. */
-export const MODEL_HINTS: Record<RealProvider, readonly string[]> = {
-  codex: [],
-  claude: ['haiku', 'sonnet', 'opus'],
-};
-
 /** Lee la tabla guardada; si falta o está mal, la de serie (nunca rompe el arranque). */
 export function parseLevels(raw: string | null): LevelTable {
   if (!raw) return structuredClone(DEFAULT_LEVELS);

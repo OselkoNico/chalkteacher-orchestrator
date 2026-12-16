@@ -270,6 +270,8 @@ export const en: Strings = {
     effort: 'Effort',
     modelLabel: (provider: string, level: string) => `${provider} model at ${level} level`,
     cliModel: (model: string | null) => (model ? `your CLI's (${model})` : "your CLI's"),
+    otherModel: 'Other… (type the name)',
+    backToList: 'List',
     invalidModel: 'No spaces or quotes',
     effortLabel: (provider: string, level: string) => `${provider} effort at ${level} level`,
   },

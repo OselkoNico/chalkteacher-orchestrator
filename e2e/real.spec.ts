@@ -555,7 +555,19 @@ test('la tabla de niveles de Ajustes decide el modelo y el esfuerzo de cada tare
   const levels = page.getByTestId('niveles-codex');
   await expect(levels).toContainText('Medio');
 
-  // Un nombre con espacios no se guarda.
+  // El desplegable ofrece todos los modelos de la IA, no solo el de tu CLI.
+  const high = page.getByTestId('nivel-codex-alto-modelo');
+  await expect(high.locator('option')).toHaveText([
+    'el de tu CLI (gpt-6.2-sol)',
+    'GPT-6.2-Sol · gpt-6.2-sol',
+    'GPT-6.2-Astra · gpt-6.2-astra',
+    'Otro… (escribir el nombre)',
+  ]);
+  await high.selectOption('gpt-6.2-astra');
+  await expect(page.getByTestId('nivel-codex-alto-modelo')).toHaveValue('gpt-6.2-astra');
+
+  // «Otro…» deja escribir un nombre que no está en la lista; con espacios no se guarda.
+  await page.getByTestId('nivel-codex-medio-modelo').selectOption('__otro__');
   const model = page.getByTestId('nivel-codex-medio-modelo');
   await model.fill('gpt 6');
   await model.press('Enter');
@@ -577,6 +589,11 @@ test('la tabla de niveles de Ajustes decide el modelo y el esfuerzo de cada tare
   // Y se queda guardada para la próxima vez.
   await page.getByTestId('abrir-ajustes-escuela').click();
   await expect(page.getByTestId('nivel-codex-medio-modelo')).toHaveValue('gpt-6.2-mini');
+  await expect(page.getByTestId('nivel-codex-alto-modelo')).toHaveValue('gpt-6.2-astra');
+
+  // «Lista» vuelve al desplegable y deja el modelo de tu CLI.
+  await page.getByTestId('nivel-codex-medio-lista').click();
+  await expect(page.getByTestId('nivel-codex-medio-modelo')).toHaveValue('');
 });
 
 test('el idioma se cambia a inglés en Ajustes de la escuela y se recuerda', async ({ page }) => {

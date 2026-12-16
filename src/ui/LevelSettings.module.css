@@ -83,3 +83,23 @@
   font-size: 11px;
   color: var(--tiza-rosa);
 }
+
+/* Escribiendo otro nombre: la casilla y, al lado, volver a la lista. */
+.typing {
+  display: flex;
+  gap: 6px;
+}
+
+.back {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--texto-tenue);
+}
+
+.back:hover {
+  color: var(--texto-suave);
+}
