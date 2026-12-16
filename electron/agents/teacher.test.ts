@@ -81,7 +81,12 @@ describe('profesor real en el proceso principal', () => {
       skills: () => {
         scans += 1;
         return Promise.resolve([
-          { name: 'deploy', description: 'Deploy the app', path: '.claude/skills/deploy/SKILL.md' },
+          {
+            name: 'deploy',
+            description: 'Deploy the app',
+            path: '.claude/skills/deploy/SKILL.md',
+            committed: true,
+          },
         ]);
       },
       run: (options) => {

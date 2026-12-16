@@ -292,6 +292,7 @@ function SkillList() {
             <li key={skill.path}>
               <strong>{skill.name}</strong> <span>{skill.description}</span>
               <code>{skill.path}</code>
+              {!skill.committed && <em className={styles.uncommitted}>{s.skillUncommitted}</em>}
             </li>
           ))}
         </ul>

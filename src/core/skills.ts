@@ -23,6 +23,11 @@ export const SkillSchema = z.object({
   description: z.string().max(SKILL_DESCRIPTION_MAX),
   /** Ruta relativa a la raíz del repositorio, con barras normales. */
   path: z.string().min(1).max(300),
+  /**
+   * Está en un commit. Las tareas trabajan en su propia carpeta, creada desde
+   * el último commit: una skill sin commit no les llega.
+   */
+  committed: z.boolean().default(true),
 });
 export type Skill = z.infer<typeof SkillSchema>;
 export const SkillListSchema = z.array(SkillSchema).max(MAX_SKILLS);
@@ -69,7 +74,9 @@ export function uniqueSkills(skills: readonly Skill[]): Skill[] {
 }
 
 /** La lista que va en las instrucciones del profesor. Vacía si no hay skills. */
-export function skillsIndex(skills: readonly Skill[]): string[] {
+export function skillsIndex(all: readonly Skill[]): string[] {
+  // Solo las que están en un commit: las demás no existen en la carpeta de la tarea.
+  const skills = all.filter((s) => s.committed);
   if (skills.length === 0) return [];
   return [
     '',

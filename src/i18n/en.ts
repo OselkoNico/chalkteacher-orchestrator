@@ -539,6 +539,8 @@ export const en: Strings = {
     personalityNote:
       'It only changes how they talk to you, not how they prepare task cards. Changing it restarts the conversation; memory stays.',
     skills: 'Project skills',
+    skillUncommitted:
+      "Not committed: the teacher won't use it until you commit it, because tasks work from the last commit.",
     skillsNote:
       "The folders with a SKILL.md in the repository's .claude/skills and .agents/skills. The teacher only sees their summary and reads one in full when the task needs it, so no tokens go to the rest.",
     noSkills:

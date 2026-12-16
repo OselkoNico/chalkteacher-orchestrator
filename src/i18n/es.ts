@@ -536,6 +536,8 @@ export const es = {
     personalityNote:
       'Solo cambia cómo te habla, no cómo prepara las fichas. Cambiarla empieza la conversación de nuevo; la memoria se queda.',
     skills: 'Skills del proyecto',
+    skillUncommitted:
+      'Sin commit: el profesor no la usará hasta que la confirmes, porque las tareas trabajan desde el último commit.',
     skillsNote:
       'Las carpetas con SKILL.md de .claude/skills y .agents/skills del repositorio. El profesor solo ve su resumen y lee una entera cuando la tarea la necesita, así no gasta tokens en las demás.',
     noSkills:

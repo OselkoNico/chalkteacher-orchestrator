@@ -39,8 +39,12 @@ describe('skills que se cargan poco a poco', () => {
       name: `s${String(i).padStart(2, '0')}`,
       description: 'd',
       path: `p${i}`,
+      committed: true,
     }));
-    const list = uniqueSkills([{ name: 'S00', description: 'first', path: 'first' }, ...many]);
+    const list = uniqueSkills([
+      { name: 'S00', description: 'first', path: 'first', committed: true },
+      ...many,
+    ]);
     expect(list).toHaveLength(MAX_SKILLS);
     expect(list[0]?.path).toBe('first');
   });
@@ -49,11 +53,21 @@ describe('skills que se cargan poco a poco', () => {
     expect(skillsIndex([])).toEqual([]);
     const prompt = teacherSystemPrompt('Búho', undefined, {
       skills: [
-        { name: 'release-notes', description: 'Release notes', path: '.claude/skills/r/SKILL.md' },
+        {
+          name: 'release-notes',
+          description: 'Release notes',
+          path: '.claude/skills/r/SKILL.md',
+          committed: true,
+        },
       ],
     });
     expect(prompt).toContain('- release-notes: Release notes (.claude/skills/r/SKILL.md)');
     expect(prompt).toContain('solo cuando la tarea la necesite');
     expect(teacherSystemPrompt('Búho')).not.toContain('<skills>');
+    // Sin commit no llega a la carpeta de la tarea: el profesor no la ve.
+    const uncommitted = teacherSystemPrompt('Búho', undefined, {
+      skills: [{ name: 'draft', description: 'd', path: 'p', committed: false }],
+    });
+    expect(uncommitted).not.toContain('<skills>');
   });
 });
