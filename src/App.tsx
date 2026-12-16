@@ -6,7 +6,7 @@ import type { Teacher } from './useTeacher';
 import { AgentList, type View } from './ui/AgentList';
 import { TeacherChat } from './ui/TeacherChat';
 import { TeacherSettings } from './ui/TeacherSettings';
-import { StudentTranscript } from './ui/StudentTranscript';
+import { StudentTranscript, studentWorker, teacherWorker } from './ui/StudentTranscript';
 import { Blackboard } from './ui/Blackboard';
 import { ProjectPanel } from './ui/ProjectPanel';
 import { TopBar } from './ui/TopBar';
@@ -31,6 +31,7 @@ import {
 import { t } from './i18n';
 import { MAX_TEACHERS, teacherCount } from './core/classrooms';
 import { studentName } from './core/avatars';
+import { teacherStatus, teacherTask } from './core/engine';
 
 const s = t.app;
 
@@ -70,6 +71,11 @@ function Classroom() {
   };
   const { limits } = classroom;
   const [view, setView] = useState<View>('profesor');
+  /**
+   * En la vista del profesor, su chat (lo principal) o lo que hace en vivo
+   * cuando se pone él mismo con una tarea, como la sesión de un alumno.
+   */
+  const [teacherWork, setTeacherWork] = useState(false);
   const [showPanel, setShowPanel] = useState(true);
   /** La revisión que hay que enseñar; cambia en cada clic aunque sea la misma tarea. */
   const [focus, setFocus] = useState<{ taskId: string; at: number } | null>(null);
@@ -106,6 +112,8 @@ function Classroom() {
 
   function select(next: View) {
     setView(next);
+    // Al pulsar su recuadro se vuelve a su chat.
+    setTeacherWork(false);
     if (!split) setSideVisible(false);
   }
 
@@ -163,6 +171,13 @@ function Classroom() {
   const showMain = !showSide || split;
   const fileChip = file !== null && !showFile && !onBoard;
   const browserChip = !showBrowser && !noPanelView;
+  /** Las tareas que el profesor ha hecho él mismo: con alguna, se puede ver su trabajo. */
+  const teacherView = current === 'profesor' && teacher.config !== null;
+  const teacherHasWork = state.tasks.some((t) => t.teacher !== null);
+  const workToggle = teacherView && teacherHasWork;
+  const showTeacherWork = workToggle && teacherWork;
+  const ownTask = teacherTask(state);
+  const teacherBusy = teacherStatus(state);
 
   return (
     <div className={styles.app}>
@@ -248,12 +263,42 @@ function Classroom() {
                           ].join(' · ')
                         : onBoard
                           ? BOARD_TITLES[boardView].meta
-                          : teacherMeta(teacher, classroom.real.repo)}
+                          : showTeacherWork
+                            ? [
+                                teacherMeta(teacher, classroom.real.repo),
+                                ownTask?.branch ?? s.noBranch,
+                              ].join(' · ')
+                            : teacherMeta(teacher, classroom.real.repo)}
               </span>
+              {workToggle && (
+                <div className={styles.workToggle} role="group" aria-label={s.teacherViews}>
+                  <button
+                    type="button"
+                    aria-pressed={!showTeacherWork}
+                    onClick={() => setTeacherWork(false)}
+                  >
+                    {s.teacherChatTab}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={showTeacherWork}
+                    title={s.teacherWorkHint}
+                    onClick={() => setTeacherWork(true)}
+                    data-testid="trabajo-profesor"
+                  >
+                    {teacherBusy && (
+                      <i className={styles.workDot} data-status={teacherBusy} aria-hidden="true" />
+                    )}
+                    {s.teacherWorkTab}
+                  </button>
+                </div>
+              )}
               {file && fileChip && (
                 <button
                   type="button"
-                  className={styles.fileChip}
+                  className={
+                    workToggle ? `${styles.fileChip} ${styles.afterChip}` : styles.fileChip
+                  }
                   onClick={() => {
                     setSide('archivo');
                     setSideVisible(true);
@@ -276,7 +321,11 @@ function Classroom() {
               {browserChip && (
                 <button
                   type="button"
-                  className={fileChip ? `${styles.fileChip} ${styles.afterChip}` : styles.fileChip}
+                  className={
+                    fileChip || workToggle
+                      ? `${styles.fileChip} ${styles.afterChip}`
+                      : styles.fileChip
+                  }
                   onClick={() => openBrowser(null)}
                   title={browser ? t.browser.backTo : t.browser.openHint}
                   data-testid="abrir-navegador"
@@ -298,7 +347,7 @@ function Classroom() {
                 <button
                   type="button"
                   className={
-                    fileChip || browserChip
+                    fileChip || browserChip || workToggle
                       ? `${styles.panelToggle} ${styles.afterChip}`
                       : styles.panelToggle
                   }
@@ -375,7 +424,7 @@ function Classroom() {
               ) : student ? (
                 <StudentTranscript
                   state={state}
-                  agent={student}
+                  agent={studentWorker(student)}
                   real={classroom.real}
                   onAnswerPermission={classroom.answerPermission}
                   onResume={classroom.resumeInterrupted}
@@ -384,38 +433,53 @@ function Classroom() {
               ) : onBoard ? (
                 <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
               ) : (
-                <TeacherChat
-                  chat={classroom.chat}
-                  history={classroom.history}
-                  onSend={classroom.sendToTeacher}
-                  notices={{
-                    state,
-                    onAnswerPermission: classroom.answerPermission,
-                    // Desde el chat se abre Revisar a la derecha sin dejar al profesor.
-                    onReview: (taskId: string) => {
-                      setShowPanel(true);
-                      setFocus({ taskId, at: Date.now() });
-                    },
-                    onRetry: classroom.activateIdea,
-                    onDiscard: classroom.discard,
-                    onResume: classroom.resumeInterrupted,
-                    onAbandon: classroom.abandonInterrupted,
-                    onAskTeacher:
-                      teacher.available && teacher.config
-                        ? (taskId: string) => classroom.sendToTeacher(s.askTeacher(taskId))
-                        : undefined,
-                  }}
-                  teacher={teacher}
-                  who={(ficha: Ficha) => fichaWho(state, ficha)}
-                  plan={(ficha: Ficha) =>
-                    fichaPlan(
-                      state,
-                      ficha,
-                      classroom.real.levels,
-                      (id) => classroom.real.clis?.[id].model ?? null,
-                    )
-                  }
-                />
+                <>
+                  {showTeacherWork && teacher.config && (
+                    <StudentTranscript
+                      state={state}
+                      agent={teacherWorker(state, teacher.config, teacherTitle(teacher.config))}
+                      real={classroom.real}
+                      onAnswerPermission={classroom.answerPermission}
+                      onResume={classroom.resumeInterrupted}
+                      onAbandon={classroom.abandonInterrupted}
+                    />
+                  )}
+                  {/* Escondido, no desmontado: lo que llevas escrito sigue ahí al volver. */}
+                  <div className={showTeacherWork ? styles.hiddenPane : styles.contents}>
+                    <TeacherChat
+                      chat={classroom.chat}
+                      history={classroom.history}
+                      onSend={classroom.sendToTeacher}
+                      notices={{
+                        state,
+                        onAnswerPermission: classroom.answerPermission,
+                        // Desde el chat se abre Revisar a la derecha sin dejar al profesor.
+                        onReview: (taskId: string) => {
+                          setShowPanel(true);
+                          setFocus({ taskId, at: Date.now() });
+                        },
+                        onRetry: classroom.activateIdea,
+                        onDiscard: classroom.discard,
+                        onResume: classroom.resumeInterrupted,
+                        onAbandon: classroom.abandonInterrupted,
+                        onAskTeacher:
+                          teacher.available && teacher.config
+                            ? (taskId: string) => classroom.sendToTeacher(s.askTeacher(taskId))
+                            : undefined,
+                      }}
+                      teacher={teacher}
+                      who={(ficha: Ficha) => fichaWho(state, ficha)}
+                      plan={(ficha: Ficha) =>
+                        fichaPlan(
+                          state,
+                          ficha,
+                          classroom.real.levels,
+                          (id) => classroom.real.clis?.[id].model ?? null,
+                        )
+                      }
+                    />
+                  </div>
+                </>
               )}
             </div>
           </main>

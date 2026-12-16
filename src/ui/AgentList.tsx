@@ -1,6 +1,12 @@
 import { activeNotices } from '../core/notices';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { AGENT_STATUS_LABELS, agentStatus, boardStatus } from '../core/engine';
+import {
+  AGENT_STATUS_LABELS,
+  agentStatus,
+  boardStatus,
+  teacherStatus,
+  teacherTask,
+} from '../core/engine';
 import { agentLabel, agentModel, lastModel, taskEffort, type CliStatus } from '../core/live';
 import type { RealAgents } from '../useRealAgents';
 import type { Agent, ClassroomState, Task, TaskStatus } from '../core/types';
@@ -69,6 +75,10 @@ export function AgentList({
   const canOpenMore = real?.available === true && teacherCount(classrooms) < MAX_TEACHERS;
   const clis = real?.clis ?? null;
   const waiting = activeNotices(state).length;
+  // Cuando hace él mismo una tarea, su recuadro lo dice como el de un alumno.
+  const busy = teacherStatus(state);
+  const ownTask = teacherTask(state);
+  const ownPhase = ownTask ? taskPhase(ownTask) : null;
   const project = real?.available ? (
     <ProjectSection
       real={real}
@@ -103,6 +113,13 @@ export function AgentList({
           >
             <span className={styles.owl}>
               <Avatar animal={teacher?.animal ?? 'buho'} size={44} />
+              {busy && (
+                <i
+                  className={`${styles.dot} ${styles.teacherDot}`}
+                  data-status={busy}
+                  data-testid="punto-profesor"
+                />
+              )}
               {/* Avisos sin responder en su chat: se ven desde cualquier otra vista. */}
               {waiting > 0 && view !== 'profesor' && (
                 <span
@@ -117,8 +134,17 @@ export function AgentList({
             <span className={styles.body}>
               <span className={styles.teacherName}>{teacherTitle(teacher)}</span>
               <span className={styles.sub} data-testid="resumen-profesor">
-                <span className={styles.pulse} aria-hidden="true" />
-                {vacation ? s.onVacation : summary(state)}
+                {busy && ownTask ? (
+                  <span data-testid="estado-profesor">
+                    {AGENT_STATUS_LABELS[busy]}
+                    {ownPhase && ` · ${PHASE_LABELS[ownPhase]}`} · {ownTask.id}
+                  </span>
+                ) : (
+                  <>
+                    <span className={styles.pulse} aria-hidden="true" />
+                    {vacation ? s.onVacation : summary(state)}
+                  </>
+                )}
               </span>
             </span>
           </button>

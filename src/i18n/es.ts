@@ -497,6 +497,10 @@ export const es = {
     couldNotFinish: 'No pudo terminar: ',
     noWritingWhileWorking:
       'A un alumno no se le escribe mientras trabaja: lo que necesite, pídeselo al profesor como tarea nueva.',
+    teacherWaiting: (name: string) =>
+      `${name} aún no ha hecho ninguna tarea él mismo. Cuando se ponga con una, aquí verás en vivo lo que hace su CLI.`,
+    teacherNoWriting:
+      'Esta es su sesión de trabajo, en solo lectura: para hablar con él, vuelve al chat.',
     spendHint:
       'Tokens de la tarea (entrada nueva y salida) · leídos de caché (mucho más baratos) · coste que estima el CLI',
   },
@@ -784,6 +788,10 @@ export const es = {
     teacherMeta: (ai: string, model: string, effort: string) =>
       `${ai} · ${model} · esfuerzo ${effort}`,
     thisProject: 'este proyecto',
+    teacherViews: 'Vista del profesor',
+    teacherChatTab: 'Chat',
+    teacherWorkTab: 'Su trabajo',
+    teacherWorkHint: 'Lo que hace en vivo en las tareas que se pone a hacer él mismo',
   },
   /** Nombres de estados, niveles y fases que vienen de `core/` y se ven en la interfaz. */
   labels: {
@@ -961,7 +969,7 @@ export const es = {
     automated: (id: string, title: string, when: string) =>
       `Automatización ${id}: ${title}. Apuntaré una tarea nueva ${when}. La ves en Programadas.`,
     doingItMyself: (id: string, title: string) =>
-      `Esta la hago yo como ${id}: ${title}. Trabajo en mi propia carpeta y rama, como un alumno, y cuando acabe te la dejo en Revisar.`,
+      `Esta la hago yo como ${id}: ${title}. Trabajo en mi propia carpeta y rama, como un alumno, y cuando acabe te la dejo en Revisar. Lo verás en vivo en «Su trabajo», arriba.`,
     added: (id: string, title: string) =>
       `Apuntada en la pizarra como ${id}: ${title}. En cuanto haya alguien libre, empieza.`,
     notUnderstood: 'No he entendido la respuesta de mi agente. Prueba otra vez.',
