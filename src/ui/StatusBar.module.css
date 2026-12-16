@@ -29,7 +29,42 @@
   margin-left: auto;
 }
 
-/* El ordenador se mantiene despierto mientras trabajan. */
-.awake {
+/* El botón de la taza: apagado discreto; encendido, en tiza amarilla y con vapor. */
+.coffee {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  cursor: pointer;
+}
+
+.coffee:hover {
   color: var(--tiza-amarilla);
+}
+
+.coffee:focus-visible {
+  outline: 1px solid var(--tiza-amarilla);
+  outline-offset: 1px;
+}
+
+.coffeeOn {
+  border-color: var(--tiza-amarilla);
+  color: var(--tiza-amarilla);
+}
+
+.cup {
+  flex: none;
+}
+
+.steam {
+  opacity: 0;
+}
+
+.coffeeOn .steam {
+  opacity: 1;
 }

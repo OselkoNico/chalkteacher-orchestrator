@@ -106,7 +106,7 @@ export function useCliUpdates(onUpdated: () => void) {
   return { available: bridge !== undefined, versions, updating, results, update };
 }
 
-/** Si el ordenador se mantiene despierto mientras trabajan, y si ahora lo está. */
+/** El botón de la taza: si el Mac y la pantalla se mantienen despiertos, y cómo cambiarlo. */
 export function useAwake() {
   const bridge = desktopBridge();
   const [awake, setAwakeState] = useState<AwakeState | null>(null);
@@ -127,9 +127,9 @@ export function useAwake() {
   }, [bridge]);
 
   const setAwake = useCallback(
-    async (enabled: boolean) => {
+    async (on: boolean) => {
       if (!bridge) return;
-      setAwakeState(AwakeStateSchema.parse(await bridge.setAwake(enabled)));
+      setAwakeState(AwakeStateSchema.parse(await bridge.setAwake(on)));
     },
     [bridge],
   );

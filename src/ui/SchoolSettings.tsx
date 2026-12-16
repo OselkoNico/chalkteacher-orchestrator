@@ -6,7 +6,7 @@ import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import type { LevelTable } from '../core/levels';
 import styles from './SchoolSettings.module.css';
-import { useAwake, useCliUpdates } from '../useSystem';
+import { useCliUpdates } from '../useSystem';
 import { isNewer } from '../core/system';
 import type { RealProvider } from '../core/live';
 import { changeLanguage, language, LANGUAGES, t, type Language } from '../i18n';
@@ -47,7 +47,6 @@ export function SchoolSettings({
   onCliUpdated = noop,
 }: Props) {
   const updates = useCliUpdates(onCliUpdated);
-  const { awake, setAwake } = useAwake();
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -241,22 +240,6 @@ export function SchoolSettings({
               );
             })}
           </>
-        ) : (
-          <p className={styles.note}>{s.onlyDesktop}</p>
-        )}
-
-        <h4 className={styles.section}>{s.awake}</h4>
-        <p className={styles.note}>{s.awakeNote}</p>
-        {awake ? (
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              data-testid="despierto"
-              checked={awake.enabled}
-              onChange={(event) => void setAwake(event.target.checked)}
-            />
-            <span>{s.awakeToggle}</span>
-          </label>
         ) : (
           <p className={styles.note}>{s.onlyDesktop}</p>
         )}

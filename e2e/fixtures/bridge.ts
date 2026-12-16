@@ -22,7 +22,7 @@ export async function mockBridge(page: Page) {
       feed.forEach((l) => l({ run: 'prueba', items: [{ seq: ++seq, ...item }] }));
     const calls: unknown[] = [];
     /** Lo que cambia en el ordenador de mentira: versión de Codex, el puerto y el reposo. */
-    const system = { codex: '0.174.0', portStopped: false, awake: true };
+    const system = { codex: '0.174.0', portStopped: false, awake: false };
     const awakeListeners: ((state: unknown) => void)[] = [];
     const browserListeners: ((state: unknown) => void)[] = [];
     (window as unknown as { __calls: unknown[] }).__calls = calls;
@@ -119,10 +119,11 @@ export async function mockBridge(page: Page) {
         system.portStopped = true;
         return Promise.resolve({ ok: true, error: null });
       },
-      getAwake: () => Promise.resolve({ enabled: system.awake, active: system.awake }),
-      setAwake: (enabled: boolean) => {
-        system.awake = enabled;
-        const state = { enabled, active: enabled };
+      getAwake: () => Promise.resolve({ active: system.awake }),
+      setAwake: (on: boolean) => {
+        calls.push({ awake: on });
+        system.awake = on;
+        const state = { active: on };
         awakeListeners.forEach((listener) => listener(state));
         return Promise.resolve(state);
       },

@@ -21,7 +21,7 @@ export function StatusBar({
   limits?: LimitsView;
 }) {
   const s = t.statusBar;
-  const { awake } = useAwake();
+  const { awake, setAwake } = useAwake();
   const count = (status: TaskStatus) => state.tasks.filter((t) => boardStatus(t) === status).length;
   return (
     <footer className={styles.status} data-testid="barra-estado">
@@ -31,15 +31,45 @@ export function StatusBar({
         {s.toReview(count('en_revision'))}
       </span>
       <span>{s.waiting(count('bloqueada'))}</span>
-      {awake?.active && (
-        <span className={styles.awake} title={s.awakeHint} data-testid="despierto-activo">
-          ☕ {s.awake}
-        </span>
-      )}
       <span className={styles.right}>{s.students(state.agents.length)}</span>
+      {awake && (
+        <button
+          type="button"
+          className={awake.active ? `${styles.coffee} ${styles.coffeeOn}` : styles.coffee}
+          aria-pressed={awake.active}
+          title={awake.active ? s.awakeOnHint : s.awakeOffHint}
+          onClick={() => void setAwake(!awake.active)}
+          data-testid="cafe"
+        >
+          <CoffeeCup />
+          <span>{awake.active ? s.awakeOn : s.awakeOff}</span>
+        </button>
+      )}
       {limits?.available && (
         <LimitChips snapshot={limits.snapshot} now={limits.now} providers={state.providers} />
       )}
     </footer>
+  );
+}
+
+/** La taza de café, a tiza: con vapor cuando el Mac se mantiene despierto. */
+function CoffeeCup() {
+  return (
+    <svg
+      className={styles.cup}
+      viewBox="0 0 16 16"
+      width="13"
+      height="13"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path className={styles.steam} d="M5 1.5c-.8.9.8 1.6 0 2.5M8 1.5c-.8.9.8 1.6 0 2.5" />
+      <path d="M2.5 6h9v4a4 4 0 0 1-4 4h-1a4 4 0 0 1-4-4z" />
+      <path d="M11.5 7.5h1a1.7 1.7 0 0 1 0 3.4h-1.2" />
+    </svg>
   );
 }
