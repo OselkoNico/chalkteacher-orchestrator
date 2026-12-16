@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import styles from './Composer.module.css';
 import { t } from '../i18n';
 import { desktopBridge } from '../desktop';
 import { insertDictation, MAX_RECORDING_SECONDS } from '../core/dictation';
 import { startRecording, type Recording } from '../recorder';
 import { useDictation } from '../useDictation';
+import { matchingCommands, type SlashEntry } from '../core/slashCommands';
 
 /** Sin saber aún qué dictado hay: el de macOS, solo en la app de escritorio del Mac. */
 function macFallback(): boolean {
@@ -17,13 +18,21 @@ interface Props {
   label: string;
   placeholder: string;
   onSend: (text: string) => void;
+  /** Los comandos con barra que se ofrecen al escribir «/» (solo en el chat del profesor). */
+  commands?: readonly SlashEntry[];
   /** Lo que va encima de la caja: sugerencias o la tarea a medio preparar. */
   children?: ReactNode;
 }
 
 /** La caja para escribir a un agente. Intro envía; Mayúsculas + Intro, salto de línea. */
-export function Composer({ label, placeholder, onSend, children }: Props) {
+export function Composer({ label, placeholder, onSend, commands, children }: Props) {
   const [text, setText] = useState('');
+  /** La lista de comandos: cuál está marcado y si la has cerrado con Esc. */
+  const [picked, setPicked] = useState(0);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const matches = commands && dismissed !== text ? matchingCommands(text, commands) : [];
+  const open = matches.length > 0;
+  const marked = Math.min(picked, matches.length - 1);
   const box = useRef<HTMLTextAreaElement>(null);
   const { status } = useDictation();
   const [fallback] = useState(macFallback);
@@ -141,10 +150,78 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
     setText('');
   }
 
+  /**
+   * Elegir un comando de la lista. Si no admite nada detrás, va ya (como en el
+   * CLI); si admite algo, se queda escrito para que lo completes.
+   */
+  function choose(entry: SlashEntry, run: boolean) {
+    setPicked(0);
+    if (run && !entry.takesArgs) {
+      onSend(`/${entry.name}`);
+      setText('');
+      return;
+    }
+    setText(`/${entry.name} `);
+    box.current?.focus();
+  }
+
+  /** Flechas, Tab, Intro y Esc mueven la lista mientras está abierta. */
+  function onListKey(e: KeyboardEvent<HTMLTextAreaElement>): boolean {
+    if (!open) return false;
+    const entry = matches[marked];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setPicked((marked + step + matches.length) % matches.length);
+      return true;
+    }
+    if (entry && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
+      e.preventDefault();
+      choose(entry, e.key === 'Enter');
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setDismissed(text);
+      return true;
+    }
+    return false;
+  }
+
   return (
     <div className={styles.dock}>
       {children}
       <form className={styles.composer} onSubmit={submit}>
+        {open && (
+          <ul
+            id="comandos"
+            className={styles.commands}
+            role="listbox"
+            aria-label={t.slash.listLabel}
+            data-testid="comandos"
+          >
+            {matches.map((entry, i) => (
+              <li
+                key={entry.name}
+                id={`comando-${entry.name}`}
+                role="option"
+                aria-selected={i === marked}
+                onMouseEnter={() => setPicked(i)}
+                onMouseDown={(e) => {
+                  // Sin perder el foco de la caja.
+                  e.preventDefault();
+                  choose(entry, true);
+                }}
+              >
+                <span className={styles.commandName}>
+                  /{entry.name}
+                  {entry.args && <em> {entry.args}</em>}
+                </span>
+                <span className={styles.commandText}>{entry.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={box}
           aria-label={label}
@@ -152,8 +229,17 @@ export function Composer({ label, placeholder, onSend, children }: Props) {
           value={text}
           rows={2}
           maxLength={2000}
-          onChange={(e) => setText(e.target.value)}
+          role={commands ? 'combobox' : undefined}
+          aria-expanded={commands ? open : undefined}
+          aria-controls={open ? 'comandos' : undefined}
+          aria-autocomplete={commands ? 'list' : undefined}
+          aria-activedescendant={open ? `comando-${matches[marked]?.name ?? ''}` : undefined}
+          onChange={(e) => {
+            setText(e.target.value);
+            setPicked(0);
+          }}
           onKeyDown={(e) => {
+            if (onListKey(e)) return;
             if (e.key === 'Escape' && phase === 'recording') {
               e.preventDefault();
               cancel();

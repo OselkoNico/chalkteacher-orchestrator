@@ -19,7 +19,7 @@ import {
   type TeacherMemory,
   type TeacherModels,
 } from './core/teacherBrain';
-import type { ClassroomState } from './core/types';
+import type { ClassroomState, Usage } from './core/types';
 import { literalRequest } from './core/odd';
 import { compactRecap, shouldCompact } from './core/compaction';
 import { desktopBridge } from './desktop';
@@ -78,6 +78,10 @@ export function useTeacher(
    * comprimido por larga (compaction.ts). Lo monta la app, sin gastar tokens.
    */
   const recap = useRef<string | null>(null);
+  /** Su última respuesta: con ella se monta el resumen si comprimes a mano (/compact). */
+  const lastReply = useRef<string | null>(null);
+  /** Lo que movió el último turno, para /status y /context. */
+  const [lastUsage, setLastUsage] = useState<Usage | null>(null);
   /**
    * Lo que le has dicho al profesor para esta ficha, tal cual: va literal en
    * el encargo del alumno (ODD), sin que el modelo lo resuma.
@@ -146,6 +150,8 @@ export function useTeacher(
     turn.current += 1;
     session.current = null;
     recap.current = null;
+    lastReply.current = null;
+    setLastUsage(null);
     setFicha(null);
     setSaid([]);
     setReady(false);
@@ -290,6 +296,7 @@ export function useTeacher(
       }
       const result = parsed.data;
       if (result.sessionId) session.current = result.sessionId;
+      setLastUsage(result.usage);
       const spent = result.usage
         ? result.usage.inputTokens + result.usage.outputTokens + result.usage.cachedTokens
         : null;
@@ -313,6 +320,7 @@ export function useTeacher(
         return;
       }
       const { answer } = result;
+      lastReply.current = answer.reply;
       // Un turno que ya mueve demasiado contexto: el siguiente empieza sesión nueva con un resumen.
       const compacted = shouldCompact(result.usage);
       if (compacted) {
@@ -374,8 +382,29 @@ export function useTeacher(
     [bridge, config, state, ficha, said, send, forget, say, loadMemory],
   );
 
+  /**
+   * /compact: la próxima pregunta empieza sesión nueva con un resumen, como
+   * cuando se comprime sola (compaction.ts). Lo que escribas detrás va en el
+   * resumen como aquello en lo que centrarse. false si no había nada que comprimir.
+   */
+  const compactNow = useCallback(
+    (focus: string): boolean => {
+      if (session.current === null) return false;
+      session.current = null;
+      const base = compactRecap(ficha ? said : [], lastReply.current ?? '');
+      recap.current = focus ? `${base}\nOsel te pide que te centres en: ${focus}` : base;
+      setLastUsage(null);
+      return true;
+    },
+    [ficha, said],
+  );
+
   return {
     available,
+    compactNow,
+    /** Si sigue una sesión del CLI abierta (si no, la próxima pregunta empieza una). */
+    inSession: () => session.current !== null,
+    lastUsage,
     mustHire,
     config,
     name: config ? animalName(config.animal) : null,

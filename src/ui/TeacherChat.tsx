@@ -13,6 +13,8 @@ import { t } from '../i18n';
 import type { ChatSession } from '../core/history';
 import { dateFormat, HistoryList, type ChatHistoryApi } from './ChatHistory';
 import { Greeting } from './Greeting';
+import { parseSlash, SLASH_COMMANDS } from '../core/slashCommands';
+import { slashEntries } from '../core/slashReplies';
 
 const s = t.teacherChat;
 
@@ -52,6 +54,21 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
     ? past.lines.map((line, i) => ({ ...line, id: i + 1 }))
     : chat;
   const talked = chat.some((m) => m.from === 'tu');
+  const provider = config?.provider ?? 'claude';
+  const commands = slashEntries(
+    SLASH_COMMANDS[provider].filter((c) => !c.alias),
+    provider,
+  );
+
+  /** /resume abre aquí mismo el historial; lo demás lo resuelve quien recibe el mensaje. */
+  function send(text: string) {
+    const slash = parseSlash(text, provider);
+    if (slash.kind === 'command' && slash.command.action === 'resume' && history && ready) {
+      setBrowsing('lista');
+      return;
+    }
+    onSend(text);
+  }
 
   // Baja al último mensaje cada vez que llega uno (o al abrir una antigua).
   useEffect(() => {
@@ -154,7 +171,8 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
         <Composer
           label={s.composerLabel}
           placeholder={s.composerPlaceholder(title)}
-          onSend={onSend}
+          onSend={send}
+          commands={commands}
         >
           {ready && teacher.ficha ? (
             <FichaCard
