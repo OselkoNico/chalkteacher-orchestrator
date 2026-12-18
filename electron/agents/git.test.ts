@@ -27,6 +27,9 @@ async function taskFolder() {
   const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
   dirs.push(repo, root);
   git(repo, 'init', '-q', '-b', 'main');
+  // La fusión desde la app usa tu identidad de Git, como en tu Mac.
+  git(repo, 'config', 'user.name', 'Prueba');
+  git(repo, 'config', 'user.email', 'prueba@example.com');
   writeFileSync(join(repo, 'saludo.ts'), "export const saludo = 'hola';\n");
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'inicio');
@@ -114,6 +117,7 @@ it('integración local con cancelación y comprobación de copia sucia', async (
   const commit = git(dir, 'rev-parse', 'HEAD').trim();
   const task = {
     id: 'T1',
+    title: 'Saludo',
     status: 'terminada',
     branch,
     approval: { commit, base: 'main' },

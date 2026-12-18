@@ -118,6 +118,8 @@ export async function integrate(
   if (operation !== 'ci' && !(await confirm(details))) return { status, text: '—' };
   if (JSON.stringify(first) !== JSON.stringify(await inspect()) || !valid())
     throw new Error('El proyecto ha cambiado');
+  if (operation === 'merge' && !(await git('config', 'user.email').catch(() => '')))
+    throw new Error('Configura tu nombre y correo de Git (git config user.name y user.email).');
   if (operation === 'merge')
     await own('merge', '--no-ff', '-m', `Merge ${task.id}: ${task.title} (${branch})`, commit);
   if (operation === 'clean') await git('branch', '-d', '--', branch);
