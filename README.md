@@ -10,7 +10,7 @@ The screen is split into three areas:
 
 Everything is real: the students work through the official Claude Code and Codex CLIs, and the teacher thinks with whichever one you pick. There is no demo mode.
 
-> The app's interface is currently in Spanish. Button and screen names in this README are translated.
+> Switch between English and Spanish in School settings. The screenshots use fictional classroom data.
 
 ## Screenshots
 
@@ -75,7 +75,7 @@ e2e/               ← browser tests (Playwright)
 
 **Fake students only exist in tests**, so the suite runs without spending tokens: the `electron/agents/` tests use fake CLIs (`electron/agents/fixtures/`), the engine tests use a test classroom (`src/core/fixtures/`) and the browser tests inject the bridge from `e2e/fixtures/bridge.ts` before loading the page. None of them can be enabled from the app.
 
-The engine is a pure function `reducer(state, action) → new state`. **Tasks are distributed by this code, not by a model**, so waiting costs no calls and no tokens. The rules, walking through tasks in creation order:
+The engine is a pure function `reducer(state, action) → new state`. **Tasks are distributed by this code, not by a model**, so waiting costs no calls and no tokens. The rules, in descending priority, then creation time and task number:
 
 1. If it depends on a task that isn't done → blocked.
 2. If another running task uses the same area of the project → blocked (tasks in the same area run in sequence).
@@ -100,16 +100,16 @@ Students do their tasks with the official CLI of their AI, on your computer and 
 
 **Model and effort by level.** The teacher only picks each task's level (low, medium or high). A table in School settings maps every level, for each AI, to a model and an effort; leave the model empty to use the one your CLI is configured with (the default, so out of the box only the effort changes). The mapping is plain code, no model is asked. The task card shows the level, model and effort before you add it, and a task that has already started keeps what it was launched with, even after a permission, "Request changes" or "Resume", if you edit the table in the meantime.
 
-**Language.** The interface comes in Spanish and English, picked in School settings and remembered on this computer. Every text lives in `src/i18n/` (`es.ts` and `en.ts`, grouped by component); the `Strings` type makes TypeScript flag any text a translation is missing. Changing it reloads the window, so it is locked while students are working. The app's own teacher messages (greeting, task added…) and the animal names (Teacher Owl, Capybara…) follow the language; the classroom stores each animal's id, so switching never renames anyone for good; what the teacher and students write with their model is still in Spanish.
+**Language.** The interface comes in Spanish and English, picked in School settings and remembered on this computer. Interface strings live in `src/i18n/` (`es.ts` and `en.ts`, grouped by component); the `Strings` type makes TypeScript flag any text a translation is missing. Changing it reloads the window, so it is locked while students are working. The app's own teacher messages (greeting, task added…) and the animal names (Teacher Owl, Capybara…) follow the language; the classroom stores each animal's id, so switching never renames anyone for good; what the teacher and students write with their model is still in Spanish.
 
 How a task works:
 
 1. Pick the repository with **Choose project…** in the sidebar.
 2. When the teacher hands out a task, the app creates a **worktree** (a copy of the repository in another folder, inside the app's data) on the task's branch. Your working copy is never touched and two students never step on each other.
 3. The brief goes through standard input, never as an argument, and the CLI is launched without a shell. Its output is shown live in its session.
-4. When it finishes, the app collects the actual changes (`git diff`) and the tokens reported by the CLI. The task moves to **Review**, where you see the summary, the files with `+/−`, the full diff and the token usage.
+4. When it finishes, the app collects the actual changes (`git diff`) and the tokens reported by the CLI. The task moves to **Review**, where you see the summary, the files with `+/−`, a paginated diff with a warning for truncated output, and reported token usage.
 5. **Approve and commit** commits on the task's branch and removes its folder. The branch stays so you can merge it yourself.
-6. **Request changes** sends the task back to the same student: they keep working in the same folder and the same CLI session (`--resume` / `exec resume`) with your feedback. If they are busy, the task waits until they are free. **Discard** deletes their folder and branch without touching your code.
+6. **Request changes** sends the task back to the same student: they keep working in the same folder and the same CLI session (`--resume` / `exec resume`) with your feedback. If they are busy, the task waits until they are free. **Discard** moves an idea or delivery to **Trash**. Restore from the sidebar after a restart, or explicitly delete the retained files, branch and checkpoints. Until then they use disk space. Restoring leaves the task idle.
 7. In **Show changes**, click a line number to leave a comment on that line. Comments are listed under **Request changes** and go to the student as a short list (file, line, the line's text and your comment); with comments, the extra text is optional.
 8. Every delivery with changes is a **checkpoint**: a snapshot of the task folder. With two or more, Review lists them and **Go back here** puts the folder back as it was at that one. Nothing is lost: if the current state isn't saved yet (for example, you edited a file by hand), it becomes another checkpoint first. If you then request changes, the student is told their folder was rolled back. See `docs/adr/0004`.
 
@@ -254,6 +254,16 @@ With a repository selected, the teacher reads it and drafts each task card with 
 - The dev server only listens on `127.0.0.1`.
 - Exact dependency versions, `npm audit` in CI, Dependabot and GitHub Actions pinned by commit.
 
+## Desktop workflow
+
+- Use Cmd or Ctrl with K for commands, P for files, Shift+F for history, B for focus mode, J for Terminal and 1/2/3 for chat, Blackboard and Review. Change bindings, theme, scale and motion in settings.
+- Open **Inbox** to see permissions, deliveries and other pending items across classrooms. Desktop alerts are opt-in. The quiet window is optional too: it uses the local clock, starts at 22:00–08:00 when you turn it on and never mutes the teacher chat. Use **Disable animations** to keep students still. The app also follows the system motion preference.
+- Write ideas in the Idea chest by hand, from a template, or by asking the teacher. Ideas have no AI yet: you pick it when you send one to the blackboard or schedule it. Only the title and description are required on screen. Expand advanced options, template management or scheduling as needed. Set priority and dependencies on the Blackboard. Shared paths have an origin selector. Check the task and branch before editing. A shared path alone does not establish a Git conflict.
+- Open **Full review** on a delivery. Escape returns to the previous view. Deliveries of 500 or more files use pages of 100 paths from Git snapshots. Compare checkpoints, mark files reviewed and attach comments to lines. Split mode pairs removed and added lines on wide displays. The embedded browser screenshot illustrates the controls using the test bridge.
+- Approval leaves a local task branch. In the approved task controls, inspect the base and commit before merging. Merging, publishing, opening a draft PR, checking CI and deleting an integrated branch are separate actions, each enabled after the one it depends on and confirmed in a dialog that says what will happen. Your Git hooks run as usual, unless the delivery changes them. GitHub operations expect a GitHub origin and PR operations require an authenticated gh CLI. Resolve uncertain integration manually.
+- Daily and weekly usage in settings uses dated turns. Switch between the current project, saved classrooms and the combined view. The budget applies to the current project. A question mark indicates missing cost data. Budgets warn without pausing work. Provider quotas remain separate. See [ADR 0006](docs/adr/0006-deliveries.md).
+- Navigation, comparisons and usage calculations are local. Sending selected text or detailed acceptance criteria adds input. A scheduled task can run unattended. Requesting an optional second opinion starts another model after confirmation and sends review material including up to 24,000 characters of diff.
+
 ## Roadmap
 
 Done in this order. When an item is finished, it is struck through (~~like this~~) along with the PR that closed it, so what's left is visible at a glance.
@@ -263,7 +273,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 ### Done
 
 - ~~**Permissions.** A blacklist nothing can bypass, permission before installing with approve or deny outside the teacher's chat, Strict, Smart and Trusting levels, and rules suggested from what you approve.~~ PRs 9 to 12. Only testing with the real CLIs on the Mac remains.
-- ~~**Student notifications in the teacher's chat, as cards.** Rendered by the app without going through the model, collapsed once answered and grouped. The teacher only reads a short summary per task. "Request changes" sends the task back to the same student with their folder and session; "Discard" deletes their folder.~~ PR 13.
+- ~~**Student notifications in the teacher's chat, as cards.** Rendered by the app without going through the model, collapsed once answered and grouped. The teacher only reads a short summary per task. "Request changes" sends the task back to the same student with their folder and session. See ADR 0006 for the current retention policy.~~ PR 13.
 - ~~**No student ever loses work.** Stopping or discarding a task also stops everything the CLI started (servers, tests); a task that depends on another starts from that task's approved work, not from `HEAD`; the CLI session id is saved as soon as it starts and, if the app closes midway, it offers "Resume" in the same folder on return; and it warns before quitting if students are working or waiting for permission.~~ PR 15. Testing with the real CLIs on the Mac remains.
 - ~~**Usage and limits per AI.** Always visible: each AI's 5-hour limit usage in the bottom bar, and the weekly one on click, with reset time and warnings at 80% and 95%. The data comes from what each CLI already stores on your computer (Claude Code's `rate_limit_event` and the `token_count` in Codex sessions); with no data it says "no data" and never makes up a number. Reading usage never calls a model. Total student usage moves to School settings, and each student shows cost and tokens live.~~ PR 16.
 - ~~**Proportional delegation, so no tokens are wasted**, built on ODD rules. The teacher doesn't delegate small, well-understood changes (it gives you the exact change) and only splits a task for a reason, never because of size; the student's brief quotes what you told the teacher verbatim, without summarizing; long tasks (high effort or long requirements) get a notes file in their folder (`.chalkteacher/T<n>.md`, kept out of the diff and the branch) so they can be resumed; and if the app can tell how tests are run, the student starts with the test.~~ PR 17.
@@ -286,7 +296,7 @@ Already done before this list: classroom mockup with fake agents, SQLite persist
 9. ~~**Built-in dictation with local Whisper**, so the mic doesn't depend on macOS dictation.~~ PR 46.
 10. ~~**Slash commands in the teacher's chat** (`/clear`, `/model`, `/compact`…), the ones of the teacher's CLI, with a list as you type.~~ PR 47.
 
-Later on: computer use, hibernating idle students, scripts that chain tools, GitHub, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
+Later on: computer use, hibernating idle students, scripts that chain tools, extended GitHub synchronization, a mobile app (first push notifications via ntfy, then a private web app with Blackboard and Review behind Tailscale), remote execution, plugins and multiple keys per provider.
 
 Meanwhile: record important architecture decisions as short notes in `docs/adr/`.
 
