@@ -1,39 +1,118 @@
-/* Una hoja centrada, como el despacho del director. */
 .page {
   height: 100%;
-  overflow-y: auto;
-  display: grid;
-  place-items: start center;
-  padding: 36px 20px;
+  overflow: auto;
+  container-type: inline-size;
 }
-
+.layout {
+  display: grid;
+  grid-template-columns: minmax(160px, 22%) minmax(0, 1fr);
+  gap: clamp(20px, 4cqw, 52px);
+  width: min(990px, 100%);
+  margin: auto;
+  padding: 28px 28px 25vh;
+}
+.menu {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  display: grid;
+  gap: 3px;
+  max-height: 70vh;
+  overflow: auto;
+}
+.menu button {
+  text-align: left;
+  padding: 9px 12px;
+  border: 0;
+  color: var(--texto-suave);
+  font-size: 13px;
+}
+.menu button[aria-current] {
+  background: var(--superficie-2);
+  color: var(--texto);
+  font-weight: 600;
+}
 .box {
-  width: min(640px, 100%);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-
-.kicker {
-  margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tiza-amarilla);
+.box [id^='setting'] {
+  scroll-margin: 20px;
+  outline: none;
 }
-
-.title {
+.box fieldset {
   margin: 0;
-  font-size: 22px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: center;
+  gap: 14px 20px;
+  padding: 16px 0 6px;
+  border: 0;
 }
-
+.box fieldset legend,
 .section {
-  margin: 14px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--linea);
-  font-size: 15px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--linea-2);
+  padding: 22px 0 0;
+  margin: 16px 0 0;
+  font: 600 16px var(--letra);
 }
-
+.box fieldset label,
+.box fieldset p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.box fieldset p {
+  grid-column: 1/-1;
+}
+.box fieldset button {
+  justify-self: start;
+}
+.box input[type='color'] {
+  width: 34px;
+  height: 32px;
+  padding: 3px;
+}
+.box input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.box input[type='number'] {
+  min-width: 70px;
+}
+.box > div:first-child h4 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 18px;
+}
+@container (max-width:680px) {
+  .layout {
+    display: block;
+    padding: 16px;
+  }
+  .menu {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    max-height: none;
+  }
+  .menu button {
+    padding: 6px 8px;
+  }
+  .box {
+    overflow-wrap: anywhere;
+  }
+}
 .note {
   margin: 0;
   font-size: 12.5px;
@@ -109,7 +188,8 @@
 }
 
 .field select {
-  min-width: 220px;
+  min-width: 0;
+  max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--linea-2);
   border-radius: 7px;
