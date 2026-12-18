@@ -5,6 +5,7 @@
 // - LICENSES.chromium.html and LICENSE.electron.txt: Electron's own notices,
 //   which electron-packager leaves next to the .app and not inside it.
 // Usage: node scripts/legal.mjs [--strict]  (--strict fails if anything is missing)
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
