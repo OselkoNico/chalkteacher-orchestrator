@@ -12,7 +12,7 @@ After "Request changes", a student can make a delivery worse. You wanted to undo
 - The engine stores the delivery's checkpoint in the task (`checkpoints`, at most 12) only when the task goes to Review and the folder changed since the last one. Snapshots of turns that stop for a permission are not listed.
 - Going back runs `git read-tree -u --reset <sha>` in the task folder: index and files match the snapshot, files that weren't there are removed and ignored files are left alone. The branch and its history are not touched. Before that, if the current tree isn't already a checkpoint, it is saved as another one ("Before going back"), so going back can always be undone.
 - The main process only restores commits under that task's refs, never any sha the window sends.
-- Approving or discarding the task deletes its refs.
+- Approval removes checkpoint refs. Discard retains them until permanent deletion (see [ADR 0006](0006-deliveries.md)).
 
 ## Consequences
 

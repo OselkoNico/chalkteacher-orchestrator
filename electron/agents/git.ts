@@ -41,14 +41,18 @@ async function branchExists(repo: string, branch: string): Promise<boolean> {
 export async function listFiles(
   repo: string,
   max = 5000,
+  query = '',
+  offset = 0,
 ): Promise<{ files: string[]; total: number }> {
   const out = await git(
     repo,
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     50 * 1024 * 1024,
   );
-  const all = [...new Set(out.split('\0').filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  return { files: all.slice(0, max), total: all.length };
+  const all = [
+    ...new Set(out.split('\0').filter((x) => x && x.toLowerCase().includes(query.toLowerCase()))),
+  ].sort((a, b) => a.localeCompare(b));
+  return { files: all.slice(offset, offset + max), total: all.length };
 }
 
 /**
@@ -110,20 +114,69 @@ export async function prepareWorktree(
 /** Marca todo lo cambiado y cuenta líneas por archivo. */
 export async function collectChanges(dir: string): Promise<FileChange[]> {
   await git(dir, ['add', '-A']);
-  const out = await git(dir, ['diff', '--cached', '--numstat', '-z']);
+  const out = await git(dir, ['diff', '--cached', '--no-renames', '--numstat', '-z']);
+  return parseChanges(out, 500);
+}
+
+export async function deliveryFiles(repo: string, branch: string, sha: string, offset: number) {
+  const ref = CHECKPOINTS + '/' + branch + '/' + sha;
+  const changes = parseChanges(
+    await git(repo, ['diff', '--no-renames', '--numstat', '-z', ref + '^', ref, '--']),
+    Infinity,
+  );
+  return { total: changes.length, files: changes.slice(offset, offset + 100) };
+}
+
+function parseChanges(out: string, limit: number) {
   const changes: FileChange[] = [];
   // Con -z: «añadidas\tquitadas\truta\0». Los binarios traen «-».
   for (const record of out.split('\0')) {
     const match = /^(\d+|-)\t(\d+|-)\t(.+)$/s.exec(record);
     if (!match) continue;
     changes.push({
-      path: (match[3] ?? '').slice(0, 500),
+      path: limit === Infinity ? (match[3] ?? '') : (match[3] ?? '').slice(0, 500),
       added: match[1] === '-' ? 0 : Number(match[1]),
       removed: match[2] === '-' ? 0 : Number(match[2]),
     });
-    if (changes.length >= 500) break;
+    if (changes.length >= limit) break;
   }
   return changes;
+}
+
+export async function compareDelivery(
+  repo: string,
+  dir: string,
+  branch: string,
+  sha: string,
+  base: 'original' | 'previous' | 'current',
+  previous: string | undefined,
+  file: string | undefined,
+) {
+  const ref = (id: string) => CHECKPOINTS + '/' + branch + '/' + id;
+  const from =
+    base === 'previous' && previous
+      ? ref(previous)
+      : base === 'current'
+        ? (await git(repo, ['rev-parse', 'HEAD'])).trim()
+        : ref(sha) + '^';
+  const patch = await git(
+    dir,
+    [
+      '--literal-pathspecs',
+      'diff',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-renames',
+      from,
+      ref(sha),
+      '--',
+      ...(file ? [file] : []),
+    ],
+    20 * 1024 * 1024,
+  );
+  return patch.length > 300000
+    ? patch.slice(0, 300000) + '\n… (cortado: el diff es más largo)'
+    : patch;
 }
 
 /** El diff completo para revisarlo, cortado si es enorme. */
@@ -137,14 +190,35 @@ export async function readPatch(dir: string, maxBytes = 300_000): Promise<string
 }
 
 /**
- * Al descartar: quita la carpeta de la tarea y borra su rama, sin tocar tu
+ * Al eliminar definitivamente: quita la carpeta de la tarea y borra su rama, sin tocar tu
  * copia de trabajo. Lo que hubiera hecho el alumno se pierde.
  */
-export async function discardWorktree(repo: string, dir: string, branch: string): Promise<void> {
-  if (existsSync(dir)) await git(repo, ['worktree', 'remove', '--force', dir]);
-  await git(repo, ['worktree', 'prune']).catch(() => '');
-  if (await branchExists(repo, branch)) await git(repo, ['branch', '-D', branch]);
-  await dropSnapshots(repo, branch).catch(() => undefined);
+export async function discardWorktree(
+  repo: string,
+  dir: string,
+  branch: string,
+  checkOnly = false,
+): Promise<void> {
+  // Si el proceso cae tras retirar la carpeta, solo reintentar con la misma punta.
+  const marker = 'refs/chalkteacher/purging/' + branch;
+  if (existsSync(dir)) {
+    const current = (await git(dir, ['symbolic-ref', 'HEAD'])).trim();
+    if (current !== 'refs/heads/' + branch || !(await branchExists(repo, branch)))
+      throw new Error('Rama incorrecta o ausente');
+    if (checkOnly) return;
+    const tip = (await git(dir, ['rev-parse', 'HEAD'])).trim();
+    await git(repo, ['update-ref', marker, tip]);
+    await git(repo, ['worktree', 'remove', '--force', dir]);
+  } else if (checkOnly) throw new Error('Falta la carpeta de la tarea');
+  if (await branchExists(repo, branch)) {
+    const saved = (await git(repo, ['rev-parse', '--verify', marker]).catch(() => '')).trim();
+    const tip = (await git(repo, ['rev-parse', '--verify', 'refs/heads/' + branch])).trim();
+    if (!saved || saved !== tip)
+      throw new Error('Falta la carpeta o cambió la rama. Se conservan la rama y sus referencias.');
+    await git(repo, ['branch', '-D', branch]);
+  }
+  await dropSnapshots(repo, branch);
+  await git(repo, ['update-ref', '-d', marker]);
 }
 
 /**
@@ -225,16 +299,23 @@ export async function commitAndRemove(
   repo: string,
   dir: string,
   message: string,
+  expected?: { branch: string; tree: string | undefined },
 ): Promise<{ commit: string | null; branch: string; base: string | null }> {
   if (!existsSync(dir)) throw new Error('No encuentro la carpeta de la tarea.');
   await git(dir, ['add', '-A']);
   const staged = await git(dir, ['diff', '--cached', '--name-only']);
   const branch = (await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+  if (
+    expected &&
+    (branch !== expected.branch ||
+      (expected.tree && (await git(dir, ['write-tree'])).trim() !== expected.tree))
+  )
+    throw new Error('La entrega cambió. Vuelve a revisar la carpeta antes de aprobar.');
   let commit: string | null = null;
   if (staged.trim()) {
     // Sin ganchos: un alumno podría haber cambiado los de su rama (.husky…) y se ejecutarían aquí.
     await git(dir, ['commit', '--no-verify', '-m', message]);
-    commit = (await git(dir, ['rev-parse', '--short', 'HEAD'])).trim();
+    commit = (await git(dir, ['rev-parse', 'HEAD'])).trim();
   }
   await git(repo, ['worktree', 'remove', '--force', dir]);
   await dropSnapshots(repo, branch).catch(() => undefined);

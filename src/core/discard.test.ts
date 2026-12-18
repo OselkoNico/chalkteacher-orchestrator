@@ -24,6 +24,18 @@ describe('descartar una entrega', () => {
     state = { ...state, tasks: [{ ...task, status: 'en_revision', agentId: agent.id }] };
     state = reducer(state, { type: 'discard', now: 2, taskId: task.id });
     expect(state.tasks[0]).toMatchObject({ discarded: true, archived: true, status: 'idea' });
+    state = reducer(state, { type: 'activateIdea', taskId: task.id, now: 3 });
+    expect(state.tasks[0]?.status).toBe('idea');
+    const restored = reducer(JSON.parse(JSON.stringify(state)), {
+      type: 'recover',
+      taskId: task.id,
+      now: 4,
+    });
+    expect(restored.tasks[0]).toMatchObject({
+      status: 'en_revision',
+      archived: false,
+      discarded: false,
+    });
     expect(state.tasks.filter((t) => t.status === 'en_revision')).toHaveLength(0);
   });
 

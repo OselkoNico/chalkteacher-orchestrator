@@ -84,6 +84,7 @@ test('Escape cancela', async ({ page }) => {
   await page.setContent(PAGE);
   const picked = page.evaluate(PICKER_SCRIPT);
   await page.mouse.move(60, 60);
+  await expect(page.locator('[data-chalk-picker]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   expect(await picked).toBeNull();
   expect(await page.locator('[data-chalk-picker]').count()).toBe(0);

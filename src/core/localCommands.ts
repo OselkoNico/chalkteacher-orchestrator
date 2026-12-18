@@ -53,7 +53,9 @@ function approveFromChat(state: ClassroomState, taskId: string): LocalAnswer {
 function activateFromChat(state: ClassroomState, taskId: string): LocalAnswer {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return { reply: s.notFound(taskId) };
-  if (task.status !== 'idea') return { reply: s.notAnIdea(taskId) };
+  if (task.discarded || task.status !== 'idea') return { reply: s.notAnIdea(taskId) };
+  if (!state.providers.some((p) => p.id === task.providerId))
+    return { reply: s.needsProvider(taskId) };
   return { reply: s.activating(taskId), command: { type: 'activateIdea', taskId } };
 }
 

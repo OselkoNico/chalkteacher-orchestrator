@@ -27,6 +27,9 @@ async function taskFolder() {
   const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
   dirs.push(repo, root);
   git(repo, 'init', '-q', '-b', 'main');
+  // La fusión desde la app usa tu identidad de Git, como en tu Mac.
+  git(repo, 'config', 'user.name', 'Prueba');
+  git(repo, 'config', 'user.email', 'prueba@example.com');
   writeFileSync(join(repo, 'saludo.ts'), "export const saludo = 'hola';\n");
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'inicio');
@@ -78,4 +81,235 @@ describe('puntos de control', () => {
     const head = git(repo, 'rev-parse', 'HEAD').trim();
     await expect(restoreSnapshot(dir, branch, head)).rejects.toThrow();
   });
+});
+
+it('conserva cambios sin commit, compara solo la referencia propia y bloquea cambios posteriores', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { compareDelivery, commitAndRemove } = await import('./git');
+  writeFileSync(join(dir, 'new.ts'), 'hello');
+  const point = await snapshot(dir, branch);
+  await discardWorktree(repo, dir, branch, true);
+  expect(readFileSync(join(dir, 'new.ts'), 'utf8')).toBe('hello');
+  expect(
+    await compareDelivery(repo, dir, branch, point.sha, 'original', undefined, 'new.ts'),
+  ).toContain('+hello');
+  await expect(discardWorktree(repo, dir, 'tarea/t2-test')).rejects.toThrow();
+  writeFileSync(join(dir, 'new.ts'), 'changed');
+  await expect(commitAndRemove(repo, dir, 'test', { branch, tree: point.tree })).rejects.toThrow(
+    /cambió/,
+  );
+  expect(existsSync(dir)).toBe(true);
+});
+it('busca más allá de las primeras 5000 rutas', async () => {
+  const { repo } = await taskFolder();
+  const { listFiles } = await import('./git');
+  for (let n = 0; n < 5010; n++) writeFileSync(join(repo, 'x' + n), '');
+  writeFileSync(join(repo, 'zz-target'), '');
+  expect((await listFiles(repo)).files).not.toContain('zz-target');
+  expect(await listFiles(repo, 80, 'TARGET')).toEqual({ files: ['zz-target'], total: 1 });
+});
+it('integración local con cancelación y comprobación de copia sucia', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { integrate } = await import('../integration');
+  writeFileSync(join(dir, 'new.ts'), 'hello');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'delivery');
+  const commit = git(dir, 'rev-parse', 'HEAD').trim();
+  const task = {
+    id: 'T1',
+    title: 'Saludo',
+    status: 'terminada',
+    branch,
+    approval: { commit, base: 'main' },
+  } as import('../../src/core/types').Task;
+  const op = (action: 'inspect' | 'merge', accept = true) =>
+    integrate(
+      repo,
+      task,
+      action,
+      () => Promise.resolve(accept),
+      () => true,
+    );
+  expect((await op('inspect')).status).toBe('pending');
+  await op('merge', false);
+  expect(existsSync(join(repo, 'new.ts'))).toBe(false);
+  writeFileSync(join(repo, 'local.ts'), 'local');
+  await expect(op('merge')).rejects.toThrow();
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'diverge');
+  await op('merge');
+  expect((await op('inspect')).status).toBe('integrated');
+  expect(readFileSync(join(repo, 'local.ts'), 'utf8')).toBe('local');
+});
+it('respeta tus ganchos al fusionar, salvo si la entrega los cambia', async () => {
+  const { chmodSync, mkdirSync } = await import('node:fs');
+  const { integrate } = await import('../integration');
+  const hook = (repo: string) => {
+    mkdirSync(join(repo, '.hooks'), { recursive: true });
+    writeFileSync(join(repo, '.hooks', 'post-merge'), '#!/bin/sh\ntouch "$(pwd)/ran"\n');
+    chmodSync(join(repo, '.hooks', 'post-merge'), 0o755);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'hooks');
+  };
+  const deliver = async (touchHooks: boolean) => {
+    const { repo, dir, branch } = await taskFolder();
+    hook(repo);
+    git(dir, 'merge', '-q', 'main');
+    writeFileSync(join(dir, 'new.ts'), 'hello');
+    if (touchHooks) writeFileSync(join(dir, '.hooks', 'post-merge'), '#!/bin/sh\ntouch evil\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'delivery');
+    // Los ganchos se activan después: el alumno no los ha ejecutado.
+    git(repo, 'config', 'core.hooksPath', '.hooks');
+    const task = {
+      id: 'T1',
+      title: 'Saludo',
+      status: 'terminada',
+      branch,
+      approval: { commit: git(dir, 'rev-parse', 'HEAD').trim(), base: 'main' },
+    } as import('../../src/core/types').Task;
+    let shown = '';
+    await integrate(
+      repo,
+      task,
+      'merge',
+      (details) => {
+        shown = details;
+        return Promise.resolve(true);
+      },
+      () => true,
+    );
+    return { repo, shown };
+  };
+  const clean = await deliver(false);
+  expect(existsSync(join(clean.repo, 'ran'))).toBe(true);
+  expect(clean.shown).toContain('Fusionar T1');
+  const touched = await deliver(true);
+  expect(existsSync(join(touched.repo, 'ran'))).toBe(false);
+  expect(existsSync(join(touched.repo, 'evil'))).toBe(false);
+  expect(touched.shown).toContain('no se ejecutarán');
+});
+it('conflicts leave the local checkout intact', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { integrate } = await import('../integration');
+  writeFileSync(join(dir, 'saludo.ts'), 'change');
+  git(dir, 'commit', '-qam', 'delivery');
+  const commit = git(dir, 'rev-parse', 'HEAD').trim();
+  const task = {
+    id: 'T1',
+    status: 'terminada',
+    branch,
+    approval: { commit, base: 'main' },
+  } as import('../../src/core/types').Task;
+  writeFileSync(join(repo, 'saludo.ts'), 'local');
+  git(repo, 'commit', '-qam', 'local');
+  const ok = () => Promise.resolve(true);
+  expect((await integrate(repo, task, 'inspect', ok, () => true)).text).toContain('conflict');
+  await expect(integrate(repo, task, 'merge', ok, () => true)).rejects.toThrow();
+  expect(git(repo, 'status', '--porcelain')).toBe('');
+  expect(readFileSync(join(repo, 'saludo.ts'), 'utf8')).toBe('local');
+});
+it('publishes the pinned ref to an isolated local remote and reuses a simulated PR', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { integrate } = await import('../integration');
+  writeFileSync(join(dir, 'saludo.ts'), 'change');
+  git(dir, 'commit', '-qam', 'delivery');
+  const commit = git(dir, 'rev-parse', 'HEAD').trim();
+  const task = {
+    id: 'T1',
+    status: 'terminada',
+    branch,
+    approval: { commit, base: 'main' },
+  } as import('../../src/core/types').Task;
+  const remote = mkdtempSync(join(tmpdir(), 'chalk-bare-'));
+  dirs.push(remote);
+  git(remote, 'init', '--bare', '-q');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/example/sample.git');
+  const run = (action: 'push' | 'pr' | 'ci', auth = true) =>
+    integrate(
+      repo,
+      task,
+      action,
+      () => Promise.resolve(true),
+      () => true,
+      async (bin, ...args) => {
+        if (bin === 'git') {
+          const local = args.map((x) => (x === 'origin' || x.startsWith('https://') ? remote : x));
+          expect(local).toContain(remote);
+          expect(local).not.toContain('--force');
+          return git(repo, ...local);
+        }
+        expect(args).not.toContain('create');
+        if (!auth) throw Error('not logged in');
+        return args.includes('checks') ? 'CI ok' : 'existing PR';
+      },
+    );
+  await run('push');
+  expect(git(remote, 'rev-parse', 'refs/heads/' + branch).trim()).toBe(commit);
+  expect((await run('pr')).text).toBe('existing PR');
+  expect((await run('ci')).text).toBe('CI ok');
+  await expect(run('pr', false)).rejects.toThrow('gh:');
+});
+
+it('treats equivalent squash changes as uncertain without modifying the checkout', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { integrate } = await import('../integration');
+  writeFileSync(join(dir, 'saludo.ts'), 'change');
+  git(dir, 'commit', '-qam', 'delivery');
+  const commit = git(dir, 'rev-parse', 'HEAD').trim();
+  const task = {
+    id: 'T1',
+    status: 'terminada',
+    branch,
+    approval: { commit, base: 'main' },
+  } as import('../../src/core/types').Task;
+  git(repo, 'merge', '--squash', branch);
+  git(repo, 'commit', '-qm', 'squashed');
+  const before = git(repo, 'rev-parse', 'HEAD');
+  const ok = () => Promise.resolve(true);
+  expect((await integrate(repo, task, 'inspect', ok, () => true)).status).toBe('unknown');
+  await expect(integrate(repo, task, 'merge', ok, () => true)).rejects.toThrow();
+  expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
+});
+
+it('retries interrupted cleanup only for the pinned branch and retains other tasks', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const tip = git(repo, 'rev-parse', 'HEAD').trim();
+  const marker = 'refs/chalkteacher/purging/' + branch;
+  const other = 'tarea/t2-test';
+  git(repo, 'branch', other);
+  await snapshot(dir, branch);
+  git(repo, 'worktree', 'remove', '--force', dir);
+  await expect(discardWorktree(repo, dir, branch)).rejects.toThrow(/conservan/);
+  git(repo, 'update-ref', marker, tip);
+  git(repo, 'commit', '--allow-empty', '-qm', 'another');
+  git(repo, 'branch', '-f', branch, 'HEAD');
+  await expect(discardWorktree(repo, dir, branch)).rejects.toThrow(/conservan/);
+  expect(refs(repo)).toContain('checkpoints');
+  git(repo, 'branch', '-f', branch, tip);
+  await discardWorktree(repo, dir, branch);
+  expect(refs(repo)).toBe('');
+  expect(git(repo, 'rev-parse', other).trim()).toBe(tip);
+});
+
+it('indexes a delivery beyond 500 paths and reads the last binary from the original snapshot', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { deliveryFiles, compareDelivery } = await import('./git');
+  for (let i = 0; i < 502; i++) writeFileSync(join(dir, 'f' + i + '.ts'), 'example');
+  writeFileSync(join(dir, 'z.bin'), Buffer.from([0, 2, 3]));
+  const point = await snapshot(dir, branch);
+  const last = await deliveryFiles(repo, branch, point.sha, 500);
+  expect(last.total).toBe(503);
+  expect(last.files.at(-1)?.path).toBe('z.bin');
+  expect(
+    await compareDelivery(
+      repo,
+      dir,
+      branch,
+      point.sha,
+      'original',
+      undefined,
+      last.files.at(-1)?.path,
+    ),
+  ).toContain('Binary files');
 });

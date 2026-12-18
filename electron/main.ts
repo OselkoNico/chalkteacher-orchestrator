@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  Notification,
   dialog,
   ipcMain,
   nativeImage,
@@ -16,6 +17,11 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
+import { activeNotices } from '../src/core/notices';
+import { opinion } from './agents/opinion';
+import { periodRows, completionPeriod } from '../src/core/coordination';
+import { integrate, Operation } from './integration';
+import { PrefKeySchema, PrefValueSchema } from '../src/core/prefs';
 import { createDockIndicator } from './dock';
 import { pathToFileURL } from 'node:url';
 import {
@@ -54,7 +60,7 @@ import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/clas
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
 import { dropDemoLeftovers } from '../src/core/legacy';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
-import { insideRepo, listFiles, repoRoot } from './agents/git';
+import { deliveryFiles, compareDelivery, insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
 import { detectEditors, editorPlan, isMedia, openInEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
@@ -295,12 +301,35 @@ function classroomList(classroom: ClassroomStore, current: string | null): Class
     try {
       const parsed = TeacherConfigSchema.safeParse(JSON.parse(value));
       if (!parsed.success) continue;
-      list.push({
+      const room: ClassroomInfo = {
         path: project,
         animal: parsed.data.animal,
         vacation: classroom.getSetting(vacationKey(project)) === '1',
         current: project === current,
-      });
+      };
+      list.push(room);
+      if (!room.current) {
+        const saved = ClassroomStateSchema.safeParse(
+          JSON.parse(classroom.getSetting(classroomKey(project)) ?? 'null'),
+        );
+        if (saved.success) {
+          room.pending = activeNotices(saved.data).map((n) => {
+            const task = saved.data.tasks.find((x) => x.id === n.taskId);
+            return {
+              ...n,
+              title: task?.title ?? '',
+              owner:
+                task?.teacher?.name ??
+                saved.data.agents.find((x) => x.id === task?.agentId)?.name ??
+                '',
+            };
+          });
+          const lastWeek = new Date(completionPeriod(Date.now(), true));
+          lastWeek.setDate(lastWeek.getDate() - 7);
+          room.usageRows = periodRows(saved.data, +lastWeek);
+          room.savedAt = Number(classroom.getSetting('saved:' + project) ?? 0);
+        }
+      }
     } catch {
       // Un ajuste roto (o un profesor trasladado, que deja '') no es un aula.
     }
@@ -440,12 +469,69 @@ function registerIpc(
   });
 
   handle(IPC.load, () => classroom.load());
-  handle(IPC.save, (input) => {
+  handle(IPC.save, (input, alerts) => {
     const parsed = ClassroomStateSchema.safeParse(input);
     if (!parsed.success) throw new Error('Estado del aula no válido');
+    const types = z.array(z.string().max(20)).max(5).optional().parse(alerts);
+    const previous = types?.length ? classroom.load() : null;
     classroom.save(parsed.data);
+    const project = repo();
+    if (!types?.length || !previous || !project || !Notification.isSupported()) return;
+    const seen = new Set(activeNotices(previous).map((n) => n.key));
+    for (const n of activeNotices(parsed.data)) {
+      if (!types.includes(n.kind) || seen.has(n.key)) continue;
+      try {
+        const notice = new Notification({ title: 'Chalkteacher', body: n.taskId, silent: true });
+        notice.on('click', () => {
+          const win = BrowserWindow.getAllWindows()[0];
+          win?.show();
+          win?.focus();
+          win?.webContents.send(IPC.noticeClick, { repo: project, key: n.key });
+        });
+        notice.on('failed', () => console.warn('Notificación no disponible'));
+        notice.show();
+      } catch {
+        console.warn('Notificación no disponible');
+      }
+    }
   });
 
+  let integrating = false;
+  handle(IPC.integrate, async (project, input, commit, operation) => {
+    const id = TaskIdSchema.parse(input);
+    const source = () =>
+      classroom
+        .load()
+        ?.tasks.find(
+          (x) => x.id === id && x.approval?.commit === commit && x.status === 'terminada',
+        );
+    const valid = () => !!source() && project === repo() && !manager.isRunning(id);
+    const task = source();
+    if (!task || !valid() || integrating || typeof project !== 'string')
+      throw new Error('Entrega no disponible');
+    integrating = true;
+    try {
+      return await integrate(
+        project,
+        task,
+        Operation.parse(operation),
+        async (detail) =>
+          (
+            await dialog.showMessageBox({
+              type: 'warning',
+              message: 'Git · ' + id,
+              detail,
+              buttons: ['Cancelar', 'OK'],
+              defaultId: 0,
+              cancelId: 0,
+            })
+          ).response === 1,
+        valid,
+      );
+    } finally {
+      integrating = false;
+    }
+  });
   handle(IPC.repoGet, () => classroom.getSetting('repo'));
   /**
    * Deja el aula actual guardada con su proyecto y trae la de `root` (o null
@@ -456,8 +542,10 @@ function registerIpc(
     let teacherMoved = false;
     if (leaving) {
       const current = ClassroomStateSchema.safeParse(input);
-      if (current.success)
+      if (current.success) {
         classroom.setSetting(classroomKey(leaving), JSON.stringify(current.data));
+        classroom.setSetting('saved:' + leaving, String(Date.now()));
+      }
       try {
         const stored = classroom.getSetting(classroomKey(root));
         saved = stored ? dropDemoLeftovers(JSON.parse(stored)) : null;
@@ -601,10 +689,20 @@ function registerIpc(
     return true;
   });
 
-  handle(IPC.repoFiles, async () => {
+  handle(IPC.repoFiles, async (query, offset) => {
     const repo = classroom.getSetting('repo');
     if (!repo) return { files: [], total: 0, changed: [] };
-    const [list, changed] = await Promise.all([listFiles(repo), changedFiles(repo)]);
+    const [list, changed] = await Promise.all([
+      query === undefined
+        ? listFiles(repo)
+        : listFiles(
+            repo,
+            80,
+            z.string().max(500).parse(query),
+            z.number().int().nonnegative().default(0).parse(offset),
+          ),
+      changedFiles(repo),
+    ]);
     return { ...list, changed };
   });
   /**
@@ -615,13 +713,16 @@ function registerIpc(
     const repo = classroom.getSetting('repo');
     if (!repo) throw new Error('Elige primero el repositorio del proyecto.');
     if (taskId === null) return { root: repo, readOnly: null };
+    const task = classroom.load()?.tasks.find((x) => x.id === taskId);
+    if (!task || task.discarded) throw new Error('Tarea no disponible');
     const folder = manager.taskFolder(taskId);
     if (!folder) throw new Error('La carpeta de esa tarea ya no existe (¿ya la aprobaste?).');
     return {
       root: folder,
-      readOnly: manager.isRunning(taskId)
-        ? 'El alumno sigue trabajando en este archivo: espera a que entregue para editarlo.'
-        : null,
+      readOnly:
+        task.status !== 'en_revision' || manager.isRunning(taskId)
+          ? 'El alumno sigue trabajando en este archivo: espera a que entregue para editarlo.'
+          : null,
     };
   }
   handle(IPC.fileRead, async (input) => {
@@ -629,6 +730,12 @@ function registerIpc(
     const repo = classroom.getSetting('repo');
     // Tarea ya aprobada: su carpeta no existe, pero sus cambios siguen en su rama.
     if (repo && taskId && branch && !manager.taskFolder(taskId)) {
+      if (
+        !classroom
+          .load()
+          ?.tasks.some((t) => t.id === taskId && t.branch === branch && t.status === 'terminada')
+      )
+        throw new Error('Rama no disponible');
       return readBranchFile(repo, branch, path);
     }
     const { root, readOnly } = fileRoot(taskId);
@@ -693,7 +800,112 @@ function registerIpc(
       z.string().max(500).optional().parse(instruction),
     );
   });
-  handle(IPC.taskPatch, (input) => manager.patch(TaskIdSchema.parse(input)));
+  function delivery(input: unknown) {
+    const id = TaskIdSchema.parse(input);
+    const task = classroom
+      .load()
+      ?.tasks.find((x) => x.id === id && x.status === 'en_revision' && !x.discarded);
+    if (!task?.branch || manager.isRunning(id)) throw new Error('Entrega no disponible');
+    const index = task.restoredTo
+      ? task.checkpoints.findIndex((x) => x.sha === task.restoredTo)
+      : task.checkpoints.length - 1;
+    return {
+      task,
+      branch: BranchSchema.parse(task.branch),
+      point: task.checkpoints[index],
+      previous: task.checkpoints[index - 1],
+    };
+  }
+  const opinions = new Map<string, AbortController>();
+  app.on('will-quit', () => {
+    for (const turn of opinions.values()) turn.abort();
+  });
+  handle(IPC.opinion, async (project, input, sha, cancel) => {
+    const id = TaskIdSchema.parse(input);
+    if (typeof project !== 'string' || repo() !== project)
+      throw new Error('Proyecto no disponible');
+    const key = JSON.stringify([project, id, sha]);
+    if (z.boolean().parse(cancel)) {
+      opinions.get(key)?.abort();
+      return null;
+    }
+    const { task, point, branch } = delivery(id);
+    const dir = manager.taskFolder(id);
+    if (!dir || !point || point.sha !== sha || opinions.has(key))
+      throw new Error('Entrega no disponible');
+    const controller = new AbortController();
+    opinions.set(key, controller);
+    try {
+      const patch = await compareDelivery(
+        project,
+        dir,
+        branch,
+        point.sha,
+        'original',
+        undefined,
+        undefined,
+      );
+      const provider = task.providerId === 'codex' ? 'claude' : 'codex';
+      const accepted = await dialog.showMessageBox({
+        type: 'question',
+        message: provider + ' · ' + id,
+        detail:
+          project +
+          ' · ' +
+          point.sha +
+          ' · ' +
+          patch.length +
+          ' caracteres. Se enviará el diff y se consumirá cuota.',
+        buttons: ['Cancelar', 'OK'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (!accepted.response || controller.signal.aborted) return null;
+      if (project !== repo() || delivery(id).point?.sha !== sha)
+        throw new Error('La entrega cambió');
+      return { sha: point.sha, ...(await opinion(provider, patch, controller.signal)) };
+    } finally {
+      opinions.delete(key);
+    }
+  });
+  handle(IPC.taskFiles, async (project, input, sha, offset) => {
+    const { branch, point } = delivery(input);
+    if (!point || point.sha !== sha || project !== repo()) throw new Error('Entrega no disponible');
+    return deliveryFiles(
+      z.string().parse(project),
+      branch,
+      point.sha,
+      z.number().int().nonnegative().parse(offset),
+    );
+  });
+  handle(IPC.taskPatch, async (input, options) => {
+    const { task, branch, point, previous } = delivery(input);
+    if (!options) return manager.patch(task.id);
+    const query = z
+      .object({
+        project: z.string(),
+        sha: z.string(),
+        base: z.enum(['original', 'current', 'previous']),
+        index: z.number().int().min(-1),
+      })
+      .parse(options);
+    const dir = manager.taskFolder(task.id);
+    if (query.project !== repo() || point?.sha !== query.sha)
+      throw new Error('Entrega no disponible');
+    const file =
+      query.index < 0
+        ? undefined
+        : (await deliveryFiles(query.project, branch, point.sha, query.index)).files[0]?.path;
+    if (
+      !dir ||
+      query.project !== repo() ||
+      point?.sha !== query.sha ||
+      (query.index >= 0 && !file) ||
+      (query.base === 'previous' && !previous)
+    )
+      throw new Error('Comparación no disponible');
+    return compareDelivery(query.project, dir, branch, point.sha, query.base, previous?.sha, file);
+  });
 
   handle(IPC.portsList, () => openPorts(processRoots()));
   handle(IPC.portOpen, async (input) => {
@@ -725,13 +937,46 @@ function registerIpc(
     return updateCli(provider);
   });
   handle(IPC.awakeGet, () => awakeState());
+  handle(IPC.prefsGet, () =>
+    Object.fromEntries(
+      classroom.settingsWithPrefix('pref:').map((x) => [x.key.slice('pref:'.length), x.value]),
+    ),
+  );
+  handle(IPC.prefSet, (key, value) => {
+    const name = 'pref:' + PrefKeySchema.parse(key);
+    const parsed = PrefValueSchema.parse(value);
+    if (parsed === null) classroom.deleteSetting(name);
+    else classroom.setSetting(name, parsed);
+  });
   handle(IPC.awakeSet, (input) => {
     setAwake(z.boolean().parse(input));
     return awakeState();
   });
-  handle(IPC.taskDiscard, async (taskId, branch) => {
+  const cleaning = new Set<string>();
+  handle(IPC.taskDiscard, async (taskId, branch, project, mode) => {
     try {
-      await manager.discard(TaskIdSchema.parse(taskId), BranchSchema.parse(branch));
+      const id = TaskIdSchema.parse(taskId);
+      const task = classroom.load()?.tasks.find((t) => t.id === id);
+      if (
+        !project ||
+        project !== repo() ||
+        !task?.discarded ||
+        !task.trashFrom ||
+        task.branch !== branch ||
+        cleaning.has(id) ||
+        String(branch).split('-')[0] !== 'tarea/' + id.toLowerCase()
+      )
+        throw new Error('Revisa la tarea y su rama.');
+      cleaning.add(id);
+      try {
+        await manager.discard(
+          id,
+          BranchSchema.parse(branch),
+          z.enum(['recover', 'purge']).parse(mode) === 'recover',
+        );
+      } finally {
+        cleaning.delete(id);
+      }
       return { ok: true, error: null };
     } catch (error) {
       return {
@@ -740,14 +985,27 @@ function registerIpc(
       };
     }
   });
-  handle(IPC.taskRestore, async (taskId, branch, sha) => {
+  handle(IPC.taskRestore, async (taskId, branch, sha, project) => {
     try {
-      const done = await manager.restore(
-        TaskIdSchema.parse(taskId),
-        BranchSchema.parse(branch),
-        ShaSchema.parse(sha),
-      );
-      return { ok: true, ...done };
+      const current = delivery(taskId);
+      if (
+        project !== repo() ||
+        branch !== current.branch ||
+        !current.task.checkpoints.some((x) => x.sha === sha) ||
+        cleaning.has(current.task.id)
+      )
+        throw new Error('Entrega no disponible');
+      cleaning.add(current.task.id);
+      try {
+        const done = await manager.restore(
+          TaskIdSchema.parse(taskId),
+          BranchSchema.parse(branch),
+          ShaSchema.parse(sha),
+        );
+        return { ok: true, ...done };
+      } finally {
+        cleaning.delete(current.task.id);
+      }
     } catch (error) {
       return {
         ok: false,
@@ -755,13 +1013,22 @@ function registerIpc(
       };
     }
   });
-  handle(IPC.taskConfirm, async (taskId, message) => {
+  handle(IPC.taskConfirm, async (taskId, message, project, sha) => {
     try {
-      const done = await manager.confirm(
-        TaskIdSchema.parse(taskId),
-        ConfirmMessageSchema.parse(message),
-      );
-      return { ok: true, error: null, ...done };
+      const { task, branch, point } = delivery(taskId);
+      if (project !== repo() || (point?.sha ?? null) !== sha || cleaning.has(task.id))
+        throw new Error('Entrega no disponible');
+      cleaning.add(task.id);
+      try {
+        const done = await manager.confirm(
+          TaskIdSchema.parse(taskId),
+          ConfirmMessageSchema.parse(message),
+          { branch, tree: point?.tree },
+        );
+        return { ok: true, error: null, ...done };
+      } finally {
+        cleaning.delete(task.id);
+      }
     } catch (error) {
       return {
         ok: false,

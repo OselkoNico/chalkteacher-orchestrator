@@ -28,6 +28,13 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
     let page = await app.firstWindow();
     await expect(page.getByRole('button', { name: /Profesor Búho/ })).toBeVisible();
 
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+    });
+    const choose = page.getByRole('button', { name: 'Abrir proyecto local' });
+    await choose.click();
+    await expect(choose).toBeVisible();
+    await expect(page.getByTestId('sin-profesor')).toContainText('codex');
     // La ventana no tiene Node ni nada más que el puente.
     expect(await page.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe(
       'undefined',
@@ -37,27 +44,39 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'answerAgent',
       'askTeacher',
       'browser',
+      'cancelWhisperDownload',
       'chooseRepo',
       'cliStatus',
       'cliVersions',
+      'cloneRepo',
       'closeTerminal',
       'confirmTask',
+      'dictationStatus',
       'discardTask',
+      'downloadWhisperModel',
       'getAwake',
       'getConversation',
       'getEditors',
       'getLevels',
       'getLimits',
+      'getPrefs',
+      'getPrincipal',
       'getRepo',
       'getTeacherConfig',
       'getTeacherMemory',
+      'githubAccount',
+      'installWhisper',
+      'integrate',
       'listClassrooms',
       'listConversations',
       'listPorts',
       'loadClassroom',
+      'microphoneAccess',
       'onAgentFeed',
       'onAwake',
+      'onDictation',
       'onLimits',
+      'onNoticeClick',
       'onTeacherActivity',
       'onTerminalData',
       'onTerminalExit',
@@ -65,26 +84,35 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'openFile',
       'openPort',
       'openTerminal',
+      'opinion',
       'readFile',
+      'removeWhisperModel',
       'repoFiles',
       'resizeTerminal',
       'restoreCheckpoint',
       'retireTeacher',
       'saveClassroom',
       'saveConversation',
+      'saveDictation',
       'setAwake',
       'setEditor',
       'setLevels',
+      'setPref',
+      'setPrincipal',
       'setTeacherConfig',
       'setTeacherMemory',
       'setVacation',
       'startAgent',
+      'startDictation',
       'stopAgent',
       'stopPort',
       'stopTeacher',
+      'taskFiles',
       'taskPatch',
       'teacherModels',
+      'teacherSkills',
       'teachersTaken',
+      'transcribe',
       'updateCli',
       'writeFile',
       'writeTerminal',
@@ -275,5 +303,268 @@ test('el navegador de la app abre tu servidor local, señala un elemento y no sa
     await app.close();
     server.close();
     rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('papelera en SQLite conserva un worktree y su checkpoint al reabrir Electron', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { createHash } = await import('node:crypto');
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { prepareWorktree, snapshot } = await import('../electron/agents/git');
+  const { DEFAULT_TEACHER } = await import('../src/core/teacherBrain');
+  const root = mkdtempSync(join(tmpdir(), 'chalk-recovery-'));
+  const project = join(root, 'repo');
+  const dataDir = join(root, 'data');
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(dataDir);
+  mkdirSync(project);
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
+  const launch = () => electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  let app: Awaited<ReturnType<typeof launch>> | undefined;
+  try {
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.org');
+    git('commit', '--allow-empty', '-qm', 'Initial');
+    const branch = 'tarea/t1-recovery';
+    const folder = join(
+      dataDir,
+      'worktrees',
+      createHash('sha256').update(project).digest('hex').slice(0, 12),
+      'T1',
+    );
+    await prepareWorktree(project, branch, folder);
+    writeFileSync(join(folder, 'draft.txt'), 'pending');
+    const point = await snapshot(folder, branch);
+    const store = openStore(join(dataDir, 'chalkteacher.db'));
+    store.setSetting('repo', project);
+    store.setSetting('profesor:' + project, JSON.stringify(DEFAULT_TEACHER));
+    const state = reducer(createClassroom(), {
+      type: 'createTask',
+      now: 1,
+      input: {
+        title: 'Recovery',
+        providerId: 'codex',
+        assignedAgentId: null,
+        dependsOn: [],
+        zone: 'test',
+        start: 'idea',
+        scheduledAt: null,
+      },
+    });
+    const task = state.tasks[0];
+    if (!task) throw Error();
+    Object.assign(task, {
+      status: 'en_revision',
+      agentId: 'codex-1',
+      branch,
+      changes: [{ path: 'draft.txt', added: 1, removed: 0 }],
+      files: ['draft.txt'],
+      checkpoints: [{ ...point, at: 1, files: 1, added: 1, removed: 0, kind: 'entrega' }],
+    });
+    store.save(state);
+    store.close();
+    app = await launch();
+    let page = await app.firstWindow();
+    await page.getByTestId('revision-T1').getByText('Descartar').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Papelera' }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            ((await window.chalk?.loadClassroom()) as ReturnType<typeof createClassroom> | null)
+              ?.tasks[0]?.discarded,
+        ),
+      )
+      .toBe(true);
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await page.getByText('Papelera · 1').click();
+    await page.getByRole('button', { name: /T1.*Deshacer descarte/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Deshacer descarte' }).click();
+    await expect(page.getByTestId('revision-T1')).toContainText('draft.txt');
+    expect(readFileSync(join(folder, 'draft.txt'), 'utf8')).toBe('pending');
+    expect(git('for-each-ref', '--format=%(objectname)', 'refs/chalkteacher/checkpoints')).toBe(
+      point.sha,
+    );
+    await page.getByTestId('revision-T1').getByText('Ver cambios').click();
+    await expect(page.getByTestId('diff-revision')).toContainText('pending');
+    git('branch', 'tarea/t2-test');
+    await page.getByTestId('revision-T1').getByText('Descartar').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Papelera' }).click();
+    const item = page.getByRole('button', { name: /T1.*Deshacer descarte/ });
+    if (!(await item.isVisible())) await page.getByText('Papelera · 1').click();
+    await item.click();
+    await page.getByRole('button', { name: 'Eliminar definitivamente' }).dblclick();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Papelera · 1')).toHaveCount(0);
+    expect(existsSync(folder)).toBe(false);
+    expect(git('for-each-ref', '--format=%(refname)', 'refs/chalkteacher')).toBe('');
+    expect(git('branch', '--list', 'tarea/*')).toContain('tarea/t2-test');
+    expect(git('branch', '--list', branch)).toBe('');
+  } finally {
+    await app?.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación simulada', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { createHash } = await import('node:crypto');
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { prepareWorktree, snapshot } = await import('../electron/agents/git');
+  const { DEFAULT_TEACHER } = await import('../src/core/teacherBrain');
+  const root = mkdtempSync(join(tmpdir(), 'chalk-recovery-'));
+  const project = join(root, 'repo');
+  const dataDir = join(root, 'data');
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(dataDir);
+  mkdirSync(project);
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
+  const launch = () => electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  let app: Awaited<ReturnType<typeof launch>> | undefined;
+  try {
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.org');
+    git('commit', '--allow-empty', '-qm', 'Initial');
+    const branch = 'tarea/t1-recovery';
+    const folder = join(
+      dataDir,
+      'worktrees',
+      createHash('sha256').update(project).digest('hex').slice(0, 12),
+      'T1',
+    );
+    await prepareWorktree(project, branch, folder);
+    writeFileSync(join(folder, 'draft.txt'), 'pending');
+    const point = await snapshot(folder, branch);
+    const store = openStore(join(dataDir, 'chalkteacher.db'));
+    store.setSetting('repo', project);
+    store.setSetting('profesor:' + project, JSON.stringify(DEFAULT_TEACHER));
+    const state = reducer(createClassroom(), {
+      type: 'createTask',
+      now: 1,
+      input: {
+        title: 'Recovery',
+        providerId: 'codex',
+        assignedAgentId: null,
+        dependsOn: [],
+        zone: 'test',
+        start: 'idea',
+        scheduledAt: null,
+      },
+    });
+    const task = state.tasks[0];
+    if (!task) throw Error();
+    Object.assign(task, {
+      status: 'en_revision',
+      agentId: 'codex-1',
+      branch,
+      changes: [{ path: 'draft.txt', added: 1, removed: 0 }],
+      files: ['draft.txt'],
+      checkpoints: [{ ...point, at: 1, files: 1, added: 1, removed: 0, kind: 'entrega' }],
+    });
+
+    const initial = git('rev-parse', 'HEAD');
+    const other = join(root, 'secondary');
+    mkdirSync(other);
+    store.setSetting('profesor:' + other, JSON.stringify({ ...DEFAULT_TEACHER, animal: 'oso' }));
+    store.setSetting('vacaciones:' + other, '1');
+    store.setSetting(
+      'aula:' + other,
+      JSON.stringify({ ...state, tasks: [{ ...task, title: 'Secondary delivery' }] }),
+    );
+    task.measurements = [
+      {
+        at: Date.now(),
+        id: '1:0',
+        agent: 'codex-1',
+        usage: { inputTokens: 41, cachedTokens: 8, outputTokens: 7, costUsd: null },
+      },
+    ];
+    store.save(state);
+    store.close();
+    app = await launch();
+    let page = await app.firstWindow();
+    await app.evaluate(({ Notification }) => {
+      Notification.isSupported = () => false;
+    });
+    await page.evaluate(() => {
+      localStorage.setItem('notify:revision', '1');
+      localStorage.setItem('quiet:enabled', '0');
+    });
+    await page.getByRole('button', { name: /Baúl de ideas/ }).press('Enter');
+    await page.getByText('Plantillas', { exact: true }).first().press('Enter');
+    const template = page.locator('form.template');
+    await template.locator('[name=title]').fill('Idea local segura');
+    await template.getByRole('button', { name: 'Crear idea', exact: true }).press('Enter');
+    const nextTask = page.getByTestId('tarea-T2');
+    await expect(nextTask).toContainText('Idea local segura');
+    await nextTask.getByRole('button', { name: 'Descartar' }).press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Papelera' }).press('Enter');
+    await page.getByRole('button', { name: /Pendientes · 2/ }).click();
+    await expect(page.getByRole('dialog')).toContainText('Secondary delivery');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Recovery/ })
+      .press('Enter');
+    const review = page.getByTestId('revision-T1');
+    await review.getByRole('button', { name: 'Ver cambios' }).press('Enter');
+    await expect(page.getByTestId('diff-revision')).toContainText('+pending');
+    await review.getByRole('button', { name: 'Aprobar y confirmar' }).press('Enter');
+    await expect(review).toHaveCount(0);
+    expect(git('rev-parse', 'HEAD')).toBe(initial);
+    const commit = git('rev-parse', branch);
+    expect(commit).not.toBe(initial);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            ((await window.chalk?.loadClassroom()) as ReturnType<typeof createClassroom>)?.tasks[0]
+              ?.approval?.commit,
+        ),
+      )
+      .toBe(commit);
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.getByRole('button', { name: /Pendientes · 1/ })).toBeVisible();
+    const saved = await page.evaluate(
+      async () => (await window.chalk?.loadClassroom()) as ReturnType<typeof createClassroom>,
+    );
+    expect(saved.tasks[0]?.measurements).toEqual(task.measurements);
+    expect(saved.tasks[1]?.trashFrom).toBe('idea');
+    await page.getByText('Papelera · 1').press('Enter');
+    await page.getByRole('button', { name: /T2.*Deshacer descarte/ }).press('Enter');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Deshacer descarte' })
+      .press('Enter');
+    await page.getByRole('button', { name: /Baúl de ideas/ }).press('Enter');
+    await expect(page.getByTestId('tarea-T2')).toContainText('Idea local segura');
+    const inspect = () =>
+      page.evaluate(
+        ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'inspect'),
+        [project, commit] as const,
+      );
+    expect((await inspect())?.status).toBe('pending');
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+    });
+    const result = await page.evaluate(
+      ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'merge'),
+      [project, commit] as const,
+    );
+    expect(result?.status).toBe('integrated');
+    expect((await inspect())?.status).toBe('integrated');
+    // Fusión con su propio commit: el de la tarea queda como segundo padre.
+    expect(git('rev-parse', 'HEAD^2')).toBe(commit);
+    expect(readFileSync(join(project, 'draft.txt'), 'utf8')).toBe('pending');
+  } finally {
+    await app?.close();
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -32,6 +32,16 @@ export const AutomationTemplateSchema = z.object({
 });
 export type AutomationTemplate = z.infer<typeof AutomationTemplateSchema>;
 
+/**
+ * Una plantilla del Baúl de ideas: la misma ficha, pero sin IA ni zona fijas.
+ * La IA se elige al mandar la idea a la pizarra o al programarla.
+ */
+export const IdeaTemplateSchema = AutomationTemplateSchema.extend({
+  providerId: z.string().default(''),
+  zone: z.string().trim().max(60).default(''),
+});
+export type IdeaTemplate = z.infer<typeof IdeaTemplateSchema>;
+
 /** Una expresión cron válida y que no se repita más de una vez por hora. */
 export const CronExpressionSchema = z
   .string()

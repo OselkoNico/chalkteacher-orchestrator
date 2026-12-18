@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useCallback, useRef, useEffect, useState, type CSSProperties } from 'react';
+import { GithubPicker } from './ui/GithubPicker';
+import { Trash } from './ui/Trash';
 import { Avatar } from './ui/Avatar';
 import styles from './App.module.css';
 import { useClassroom } from './useClassroom';
@@ -9,6 +11,8 @@ import { TeacherSettings } from './ui/TeacherSettings';
 import { StudentTranscript, studentWorker, teacherWorker } from './ui/StudentTranscript';
 import { Blackboard } from './ui/Blackboard';
 import { ProjectPanel } from './ui/ProjectPanel';
+import { applyAppearance } from './ui/Preferences';
+import { Palette } from './ui/Palette';
 import { TopBar } from './ui/TopBar';
 import { StatusBar } from './ui/StatusBar';
 import { Resizer, useColumnWidths } from './ui/Resizer';
@@ -64,7 +68,10 @@ function NoDesktop() {
 function Classroom() {
   const classroom = useClassroom();
   const { state } = classroom;
+  useEffect(() => applyAppearance(classroom.real.repo ?? ''), [classroom.real.repo]);
+  const [cloning, setCloning] = useState(false);
   const review = {
+    opinion: classroom.secondOpinion,
     addComment: classroom.addReviewComment,
     removeComment: classroom.removeReviewComment,
     restore: classroom.restoreCheckpoint,
@@ -76,17 +83,63 @@ function Classroom() {
    * cuando se pone él mismo con una tarea, como la sesión de un alumno.
    */
   const [teacherWork, setTeacherWork] = useState(false);
-  const [showPanel, setShowPanel] = useState(true);
+  const [viewport, setViewport] = useState(window.innerWidth);
+  useEffect(() => {
+    const update = () =>
+      setViewport(window.innerWidth / Number(document.documentElement.style.zoom || 1));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(document.documentElement);
+    window.addEventListener('scaleChange', update);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scaleChange', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+  const [compactOpen, setCompactOpen] = useState(false);
+  const [left, setLeft] = useState(true);
+  const [widePanel, setWidePanel] = useState(true);
+  const compact = viewport < 1200;
+  const showPanel = compact ? compactOpen : widePanel;
+  const setShowPanel = compact ? setCompactOpen : setWidePanel;
   /** La revisión que hay que enseñar; cambia en cada clic aunque sea la misma tarea. */
   const [focus, setFocus] = useState<{ taskId: string; at: number } | null>(null);
 
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const reviewing = state.tasks.some((x) => x.id === expanded && x.status === 'en_revision');
+  if (expanded && !reviewing) setExpanded(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!reviewing) return;
+    const close = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !e.isComposing &&
+        !document.querySelector('dialog[open]') &&
+        !(
+          e.target instanceof Element && e.target.closest('textarea,input,select,.xterm,.cm-editor')
+        )
+      ) {
+        setExpanded(null);
+      }
+    };
+    window.addEventListener('keydown', close);
+    document.querySelector<HTMLElement>('[data-reviewing] > div:first-child button')?.focus();
+    return () => {
+      window.removeEventListener('keydown', close);
+      returnFocus.current?.focus();
+    };
+  }, [reviewing]);
   function openReview(taskId: string) {
-    const task = state.tasks.find((t) => t.id === taskId);
-    setView(task?.agentId ?? 'profesor');
-    setShowPanel(true);
+    if (!reviewing && document.activeElement instanceof HTMLElement)
+      returnFocus.current = document.activeElement;
+    setExpanded(taskId);
     setFocus({ taskId, at: Date.now() });
   }
-  const { widths, resize } = useColumnWidths();
+  const { widths: preferred, resize } = useColumnWidths();
 
   /**
    * Un archivo abierto desde la pestaña Proyecto. Sin dividir, ocupa el centro
@@ -94,6 +147,20 @@ function Classroom() {
    * (sin perder lo que llevas escrito) y vuelve con su botón en la cabecera.
    * Dividido, el chat a un lado y el archivo al otro.
    */
+  const [attachment, attach] = useState('');
+  const [unsaved, record] = useState<Set<number>>(() => new Set());
+  const dirtyChanged = useCallback(
+    (at: number, dirty: boolean) =>
+      record((old) => {
+        if (old.has(at) === dirty) return old;
+        const updated = new Set(old);
+        if (dirty) updated.add(at);
+        else updated.delete(at);
+        return updated;
+      }),
+    [],
+  );
+  const [tabs, setTabs] = useState<OpenedFile[]>([]);
   const [file, setFile] = useState<OpenedFile | null>(null);
   /**
    * El navegador de la app va en el mismo sitio que el archivo: uno de los
@@ -102,15 +169,24 @@ function Classroom() {
   const [browser, setBrowser] = useState<BrowserTarget | null>(null);
   const [side, setSide] = useState<'archivo' | 'navegador'>('archivo');
   const [sideVisible, setSideVisible] = useState(false);
-  const [split, setSplit] = useState(readSplit);
+  const [wantSplit, setSplit] = useState(readSplit);
+  const split = wantSplit && viewport >= 950;
+
   // Al cambiar de proyecto, el archivo del anterior se cierra.
   const [fileRepo, setFileRepo] = useState(classroom.real.repo);
   if (fileRepo !== classroom.real.repo) {
+    attach('');
+    setTabs([]);
+    record(new Set());
+    setExpanded(null);
+    setFocus(null);
     setFileRepo(classroom.real.repo);
     setFile(null);
   }
 
   function select(next: View) {
+    setExpanded(null);
+    setCompactOpen(false);
     setView(next);
     // Al pulsar su recuadro se vuelve a su chat.
     setTeacherWork(false);
@@ -118,7 +194,18 @@ function Classroom() {
   }
 
   function openFile(opened: Omit<OpenedFile, 'at'>) {
-    setFile({ ...opened, at: Date.now() });
+    if (noPanelView) select('profesor');
+    setExpanded(null);
+    setCompactOpen(false);
+    const existing = tabs.find(
+      (x) =>
+        x.path === opened.path &&
+        x.taskId === opened.taskId &&
+        (x.branch ?? null) === (opened.branch ?? null),
+    );
+    const tab = existing ?? { ...opened, at: Date.now() };
+    if (!existing) setTabs([...tabs, tab]);
+    setFile(tab);
     setSide('archivo');
     setSideVisible(true);
   }
@@ -131,7 +218,7 @@ function Classroom() {
   }
 
   function toggleSplit() {
-    const next = !split;
+    const next = !wantSplit;
     setSplit(next);
     setSideVisible(true);
     try {
@@ -161,13 +248,29 @@ function Classroom() {
   const onBoard = boardView !== undefined;
   // En los ajustes del profesor y al elegir alumnos el panel del proyecto no pinta nada: se pliega.
   const noPanelView = onBoard || settings || picking || school;
-  const panelVisible = showPanel && !noPanelView;
+  const panelVisible = !!classroom.real.repo && showPanel && !noPanelView;
   const provider = student && state.providers.find((p) => p.id === student.providerId);
   const studentTask = student && state.tasks.find((t) => t.id === student.currentTaskId);
-  const showFile = file !== null && side === 'archivo' && !onBoard && (split || sideVisible);
+  const showFile = file !== null && side === 'archivo' && !noPanelView && (split || sideVisible);
   const showBrowser =
-    browser !== null && side === 'navegador' && !onBoard && (split || sideVisible);
+    browser !== null && side === 'navegador' && !noPanelView && (split || sideVisible);
   const showSide = showFile || showBrowser;
+  const railVisible = left && !(split && showSide && viewport < 970);
+  const rail = railVisible
+    ? Math.min(
+        preferred.rail,
+        viewport < 1400 ? 264 : 480,
+        viewport - (showSide && split ? 720 : 420),
+      )
+    : 0;
+  const widths = {
+    rail,
+    panel: Math.min(
+      preferred.panel,
+      compact ? viewport - 90 : viewport - rail - (showSide && split ? 720 : 440),
+    ),
+  };
+  const overlay = compact || widths.panel < 280;
   const showMain = !showSide || split;
   const fileChip = file !== null && !showFile && !onBoard;
   const browserChip = !showBrowser && !noPanelView;
@@ -178,6 +281,31 @@ function Classroom() {
   const showTeacherWork = workToggle && teacherWork;
   const ownTask = teacherTask(state);
   const teacherBusy = teacherStatus(state);
+  const paneMeta = settings
+    ? s.principal
+    : picking
+      ? s.pickStudentsMeta
+      : school
+        ? s.schoolMeta
+        : student
+          ? [
+              agentLabel(
+                student,
+                provider?.name,
+                classroom.real.clis,
+                studentTask?.model,
+                lastModel(state.tasks, student.id),
+                studentTask ? taskEffort(studentTask) : null,
+              ),
+              studentTask?.branch ?? s.noBranch,
+            ].join(' · ')
+          : onBoard
+            ? BOARD_TITLES[boardView].meta
+            : showTeacherWork
+              ? [teacherMeta(teacher, classroom.real.repo), ownTask?.branch ?? s.noBranch].join(
+                  ' · ',
+                )
+              : teacherMeta(teacher, classroom.real.repo);
 
   return (
     <div className={styles.app}>
@@ -185,10 +313,24 @@ function Classroom() {
         classroom={classroom}
         schoolOpen={school}
         onSchool={() => select(school ? 'profesor' : 'escuela')}
-      />
+      >
+        <Palette
+          key={classroom.real.repo}
+          c={classroom}
+          select={select}
+          open={openFile}
+          review={openReview}
+          toggle={() => setLeft(!left)}
+          panel={(id) => {
+            select('profesor');
+            setShowPanel(true);
+            requestAnimationFrame(() => document.getElementById('pestana-' + id)?.click());
+          }}
+        />
+      </TopBar>
 
       <div
-        className={panelVisible ? styles.main : `${styles.main} ${styles.noPanel}`}
+        className={panelVisible && !overlay ? styles.main : `${styles.main} ${styles.noPanel}`}
         style={
           {
             '--ancho-barra': `${widths.rail}px`,
@@ -196,7 +338,11 @@ function Classroom() {
           } as CSSProperties
         }
       >
-        <aside className={styles.rail}>
+        <aside
+          className={styles.rail}
+          style={{ display: railVisible ? undefined : 'none', gridColumn: 1 }}
+        >
+          <Trash key={classroom.real.repo} classroom={classroom} />
           <AgentList
             state={state}
             view={current}
@@ -216,11 +362,27 @@ function Classroom() {
             onNewTeacher={() => setView('contratar')}
           />
         </aside>
-        <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
+        {railVisible && (
+          <Resizer side="rail" label={s.railWidth} widths={widths} onResize={resize} />
+        )}
 
-        <div className={showSide && split ? `${styles.center} ${styles.split}` : styles.center}>
+        <div
+          style={{ gridColumn: 3 }}
+          className={showSide && split ? `${styles.center} ${styles.split}` : styles.center}
+        >
           <main className={showMain ? styles.pane : `${styles.pane} ${styles.hiddenPane}`}>
             <header className={styles.paneHead}>
+              <button
+                aria-label={t.focusMode}
+                title={t.focusMode}
+                aria-pressed={!left}
+                onClick={() => {
+                  setLeft(!left);
+                  setShowPanel(!left);
+                }}
+              >
+                ☰
+              </button>
               <h2 className={styles.paneTitle}>
                 {settings ? (
                   teacher.config ? (
@@ -242,34 +404,25 @@ function Classroom() {
                   teacherTitle(teacher.config)
                 )}
               </h2>
-              <span className={styles.paneMeta}>
-                {settings
-                  ? s.principal
-                  : picking
-                    ? s.pickStudentsMeta
-                    : school
-                      ? s.schoolMeta
-                      : student
-                        ? [
-                            agentLabel(
-                              student,
-                              provider?.name,
-                              classroom.real.clis,
-                              studentTask?.model,
-                              lastModel(state.tasks, student.id),
-                              studentTask ? taskEffort(studentTask) : null,
-                            ),
-                            studentTask?.branch ?? s.noBranch,
-                          ].join(' · ')
-                        : onBoard
-                          ? BOARD_TITLES[boardView].meta
-                          : showTeacherWork
-                            ? [
-                                teacherMeta(teacher, classroom.real.repo),
-                                ownTask?.branch ?? s.noBranch,
-                              ].join(' · ')
-                            : teacherMeta(teacher, classroom.real.repo)}
-              </span>
+              <span className={styles.paneMeta}>{paneMeta}</span>
+              {!onBoard && !settings && !school && !picking && paneMeta && (
+                <details className={styles.modelInfo}>
+                  <summary aria-label={t.showModel} title={t.showModel}>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      stroke="currentColor"
+                      fill="none"
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 6l4 4 4-4" />
+                    </svg>
+                  </summary>
+                  <p>{paneMeta}</p>
+                </details>
+              )}
               {workToggle && (
                 <div className={styles.workToggle} role="group" aria-label={s.teacherViews}>
                   <button
@@ -379,7 +532,36 @@ function Classroom() {
             </header>
 
             <div className={styles.paneBody}>
-              {settings ? (
+              {!classroom.real.repo && !school && !settings && current === 'profesor' ? (
+                <section className={styles.welcome} data-testid="sin-profesor">
+                  <Avatar animal="buho" size={76} />
+                  <h2>
+                    {teacherTitle(null)} · {s.chooseProject}
+                  </h2>
+                  <button onClick={() => void classroom.transferTeacher()}>{t.openLocal}</button>
+                  {cloning ? (
+                    <GithubPicker
+                      onClone={classroom.cloneProject}
+                      onClose={() => setCloning(false)}
+                    />
+                  ) : (
+                    <button onClick={() => setCloning(true)}>{t.agentList.clone}</button>
+                  )}
+                  {(['claude', 'codex'] as const).map((id) => (
+                    <p key={id}>
+                      {id} · {classroom.real.clis?.[id].version ?? t.missingCli}
+                    </p>
+                  ))}
+                  {classroom.classrooms
+                    .filter((x) => !x.current)
+                    .map((x) => (
+                      <button key={x.path} onClick={() => void classroom.openClassroom(x.path)}>
+                        {x.path}
+                      </button>
+                    ))}
+                  {classroom.real.repoError && <p role="alert">{classroom.real.repoError}</p>}
+                </section>
+              ) : settings ? (
                 <TeacherSettings
                   key={hiringNew ? 'contratar' : (teacher.config?.animal ?? 'nuevo')}
                   teacher={teacher}
@@ -409,6 +591,9 @@ function Classroom() {
                 />
               ) : school ? (
                 <SchoolSettings
+                  key={classroom.real.repo}
+                  rooms={classroom.classrooms}
+                  repo={classroom.real.repo ?? ''}
                   state={state}
                   limits={limits}
                   clis={classroom.real.clis}
@@ -434,6 +619,22 @@ function Classroom() {
                 <Blackboard classroom={classroom} onReview={openReview} mode={boardView} />
               ) : (
                 <>
+                  {!showTeacherWork &&
+                    state.tasks.length === 0 &&
+                    teacher.config &&
+                    classroom.real.repo && (
+                      <FirstTask
+                        key={classroom.real.repo}
+                        repo={classroom.real.repo}
+                        select={select}
+                        permissions={() => {
+                          setShowPanel(true);
+                          requestAnimationFrame(() =>
+                            document.getElementById('pestana-proyecto')?.click(),
+                          );
+                        }}
+                      />
+                    )}
                   {showTeacherWork && teacher.config && (
                     <StudentTranscript
                       state={state}
@@ -447,17 +648,16 @@ function Classroom() {
                   {/* Escondido, no desmontado: lo que llevas escrito sigue ahí al volver. */}
                   <div className={showTeacherWork ? styles.hiddenPane : styles.contents}>
                     <TeacherChat
+                      key={classroom.real.repo}
+                      attachment={attachment}
+                      clearAttachment={() => attach('')}
                       chat={classroom.chat}
                       history={classroom.history}
                       onSend={classroom.sendToTeacher}
                       notices={{
                         state,
                         onAnswerPermission: classroom.answerPermission,
-                        // Desde el chat se abre Revisar a la derecha sin dejar al profesor.
-                        onReview: (taskId: string) => {
-                          setShowPanel(true);
-                          setFocus({ taskId, at: Date.now() });
-                        },
+                        onReview: openReview,
                         onRetry: classroom.activateIdea,
                         onDiscard: classroom.discard,
                         onResume: classroom.resumeInterrupted,
@@ -483,18 +683,47 @@ function Classroom() {
               )}
             </div>
           </main>
-          {file && (
+          {tabs.length > 0 && (
             <div className={showFile ? styles.filePane : `${styles.filePane} ${styles.hiddenPane}`}>
-              <FileView
-                file={file}
-                real={classroom.real}
-                split={split}
-                onToggleSplit={toggleSplit}
-                onClose={() => {
-                  setFile(null);
-                  if (browser) setSide('navegador');
-                }}
-              />
+              {tabs.length > 1 && (
+                <div className="fileTabs">
+                  {tabs.map((x) => (
+                    <button
+                      key={x.at}
+                      aria-pressed={x === file}
+                      title={[x.path, x.branch].filter(Boolean).join(' · ')}
+                      onClick={() => setFile(x)}
+                    >
+                      {unsaved.has(x.at) && <span title={t.fileView.unsaved}>● </span>}
+                      {x.taskId ?? t.localCopy} · {x.path.split('/').at(-1)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tabs.map((x) => (
+                <div key={x.at} className={x === file ? styles.contents : styles.hiddenPane}>
+                  <FileView
+                    onAttach={(text) => {
+                      attach(text);
+                      select('profesor');
+                    }}
+                    onDirty={dirtyChanged}
+                    file={x}
+                    active={x === file}
+                    real={classroom.real}
+                    split={split}
+                    onToggleSplit={toggleSplit}
+                    onClose={() => {
+                      const rest = tabs.filter((y) => y !== x);
+                      dirtyChanged(x.at, false);
+                      setTabs(rest);
+                      setFile(rest.at(-1) ?? null);
+                      setSideVisible(rest.length > 0);
+                      if (!rest.length && browser) setSide('navegador');
+                    }}
+                  />
+                </div>
+              ))}
             </div>
           )}
           {browser && (
@@ -504,7 +733,7 @@ function Classroom() {
               <BrowserView
                 target={browser}
                 // Un aviso a pantalla completa quedaría debajo de la página: se esconde mientras.
-                visible={showBrowser && classroom.real.editorAsk === null}
+                visible={!reviewing && showBrowser && classroom.real.editorAsk === null}
                 split={split}
                 onToggleSplit={toggleSplit}
                 onClose={() => {
@@ -527,14 +756,48 @@ function Classroom() {
           )}
         </div>
 
-        {panelVisible && (
+        {panelVisible && !overlay && (
           <Resizer side="panel" label={s.panelWidth} widths={widths} onResize={resize} />
         )}
-        {panelVisible && (
-          <aside className={styles.panel}>
+        {
+          <aside
+            data-reviewing={reviewing || undefined}
+            hidden={!panelVisible && !reviewing}
+            className={reviewing ? styles.reviewDesk : overlay ? styles.drawer : styles.panel}
+            style={overlay && !reviewing ? { width: Math.max(316, widths.panel) } : undefined}
+          >
+            {reviewing ? (
+              <div>
+                <button onClick={() => setExpanded(null)}>← {s.close}</button>
+                <button
+                  onClick={() => {
+                    const pending = state.tasks.filter((x) => x.status === 'en_revision');
+                    const next =
+                      pending[(pending.findIndex((x) => x.id === expanded) + 1) % pending.length];
+                    if (next) openReview(next.id);
+                  }}
+                >
+                  {t.nextDelivery} →
+                </button>
+              </div>
+            ) : (
+              overlay && (
+                <button aria-label={s.close} onClick={() => setShowPanel(false)}>
+                  × {s.hidePanel}
+                </button>
+              )
+            )}
             <ProjectPanel
+              key={classroom.real.repo}
               state={state}
-              selectedAgentId={student?.id ?? null}
+              onTask={(id) => {
+                const task = state.tasks.find((x) => x.id === id);
+                if (task?.status === 'en_revision') openReview(id);
+                else select(task?.teacher ? 'profesor' : (task?.agentId ?? 'pizarra'));
+              }}
+              expanded={expanded}
+              onExpand={openReview}
+              selectedAgentId={reviewing ? null : (student?.id ?? null)}
               focus={focus}
               onApprove={classroom.approve}
               onAnswerPermission={classroom.answerPermission}
@@ -548,7 +811,7 @@ function Classroom() {
               openPath={showFile ? file : null}
             />
           </aside>
-        )}
+        }
       </div>
 
       <StatusBar state={state} paused={classroom.paused} limits={limits} />
@@ -588,4 +851,35 @@ function teacherMeta(teacher: Teacher, repo: string | null): string {
 /** «chalkteacher-orchestrator» de su ruta completa. */
 function projectName(repo: string | null): string {
   return repo?.split('/').filter(Boolean).at(-1) ?? s.thisProject;
+}
+
+function FirstTask({
+  repo,
+  select,
+  permissions,
+}: {
+  repo: string;
+  select: (v: View) => void;
+  permissions: () => void;
+}) {
+  const key = 'guide:' + repo;
+  const [hidden, hide] = useState(() => !!localStorage.getItem(key));
+  if (hidden) return null;
+  return (
+    <details className={styles.guide}>
+      <summary>{t.introGuide}</summary>
+      <p>{t.onboardHelp}</p>
+      <button onClick={() => select('alumnos')}>{s.pickStudents}</button>
+      <button onClick={permissions}>{t.permissionsNav}</button>
+      <button onClick={() => select('ideas')}>{t.firstIdea}</button>
+      <button
+        onClick={() => {
+          localStorage.setItem(key, '1');
+          hide(true);
+        }}
+      >
+        {t.dismissGuide}
+      </button>
+    </details>
+  );
 }

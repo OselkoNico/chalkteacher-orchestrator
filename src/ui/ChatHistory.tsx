@@ -27,42 +27,94 @@ export function HistoryList({
   history: ChatHistoryApi;
   onOpen: (session: ChatSession) => void;
 }) {
+  const [attempt, retry] = useState(0);
+  const [query, filter] = useState('');
+  const [matching, results] = useState<string[]>([]);
+  const [failed, fail] = useState(false);
   const [items, setItems] = useState<SessionSummary[] | null>(null);
 
   useEffect(() => {
     let live = true;
     history.list().then(
       (list) => live && setItems(list),
-      () => live && setItems([]),
+      () => live && fail(true),
     );
     return () => {
       live = false;
     };
-  }, [history]);
+  }, [history, attempt]);
 
+  useEffect(() => {
+    if (!items || !query) return;
+    let live = true;
+    const timeout = setTimeout(() => {
+      void (async () => {
+        const found: string[] = [];
+        for (const item of items) {
+          if (!live) return;
+          const past = await history.open(item.id);
+          if (past?.lines.some((x) => x.text.toLowerCase().includes(query.toLowerCase())))
+            found.push(item.id);
+        }
+        if (live) results(found);
+      })().catch(() => {
+        if (live) fail(true);
+      });
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timeout);
+    };
+  }, [history, items, query]);
   return (
     <div className={styles.history} data-testid="historial">
       <h3>{s.historyTitle}</h3>
       <p className={styles.historyNote}>{s.historyNote}</p>
-      {items === null ? (
+      <input
+        type="search"
+        aria-label={t.historySearch}
+        placeholder={t.historySearch}
+        value={query}
+        onChange={(e) => {
+          results([]);
+          filter(e.target.value);
+        }}
+      />
+      {failed ? (
+        <button
+          onClick={() => {
+            fail(false);
+            retry(attempt + 1);
+          }}
+        >
+          {t.loadFailed}
+        </button>
+      ) : items === null ? (
         <p className={styles.historyNote}>{s.historyLoading}</p>
       ) : items.length === 0 ? (
         <p className={styles.historyNote}>{s.historyEmpty}</p>
       ) : (
         <ul>
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => void history.open(item.id).then((found) => found && onOpen(found))}
-              >
-                <strong>{item.title}</strong>
-                <span>
-                  {dateFormat.format(item.updatedAt)} · {s.messageCount(item.count)}
-                </span>
-              </button>
-            </li>
-          ))}
+          {items
+            .filter(
+              (x) =>
+                !query ||
+                matching.includes(x.id) ||
+                x.title.toLowerCase().includes(query.toLowerCase()),
+            )
+            .map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => void history.open(item.id).then((found) => found && onOpen(found))}
+                >
+                  <strong>{item.title}</strong>
+                  <span>
+                    {dateFormat.format(item.updatedAt)} · {s.messageCount(item.count)}
+                  </span>
+                </button>
+              </li>
+            ))}
         </ul>
       )}
     </div>

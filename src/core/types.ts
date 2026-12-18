@@ -101,6 +101,13 @@ export const TeacherDoerSchema = z.object({
 });
 export type TeacherDoer = z.infer<typeof TeacherDoerSchema>;
 
+export const OpinionSchema = z.object({
+  sha: ShaSchema,
+  provider: z.enum(['claude', 'codex']),
+  text: z.string().max(8000),
+  usage: UsageSchema.nullable(),
+});
+export type Opinion = z.infer<typeof OpinionSchema>;
 export const TaskSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -130,11 +137,21 @@ export const TaskSchema = z.object({
   /** Archivos que ha tocado el alumno, según cuenta su CLI; al entregar, los que cambió. */
   files: z.array(z.string()),
   scheduledAt: z.number().nullable(),
+  startedAt: z.number().optional(),
+  lastActivityAt: z.number().optional(),
+  consecutiveFailures: z.number().int().nonnegative().optional(),
+  priority: z.number().int().min(-10000).max(10000).optional(),
   progress: z.number().min(0).max(100),
   branch: z.string().nullable(),
   /** Por qué está bloqueada, en palabras para la persona. */
   waitingReason: z.string().nullable(),
   createdAt: z.number(),
+  /** La segunda opinión de otra IA sobre una entrega, si la pediste. */
+  opinion: OpinionSchema.optional(),
+  /** El consumo de cada turno, con su hora, para los periodos de consumo (ADR 0006). */
+  measurements: z
+    .array(z.object({ id: z.string(), at: z.number(), agent: z.string(), usage: UsageSchema }))
+    .optional(),
   /** Tokens gastados por el alumno, según su CLI. */
   usage: UsageSchema.nullable().default(null),
   /** Cambios reales en su rama al entregarla. */
@@ -166,7 +183,11 @@ export const TaskSchema = z.object({
   resumes: z.number().int().min(0).default(0),
   /** Lo que le denegaste, dicho en claro. Si se paró por ello, no ha terminado. */
   denied: z.string().max(300).nullable().default(null),
-  /** Descartada: se borró su carpeta y su rama, y ya no sale en la pizarra. */
+  /** Al aprobarla: el commit completo en su rama y tu rama base. Integrarla va aparte. */
+  approval: z.object({ commit: z.string().nullable(), base: z.string().nullable() }).optional(),
+  /** En la papelera: de dónde salió, para devolverla ahí al restaurarla. */
+  trashFrom: z.enum(['idea', 'en_revision']).optional(),
+  /** Descartada: está en la papelera y ya no sale en la pizarra. Su carpeta y su rama siguen hasta eliminarla. */
   discarded: z.boolean().default(false),
   /** Por qué falló el último intento, si falló. */
   failure: z.string().max(2000).nullable().default(null),
@@ -227,6 +248,9 @@ export const ClassroomStateSchema = z.object({
   providers: z.array(ProviderSchema).max(50),
   /** El orden de este array es el orden de los pupitres. Nunca se reordena. */
   agents: z.array(AgentSchema).max(200),
+  teacherUsage: z
+    .array(z.object({ id: z.string(), at: z.number(), agent: z.string(), usage: UsageSchema }))
+    .optional(),
   tasks: z.array(TaskSchema).max(5000),
   log: z.array(LogEntrySchema).max(1000),
   nextTaskNumber: z.number().int().min(1),
@@ -259,7 +283,8 @@ export const NewTaskInputSchema = z
     budget: BudgetSchema.optional(),
     /** Que proponga su plan y espere a que decidas antes de tocar nada. */
     gate: z.boolean().optional(),
-    providerId: z.string().min(1),
+    /** Vacía solo en una idea: la IA se elige al mandarla a la pizarra. */
+    providerId: z.string(),
     assignedAgentId: z.string().min(1).nullable(),
     /** La hace el propio profesor: ningún alumno la coge. */
     teacher: TeacherDoerSchema.nullable().optional(),
@@ -276,5 +301,13 @@ export const NewTaskInputSchema = z
   .refine((t) => t.start !== 'programada' || t.scheduledAt !== null || t.dependsOn.length > 0, {
     message: 'Una tarea programada necesita hora o una tarea a la que esperar',
     path: ['scheduledAt'],
+  })
+  .refine((t) => t.start === 'idea' || t.providerId !== '', {
+    message: 'Elige con qué IA se hace',
+    path: ['providerId'],
+  })
+  .refine((t) => t.providerId !== '' || t.assignedAgentId === null, {
+    message: 'Una idea sin IA no lleva alumno',
+    path: ['assignedAgentId'],
   });
 export type NewTaskInput = z.infer<typeof NewTaskInputSchema>;

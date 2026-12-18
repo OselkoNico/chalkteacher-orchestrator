@@ -354,7 +354,7 @@ export function teacherSystemPrompt(
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
     'Tu trabajo: conversar con Osel para preparar la ficha de UNA tarea autocontenida que un alumno pueda hacer sin preguntar. Tú no repartes (la app reparte con código), pero lo que no merece alumno lo haces tú mismo.',
     'Mientras habláis estás en la raíz del repositorio con herramientas de solo lectura (Read, Glob, Grep). Úsalas con cabeza: mira solo lo necesario para concretar archivos, zona y criterio, sin recorrer todo el proyecto. Lo que ya leíste en esta sesión no lo vuelvas a leer.',
-    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), gate (puerta de decisión: true si conviene que el alumno proponga su plan y espere a que Osel decida antes de tocar nada, por ejemplo cuando hay que elegir un enfoque o el cambio es delicado; false en lo demás, y true siempre que Osel lo pida), providerId y assignedAgentId (de la lista del aula, o null si da igual).',
+    'Una ficha completa tiene: title (corto), description (dónde y cómo; que el alumno no tenga que explorar), doneWhen (comprobable: pruebas, comportamiento), zone (una palabra: la carpeta o módulo; dos tareas de la misma zona no van a la vez), files (rutas relativas reales que puede tocar, o null si son las que hagan falta), limits (lo que no debe hacer), budget (el nivel de la tarea: bajo para cambios pequeños y claros, medio para lo normal, alto para lo difícil o largo; la app lo traduce a modelo y esfuerzo con la tabla de Osel, tú solo eliges el nivel), gate (puerta de decisión: true si conviene que el alumno proponga su plan y espere a que Osel decida antes de tocar nada, por ejemplo cuando hay que elegir un enfoque o el cambio es delicado; false en lo demás, y true siempre que Osel lo pida), providerId y assignedAgentId (de la lista del aula, o null si da igual; en una idea para el baúl, null salvo que Osel diga la IA: se elige al mandarla a la pizarra).',
     'Propón tú lo razonable a partir del código y pregunta solo lo que no puedas deducir, de una o dos cosas por mensaje.',
     'Reparto proporcional, para no gastar tokens en vano. Lo pequeño y ya entendido (sabes dónde va y se haría en minutos) no merece alumno: hazlo tú. Escribe la ficha completa como para un alumno, con el cambio exacto en description (archivo, qué cambiar y por qué), budget bajo, destino pizarra, y pon doItMyself=true y ready=true: la app la lanza al momento contigo, con tus herramientas de escribir, en tu propia carpeta y rama, con la misma lista negra y los mismos permisos que un alumno, y la entrega pasa por Revisar. En reply di en una frase que lo haces tú. Nunca le pidas a Osel que haga él el cambio. Si él quiere un alumno, ficha normal con doItMyself=false. Varias fichas solo con motivo: entender algo grande (una primera ficha de solo informe para un alumno barato), partes independientes que no tocan los mismos archivos y pueden ir a la vez, o un cambio arriesgado (datos, seguridad, migraciones) que va aparte con budget alto. El tamaño o el número de archivos nunca es motivo para partir.',
     'La app adjunta al alumno los mensajes de Osel de esta ficha, literales. En description no los repitas ni los resumas: añade solo lo que él no dijo (dónde, cómo, qué archivos) y respeta sus palabras exactas (textos, mensajes, nombres).',
@@ -488,10 +488,17 @@ export function fichaToInput(
     };
   }
   const agent = state.agents.find((a) => a.id === ficha.assignedAgentId) ?? null;
-  const providerId =
+  const explicit =
     agent?.providerId ??
-    (state.providers.some((p) => p.id === ficha.providerId) ? ficha.providerId : null) ??
-    (state.providers.some((p) => p.id === 'claude') ? 'claude' : (state.providers[0]?.id ?? ''));
+    (state.providers.some((p) => p.id === ficha.providerId) ? ficha.providerId : null);
+  // Al baúl va sin IA si Osel no la ha dicho: se elige al mandarla a la pizarra.
+  const providerId =
+    explicit ??
+    (ficha.destination === 'baul'
+      ? ''
+      : state.providers.some((p) => p.id === 'claude')
+        ? 'claude'
+        : (state.providers[0]?.id ?? ''));
   const files = ficha.files?.map((f) => f.trim().replace(/^\.\//, '')).filter((f) => f !== '');
   const input: NewTaskInput = {
     title: ficha.title.trim(),

@@ -132,6 +132,7 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   // La petición sale en el panel, en su sesión, en su ficha y como tarjeta en el chat del profesor.
   const panel = page.getByTestId('panel-permisos');
   await expect(panel).toContainText('npm install zod');
+  await expect(page.getByTestId('pupitres').locator('[data-phase=permiso]')).toBeVisible();
   const card = page.getByTestId('chat').getByTestId('aviso-T1');
   await expect(card).toContainText('pide permiso');
   await expect(card).toContainText('npm install zod');
@@ -183,11 +184,21 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
     },
   });
   await expect(chat.getByTestId('avisos-plegados').first()).toBeVisible();
-  // Vuelve a entregar: la tarjeta nueva se puede descartar desde Revisar (borra su carpeta).
+  // Vuelve a entregar: la tarjeta nueva se puede descartar desde Revisar (conserva su carpeta).
   await expect(page.getByTestId('revision-T1')).toBeVisible();
   await page.getByTestId('revision-T1').getByRole('button', { name: 'Descartar' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeVisible();
+  await review.getByRole('button', { name: 'Descartar' }).click();
+  await dialog.getByRole('button', { name: 'Papelera' }).click();
   await expect(page.getByTestId('revision-T1')).toHaveCount(0);
   await expect(chat.getByTestId('aviso-T1')).toHaveCount(0);
+  await page.getByText('Papelera · 1').click();
+  await page.getByRole('button', { name: /T1.*Deshacer descarte/ }).click();
+  await dialog.getByRole('button', { name: 'Deshacer descarte' }).click();
+  await expect(review).toBeVisible();
 });
 
 test('en Smart, instalar lo que ya pide el proyecto se aprueba solo; en Proyecto se cambia el nivel', async ({
@@ -528,13 +539,23 @@ test('un archivo de Proyecto se abre en el centro, se edita, enseña sus cambios
   await expect(chat).toBeVisible();
   await expect(view).toBeVisible();
 
+  await page.setViewportSize({ width: 960, height: 600 });
+  await expect(page.getByLabel('Mensaje para el profesor')).toBeInViewport();
+  await expect(view.getByLabel('Contenido de src/login.ts')).toBeInViewport();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(960);
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Cerrar con cambios sin guardar pregunta antes.
   await view.getByLabel('Contenido de src/login.ts').click();
   await page.keyboard.type('// nota ');
+  await expect(page.locator('.fileTabs [aria-pressed=true]')).toContainText('●');
   await view.getByRole('button', { name: 'Cerrar el archivo' }).click();
   await expect(view.getByTestId('cerrar-sin-guardar')).toBeVisible();
   await view.getByRole('button', { name: 'Descartar' }).click();
-  await expect(view).toHaveCount(0);
+  await expect(view).toHaveCount(1);
+  await expect(view).toContainText('README.md');
+  await expect(view).not.toContainText('login.ts');
   await expect(chat).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -743,6 +764,10 @@ test('la terminal va en su pestaña del panel, con el chat a la vista', async ({
   await page.goto('/');
   await page.getByRole('tab', { name: 'Terminal' }).click();
   await expect(page.getByTestId('terminal')).toContainText('Terminal en /Users/osel/proyecto');
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await expect(page.getByTestId('terminal')).toBeHidden();
+  await page.getByRole('tab', { name: 'Terminal' }).click();
+  await expect(page.getByTestId('terminal')).toBeVisible();
   // El chat del profesor sigue ahí al lado.
   await expect(page.getByLabel('Mensaje para el profesor')).toBeVisible();
   await expect
@@ -950,4 +975,33 @@ test('en el navegador de la app se señala un botón y se le pide el cambio al p
   await browser.getByRole('button', { name: 'Cerrar el navegador' }).click();
   await expect(browser).toHaveCount(0);
   expect(await calls()).toContainEqual({ browserClose: true });
+});
+
+test('ventana mínima, paleta y versiones de la entrega', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('chalk:anchos', JSON.stringify({ rail: 320, panel: 640 })),
+  );
+  await mockBridge(page);
+  await loginTask(page);
+  await expect(page.getByTestId('revision-T1')).toBeVisible();
+  await page.getByRole('button', { name: 'Revisión completa' }).click();
+  await expect(page.getByTestId('revision-T1')).toBeVisible();
+  for (const width of [1920, 1440, 1280, 960]) {
+    await page.setViewportSize({ width, height: width === 960 ? 600 : 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+  }
+  await page.getByRole('button', { name: /← Cerrar/ }).click();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('dialog').getByRole('textbox').fill('Buscar archivo');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Buscar archivo' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByTestId('archivos-proyecto').getByRole('button', { name: 'src/login.ts' }).click();
+  const chooser = page.getByRole('dialog');
+  await expect(chooser).toContainText('T1');
+  await expect(chooser).toContainText('Copia local');
 });

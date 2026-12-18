@@ -29,6 +29,7 @@ import {
 } from './automations';
 import { cronLabel } from './cron';
 import {
+  OpinionSchema,
   FileChangeSchema,
   NewTaskInputSchema,
   TEACHER_SEAT,
@@ -46,11 +47,17 @@ import { t } from '../i18n';
  * este código, así que esperar no gasta ni una llamada ni un token.
  */
 
+import { canWait } from './coordination';
 export type Action =
+  | { type: 'wait'; taskId: string; dependency: string; now: number }
+  | { type: 'teacherUsage'; now: number; agent: string; usage: Usage; id: string }
+  | { type: 'opinion'; taskId: string; now: number; report: unknown }
   | { type: 'tick'; now: number }
+  | { type: 'priority'; taskId: string; now: number; value: number }
+  | { type: 'reschedule'; automationId: string; now: number; cron: string; template?: unknown }
   | { type: 'createTask'; now: number; input: unknown }
-  | { type: 'activateIdea'; now: number; taskId: string }
-  | { type: 'approve'; now: number; taskId: string }
+  | { type: 'activateIdea'; now: number; taskId: string; providerId?: string | undefined }
+  | { type: 'approve'; now: number; taskId: string; approval?: Task['approval'] }
   | { type: 'realActivity'; now: number; taskId: string; event: unknown }
   | { type: 'realFinished'; now: number; taskId: string; result: unknown }
   | {
@@ -80,7 +87,7 @@ export type Action =
   | { type: 'acceptRule'; now: number; key: string }
   | { type: 'dismissRule'; now: number; key: string }
   | { type: 'removeRule'; now: number; key: string }
-  | { type: 'discard'; now: number; taskId: string }
+  | { type: 'discard' | 'recover' | 'purge'; now: number; taskId: string }
   | { type: 'requestChanges'; now: number; taskId: string; feedback: string }
   /** Un comentario tuyo en una línea del diff de una entrega. */
   | { type: 'addReviewComment'; now: number; taskId: string; comment: unknown }
@@ -124,6 +131,64 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       releaseScheduledTasks(draft, action.now);
       runDueAutomations(draft, action.now);
       break;
+    case 'teacherUsage': {
+      draft.teacherUsage ??= [];
+      if (!draft.teacherUsage.some((x) => x.id === action.id))
+        draft.teacherUsage.push({
+          id: action.id,
+          at: action.now,
+          agent: action.agent,
+          usage: action.usage,
+        });
+      return draft;
+    }
+    case 'opinion': {
+      const task = draft.tasks.find((x) => x.id === action.taskId);
+      const parsed = OpinionSchema.safeParse(action.report);
+      if (!task || !parsed.success || !task.checkpoints.some((x) => x.sha === parsed.data.sha))
+        break;
+      task.opinion = parsed.data;
+      if (parsed.data.usage && !task.measurements?.some((x) => x.id === 'review:' + action.now)) {
+        task.measurements ??= [];
+        task.measurements.push({
+          id: 'review:' + action.now,
+          at: action.now,
+          agent: parsed.data.provider,
+          usage: parsed.data.usage,
+        });
+      }
+      break;
+    }
+    case 'wait': {
+      const task = draft.tasks.find((x) => x.id === action.taskId);
+      if (task && canWait(draft, task, action.dependency)) task.dependsOn.push(action.dependency);
+      break;
+    }
+    case 'priority': {
+      const task = draft.tasks.find(
+        (x) =>
+          x.id === action.taskId &&
+          !x.archived &&
+          ['lista', 'idea', 'programada', 'bloqueada'].includes(x.status),
+      );
+      if (task && Number.isInteger(action.value) && Math.abs(action.value) <= 10000)
+        task.priority = action.value;
+      break;
+    }
+    case 'reschedule': {
+      const a = draft.automations.find((x) => x.id === action.automationId);
+      if (a && !cronProblem(action.cron, action.now)) {
+        if (action.template !== undefined) {
+          const validated = AutomationTemplateSchema.safeParse(action.template);
+          if (!validated.success || !validateNewTask(draft, taskInput(validated.data)).ok)
+            return state;
+          a.template = validated.data;
+        }
+        a.cron = action.cron;
+        a.nextRunAt = nextRunAt(action.cron, action.now);
+      }
+      break;
+    }
     case 'createAutomation':
       createAutomation(draft, action.input, action.cron, action.now);
       break;
@@ -162,13 +227,13 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
       createTask(draft, action.input, action.now);
       break;
     case 'activateIdea':
-      activateIdea(draft, action.taskId, action.now);
+      activateIdea(draft, action.taskId, action.now, action.providerId);
       break;
     case 'approve':
-      approveTask(draft, action.taskId, action.now);
+      approveTask(draft, action.taskId, action.now, action.approval);
       break;
     case 'realActivity':
-      realActivity(draft, action.taskId, action.event);
+      realActivity(draft, action.taskId, action.event, action.now);
       break;
     case 'realFinished':
       realFinished(draft, action.taskId, action.result, action.now);
@@ -217,6 +282,18 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
     case 'retryWith':
       retryWith(draft, action.taskId, action.condition, action.now);
       break;
+    case 'recover':
+    case 'purge': {
+      const task = draft.tasks.find((t) => t.id === action.taskId && t.discarded && t.trashFrom);
+      if (!task || !task.trashFrom) break;
+      if (action.type === 'recover') {
+        task.status = task.trashFrom;
+        task.archived = false;
+        task.discarded = false;
+      }
+      delete task.trashFrom;
+      break;
+    }
     case 'discard':
       discardTask(draft, action.taskId, action.now);
       break;
@@ -265,7 +342,7 @@ export function validateNewTask(state: ClassroomState, input: unknown): Validati
   const data = parsed.data;
   const errors: string[] = [];
 
-  if (!state.providers.some((p) => p.id === data.providerId)) {
+  if (data.providerId !== '' && !state.providers.some((p) => p.id === data.providerId)) {
     errors.push('Esa IA no existe en el aula');
   }
   if (data.teacher) {
@@ -278,7 +355,8 @@ export function validateNewTask(state: ClassroomState, input: unknown): Validati
     else if (agent.providerId !== data.providerId) errors.push('Ese alumno no es de esa IA');
   }
   for (const depId of data.dependsOn) {
-    if (!state.tasks.some((t) => t.id === depId)) errors.push(`La tarea ${depId} no existe`);
+    if (!state.tasks.some((t) => t.id === depId && !t.discarded))
+      errors.push(`La tarea ${depId} no existe`);
   }
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
@@ -350,7 +428,9 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
     ? 'para hacerla él mismo'
     : task.assignedAgentId
       ? `para ${agentName(draft, task.assignedAgentId)}`
-      : `en la sección de ${providerName(draft, task.providerId)}`;
+      : task.providerId
+        ? `en la sección de ${providerName(draft, task.providerId)}`
+        : 'sin IA todavía';
   addLog(draft, now, 'info', `El profesor escribe ${id} «${task.title}» ${who} (${status}).`);
 }
 
@@ -358,17 +438,39 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
 // Acciones del profesor
 // ---------------------------------------------------------------------------
 
-function activateIdea(draft: ClassroomState, taskId: string, now: number): void {
+function activateIdea(
+  draft: ClassroomState,
+  taskId: string,
+  now: number,
+  providerId?: string,
+): void {
   const task = draft.tasks.find((t) => t.id === taskId);
-  if (!task || task.status !== 'idea') return;
+  if (!task || task.discarded || task.status !== 'idea') return;
+  // Una idea no tiene IA hasta que la mandas a la pizarra: entonces se elige.
+  const chosen = providerId ?? task.providerId;
+  if (!draft.providers.some((p) => p.id === chosen)) {
+    addLog(draft, now, 'info', `${task.id} necesita una IA para ir a la pizarra.`);
+    return;
+  }
+  if (chosen !== task.providerId) {
+    task.providerId = chosen;
+    const agent = draft.agents.find((a) => a.id === task.assignedAgentId);
+    if (agent && agent.providerId !== chosen) task.assignedAgentId = null;
+  }
   task.status = 'lista';
   task.failure = null;
   addLog(draft, now, 'info', `El profesor activa la idea ${task.id}.`);
 }
 
-function approveTask(draft: ClassroomState, taskId: string, now: number): void {
+function approveTask(
+  draft: ClassroomState,
+  taskId: string,
+  now: number,
+  approval?: Task['approval'],
+): void {
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'en_revision') return;
+  if (approval) task.approval = { commit: approval.commit, base: approval.base };
   task.status = 'terminada';
   task.reviewComments = [];
   addLog(draft, now, 'fin', `El profesor aprueba ${task.id}. Terminada.`);
@@ -444,7 +546,12 @@ export function unfinishedDependencies(state: ClassroomState, task: Task): strin
 export function dispatch(draft: ClassroomState, now: number): void {
   const pending = draft.tasks
     .filter((t) => t.status === 'lista' || t.status === 'bloqueada')
-    .sort((a, b) => a.createdAt - b.createdAt || taskNumber(a) - taskNumber(b));
+    .sort(
+      (a, b) =>
+        (b.priority ?? 0) - (a.priority ?? 0) ||
+        a.createdAt - b.createdAt ||
+        taskNumber(a) - taskNumber(b),
+    );
 
   for (const task of pending) {
     const reason = waitingReasonFor(draft, task);
@@ -520,6 +627,8 @@ function findFreeAgent(state: ClassroomState, task: Task): Agent | undefined {
 }
 
 function startTask(draft: ClassroomState, task: Task, agent: Agent | null, now: number): void {
+  task.startedAt = task.lastActivityAt = now;
+  task.consecutiveFailures = 0;
   task.status = 'en_marcha';
   task.agentId = agent?.id ?? TEACHER_SEAT;
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
@@ -584,7 +693,7 @@ function realFeed(
     if (!task) continue;
     if (task.feed?.run === run && item.seq <= task.feed.seq) continue;
     task.feed = { run, seq: item.seq };
-    if (item.type === 'evento') realActivity(draft, item.taskId, item.event);
+    if (item.type === 'evento') realActivity(draft, item.taskId, item.event, now);
     else if (item.type === 'fin') realFinished(draft, item.taskId, item.result, now);
     else {
       const why = approved[item.seq];
@@ -595,11 +704,12 @@ function realFeed(
 }
 
 /** Lo que va contando el alumno real mientras trabaja. */
-function realActivity(draft: ClassroomState, taskId: string, input: unknown): void {
+function realActivity(draft: ClassroomState, taskId: string, input: unknown, now: number): void {
   const event = LiveEventSchema.safeParse(input);
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!event.success || !task || task.status !== 'en_marcha') return;
 
+  task.lastActivityAt = now;
   if (event.data.kind === 'uso') task.usage = withBefore(task, event.data.usage);
   if (event.data.kind === 'modelo') task.model = event.data.model;
   if (event.data.kind === 'nivel') task.plan = event.data.plan;
@@ -607,11 +717,10 @@ function realActivity(draft: ClassroomState, taskId: string, input: unknown): vo
   // La fase y las pruebas salen de sus herramientas: sin preguntar al modelo.
   task.phase = nextPhase(task.phase, event.data);
   const outcome = commandOutcome(event.data);
+  if (outcome) task.consecutiveFailures = outcome.ok ? 0 : (task.consecutiveFailures ?? 0) + 1;
   const run = outcome ? testRun(outcome.command, outcome.ok) : null;
   if (run) task.checks = recordCheck(task.checks, run.command, run.ok);
   if (event.data.kind === 'herramienta') {
-    // Sin saber cuánto falta, cada paso acerca un poco la barra, sin llegar al final.
-    task.progress = Math.min(90, task.progress + 3);
     const path = event.data.target;
     if (
       event.data.tool === 'Editar' &&
@@ -641,6 +750,13 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
   const name = doerName(draft, task);
   const data = result.data;
 
+  task.lastActivityAt = now;
+  if (data.usage) {
+    const id = task.attempts + ':' + task.resumes;
+    task.measurements ??= [];
+    if (!task.measurements.some((x) => x.id === id))
+      task.measurements.push({ id, at: now, agent: task.agentId ?? '', usage: data.usage });
+  }
   task.usage = data.usage ? withBefore(task, data.usage) : task.usage;
   task.summary = data.summary;
   task.sessionId = data.sessionId ?? task.sessionId;
@@ -780,30 +896,21 @@ function answerPermission(
 function retryWith(draft: ClassroomState, taskId: string, condition: string, now: number): void {
   const task = draft.tasks.find((t) => t.id === taskId);
   const extra = condition.trim();
-  if (!task || task.status !== 'idea' || !extra) return;
+  if (!task || task.discarded || task.status !== 'idea' || !extra) return;
   task.limits = [task.limits.trim(), extra].filter(Boolean).join('\n').slice(-1000);
   task.failure = null;
   task.status = 'lista';
   addLog(draft, now, 'info', `Reintentas ${task.id} con una condición nueva: ${extra}`);
 }
 
-/**
- * Descartas una tarea que no salió (tras un fallo o un permiso denegado) o una
- * entrega que no quieres. La app ya ha borrado su carpeta y su
- * rama; aquí deja de salir en la pizarra.
- */
 function discardTask(draft: ClassroomState, taskId: string, now: number): void {
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.discarded) return;
-  const failed = task.status === 'idea' && task.failure !== null;
-  if (!failed && task.status !== 'en_revision') return;
-  task.discarded = true;
-  task.archived = true;
-  task.changesRequested = null;
-  task.reviewComments = [];
-  // Ya no espera revisión: si no, seguiría en «Revisar» y su alumno, ocupado.
+  if (task.status !== 'idea' && task.status !== 'en_revision') return;
+  task.trashFrom = task.status;
+  task.archived = task.discarded = true;
   task.status = 'idea';
-  addLog(draft, now, 'info', `Descartas ${task.id}. Su carpeta y su rama se han borrado.`);
+  addLog(draft, now, 'info', `Papelera · ${task.id}`);
 }
 
 /**

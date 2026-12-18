@@ -398,11 +398,11 @@ export function createAgentManager(deps: ManagerDeps) {
     },
 
     /** Borra la carpeta y la rama de una tarea que descartas. */
-    async discard(taskId: string, branch: string): Promise<void> {
+    async discard(taskId: string, branch: string, checkOnly = false): Promise<void> {
       const repo = deps.repo();
       if (!repo) throw new Error('No hay repositorio elegido.');
       if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
-      await discardWorktree(repo, taskDir(repo, taskId), branch);
+      await discardWorktree(repo, taskDir(repo, taskId), branch, checkOnly);
     },
 
     /**
@@ -418,11 +418,15 @@ export function createAgentManager(deps: ManagerDeps) {
       return { changes: await collectChanges(dir), saved };
     },
 
-    async confirm(taskId: string, message: string) {
+    async confirm(
+      taskId: string,
+      message: string,
+      expected?: { branch: string; tree: string | undefined },
+    ) {
       const repo = deps.repo();
       if (!repo) throw new Error('No hay repositorio elegido.');
       if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
-      return commitAndRemove(repo, taskDir(repo, taskId), message);
+      return commitAndRemove(repo, taskDir(repo, taskId), message, expected);
     },
   };
 }

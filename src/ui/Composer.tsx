@@ -15,6 +15,8 @@ function macFallback(): boolean {
 type Phase = 'idle' | 'recording' | 'transcribing';
 
 interface Props {
+  attachment?: string;
+  clearAttachment?: () => void;
   label: string;
   placeholder: string;
   onSend: (text: string) => void;
@@ -25,8 +27,27 @@ interface Props {
 }
 
 /** La caja para escribir a un agente. Intro envía; Mayúsculas + Intro, salto de línea. */
-export function Composer({ label, placeholder, onSend, commands, children }: Props) {
+export function Composer({
+  attachment,
+  clearAttachment,
+  label,
+  placeholder,
+  onSend,
+  commands,
+  children,
+}: Props) {
   const [text, setText] = useState('');
+  useEffect(() => {
+    if (!commands) return;
+    const fill = (e: Event) => {
+      if (e instanceof CustomEvent && typeof e.detail === 'string') {
+        setText(e.detail);
+        box.current?.focus();
+      }
+    };
+    window.addEventListener('chalk-example', fill);
+    return () => window.removeEventListener('chalk-example', fill);
+  }, [commands]);
   /** La lista de comandos: cuál está marcado y si la has cerrado con Esc. */
   const [picked, setPicked] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -146,7 +167,8 @@ export function Composer({ label, placeholder, onSend, commands, children }: Pro
   function submit(event: { preventDefault: () => void }) {
     event.preventDefault();
     if (text.trim() === '') return;
-    onSend(text);
+    onSend(attachment ? text + '\n\n' + attachment : text);
+    clearAttachment?.();
     setText('');
   }
 
@@ -191,6 +213,17 @@ export function Composer({ label, placeholder, onSend, commands, children }: Pro
   return (
     <div className={styles.dock}>
       {children}
+      {attachment && (
+        <details className="tools">
+          <summary>
+            {t.attachment} · {attachment.split('\n')[0]} · {attachment.length} {t.characters}
+          </summary>
+          <button type="button" onClick={clearAttachment}>
+            × {t.cancelAction}
+          </button>
+          <pre style={{ maxHeight: 100, overflow: 'auto' }}>{attachment}</pre>
+        </details>
+      )}
       <form className={styles.composer} onSubmit={submit}>
         {open && (
           <ul
@@ -239,7 +272,7 @@ export function Composer({ label, placeholder, onSend, commands, children }: Pro
             setPicked(0);
           }}
           onKeyDown={(e) => {
-            if (onListKey(e)) return;
+            if (e.nativeEvent.isComposing || onListKey(e)) return;
             if (e.key === 'Escape' && phase === 'recording') {
               e.preventDefault();
               cancel();

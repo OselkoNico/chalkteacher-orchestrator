@@ -88,14 +88,27 @@ describe('alumnos reales en el motor', () => {
         event: { kind: 'uso', usage: ok.usage },
       },
     );
-    expect(t()).toMatchObject({ progress: 3, files: ['saludo.ts'], usage: ok.usage });
+    expect(t()).toMatchObject({
+      progress: 0,
+      lastActivityAt: T0,
+      files: ['saludo.ts'],
+      usage: ok.usage,
+    });
     const current = t();
     if (!current) throw new Error('Falta T1');
     expect(current.files).toEqual(['saludo.ts']);
 
     // Un CLI no puede colar eventos raros.
     state = run(state, { type: 'realActivity', now: T0, taskId: 'T1', event: { kind: 'x' } });
-    expect(t()?.progress).toBe(3);
+    for (let i = 1; i <= 30; i++)
+      state = run(state, {
+        type: 'realActivity',
+        now: T0 + i,
+        taskId: 'T1',
+        event: { kind: 'herramienta', tool: 'Editar', target: 'saludo.ts', detail: '' },
+      });
+    expect(t()?.progress).toBe(0);
+    expect(t()?.lastActivityAt).toBe(T0 + 30);
   });
 
   it('apunta con qué nivel se lanzó y lo olvida al empezar de cero', () => {
@@ -348,7 +361,7 @@ describe('lo que cuentan los alumnos, en lotes numerados', () => {
   it('aplica un lote entero y salta lo que ya tenía aplicado', () => {
     const items = [tool(1, 'a.ts'), tool(2, 'b.ts')];
     const once = run(realClassroom(), { type: 'realFeed', now: T0, run: 'r1', items });
-    expect(once.tasks[0]).toMatchObject({ progress: 6, files: ['a.ts', 'b.ts'] });
+    expect(once.tasks[0]).toMatchObject({ progress: 0, files: ['a.ts', 'b.ts'] });
     expect(once.tasks[0]?.feed).toEqual({ run: 'r1', seq: 2 });
     // La ventana se recarga y le llega otra vez lo mismo, y algo nuevo.
     const again = run(once, {
@@ -357,7 +370,7 @@ describe('lo que cuentan los alumnos, en lotes numerados', () => {
       run: 'r1',
       items: [...items, tool(3, 'c.ts')],
     });
-    expect(again.tasks[0]).toMatchObject({ progress: 9, files: ['a.ts', 'b.ts', 'c.ts'] });
+    expect(again.tasks[0]).toMatchObject({ progress: 0, files: ['a.ts', 'b.ts', 'c.ts'] });
   });
 
   it('tras reabrir la app los números vuelven a empezar y no se pierde nada', () => {
