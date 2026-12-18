@@ -4,7 +4,7 @@
 
 Una app de escritorio para Mac que dirige a Claude Code y Codex como si fueran una clase: un **profesor** planifica el trabajo contigo, los **alumnos** lo hacen en paralelo y nada llega a tu código hasta que tú lo apruebas.
 
-https://github.com/user-attachments/assets/b8de0b0b-03e8-4943-ad61-2795c1707329
+https://github.com/user-attachments/assets/07660b93-f78f-4193-812f-81e7b0667ab6
 
 ## Funciones
 

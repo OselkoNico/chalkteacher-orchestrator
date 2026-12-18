@@ -4,7 +4,7 @@
 
 A Mac desktop app that runs Claude Code and Codex as if they were a class: a **teacher** plans the work with you, the **students** do it in parallel, and nothing reaches your code until you approve it.
 
-https://github.com/user-attachments/assets/c7831f75-f46d-4346-9fe0-2c85d439a8d5
+https://github.com/user-attachments/assets/abb01a61-755c-46df-8e3c-97c52e261ea1
 
 ## Features
 
