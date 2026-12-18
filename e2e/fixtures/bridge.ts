@@ -67,12 +67,12 @@ export async function mockBridge(page: Page) {
       // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
       loadClassroom: () =>
         Promise.resolve(
-          localStorage.getItem('modo') === 'lento'
+          ['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? '')
             ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
             : null,
         ),
       saveClassroom: (state: unknown) => {
-        if (localStorage.getItem('modo') === 'lento')
+        if (['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? ''))
           sessionStorage.setItem('aula', JSON.stringify(state));
         return Promise.resolve();
       },
@@ -91,10 +91,34 @@ export async function mockBridge(page: Page) {
         });
       },
       // Dos aulas: la tuya y la del Oso en «web», de vacaciones.
+      onNoticeClick: (handle: (item: { repo: string; key: string }) => void) => {
+        const listener = () => handle({ repo: '/Users/osel/proyecto', key: 'obsolete' });
+        window.addEventListener('old-notice', listener);
+        return () => window.removeEventListener('old-notice', listener);
+      },
       listClassrooms: () =>
         Promise.resolve([
           { path: '/Users/osel/proyecto', animal: 'buho', vacation: false, current: true },
-          { path: '/Users/osel/web', animal: 'oso', vacation: true, current: false },
+          {
+            path: '/Users/osel/web',
+            animal: 'oso',
+            vacation: true,
+            current: false,
+            ...(localStorage.getItem('otra-decision')
+              ? {
+                  pending: [
+                    {
+                      taskId: 'T1',
+                      key: 'permiso:T1:1',
+                      kind: 'permiso',
+                      title: 'Revisar el checkout',
+                      owner: 'Oso',
+                    },
+                  ],
+                  savedAt: 1788820000000,
+                }
+              : {}),
+          },
         ]),
       openClassroom: (path: string) => {
         teacher.push({ openClassroom: path });
@@ -152,6 +176,20 @@ export async function mockBridge(page: Page) {
         system.portStopped = true;
         return Promise.resolve({ ok: true, error: null });
       },
+      // Como SQLite: sobreviven a recargar la página.
+      getPrefs: () =>
+        Promise.resolve(
+          Object.fromEntries(
+            Object.keys(localStorage)
+              .filter((k) => k.startsWith('fixture-pref:'))
+              .map((k) => [k.slice('fixture-pref:'.length), localStorage.getItem(k) ?? '']),
+          ),
+        ),
+      setPref: (key: string, value: string | null) => {
+        if (value === null) localStorage.removeItem('fixture-pref:' + key);
+        else localStorage.setItem('fixture-pref:' + key, value);
+        return Promise.resolve();
+      },
       getAwake: () => Promise.resolve({ active: system.awake }),
       setAwake: (on: boolean) => {
         calls.push({ awake: on });
@@ -164,12 +202,21 @@ export async function mockBridge(page: Page) {
         awakeListeners.push(listener);
         return () => undefined;
       },
-      repoFiles: () =>
-        Promise.resolve({
+      repoFiles: (query?: string) => {
+        if (query && localStorage.getItem('slow-search')) {
+          return new Promise((resolve) =>
+            setTimeout(
+              () => resolve({ files: [query + '.ts'], total: 1, changed: [] }),
+              query === 'previous' ? 550 : 5,
+            ),
+          );
+        }
+        return Promise.resolve({
           files: ['README.md', 'src/login.ts'],
           total: 2,
           changed: ['src/login.ts'],
-        }),
+        });
+      },
       // Sin editor elegido, abrir código pregunta con cuál; luego abre siempre ese.
       openFile: (path: string) => {
         teacher.push({ openFile: path, editor: localStorage.getItem('editor') });
@@ -208,6 +255,8 @@ export async function mockBridge(page: Page) {
           },
         };
         const file = files[source.path];
+        if (file && localStorage.getItem('multi-file'))
+          file.content = 'version-' + (source.taskId ?? 'Copia local');
         return Promise.resolve(
           file
             ? { kind: 'texto', ...file, version: 'a'.repeat(64), readOnly: null }
@@ -316,6 +365,14 @@ export async function mockBridge(page: Page) {
       },
       confirmTask: (taskId: string, message: string) => {
         calls.push({ confirm: taskId, message });
+        if (localStorage.getItem('modo') === 'recorrido')
+          return Promise.resolve({
+            ok: true,
+            error: null,
+            commit: 'a'.repeat(40),
+            branch: 'tarea/t1-login',
+            base: 'main',
+          });
         return Promise.resolve({ ok: true, error: null });
       },
       // El profesor real de mentira: a la primera ya tiene la ficha lista.
@@ -504,7 +561,7 @@ export async function mockBridge(page: Page) {
       },
       agentSnapshot: () => Promise.resolve({ run: 'prueba', running: [], items: [] }),
       answerAgent: () => Promise.resolve(),
-      discardTask: () => Promise.resolve(),
+      discardTask: () => Promise.resolve({ ok: true, error: null }),
       // El navegador de la app: la página la pinta el proceso principal, aquí solo se apunta.
       browser: {
         open: (url: string) => {

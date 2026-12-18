@@ -42,13 +42,10 @@ test.describe('aula', () => {
     await page.addInitScript(() => localStorage.setItem('repo', 'ninguno'));
     await mockBridge(page);
     await page.goto('/');
-    await expect(page.getByTestId('sin-profesor')).toContainText('Elige el proyecto');
-    const input = page.getByLabel('Mensaje para el profesor');
-    await input.fill('Arregla el login');
-    await input.press('Enter');
-    await expect(page.getByTestId('chat')).toContainText(
-      'elige el proyecto con «Elegir proyecto…»',
-    );
+    await expect(page.getByTestId('sin-profesor')).toContainText('Elige un proyecto');
+    await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abrir proyecto local' })).toBeVisible();
+    await expect(page.getByTestId('sin-profesor')).toContainText('codex');
   });
 
   test('al pulsar un alumno se ve con qué CLI trabaja, en solo lectura', async ({ page }) => {
