@@ -2,48 +2,50 @@
 
 [Español](README.es.md) · **English**
 
-A Mac desktop app that runs AI coding agents as if they were a class. You are the **principal**. The **teacher** plans the work with you in a chat. The **students** are the official Claude Code and Codex CLIs, working in parallel on your computer with your own subscription. The **blackboard** shows who is doing what, and nothing is committed until you approve it.
+A Mac desktop app that runs Claude Code and Codex as if they were a class: a **teacher** plans the work with you, the **students** do it in parallel, and nothing reaches your code until you approve it.
 
-<!-- Presentation video (English): goes here. -->
+https://github.com/user-attachments/assets/c7831f75-f46d-4346-9fe0-2c85d439a8d5
 
-**Contents:** [How it works](#how-it-works) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [The teacher](#the-teacher) · [The blackboard](#the-blackboard) · [The students](#the-students) · [Permissions](#permissions) · [Review and Git](#review-and-git) · [Work tools](#work-tools) · [Usage and limits](#usage-and-limits) · [Settings and shortcuts](#settings-and-shortcuts) · [Security and privacy](#security-and-privacy) · [Under the hood](#under-the-hood) · [Later on](#later-on)
+## Features
 
-## How it works
+**Plan**
 
-1. **You talk to the teacher.** You explain what you want, and they read the project and draft a task card with you: what to do, when it counts as done, which files or area, and who does it.
-2. **The task goes to the blackboard.** A free student picks it up and works in their own copy of the repository, on their own branch. Your working copy is not touched.
-3. **You watch or you don't.** Each student's session shows live what their CLI says, the tools it uses and the files it edits. If they need something risky, they ask you first.
-4. **You review the delivery.** You see the diff, the tests the student actually ran and the tokens spent. You approve it, request changes or discard it.
-5. **You integrate it when you like.** Merging, publishing the branch and opening a PR are separate steps, each with its own confirmation.
+- **A teacher for each project.** They read the repository and prepare each task with you in a chat. You choose their AI, model, effort and personality, and you can edit what they remember.
+- **Blackboard.** Who is doing what, with priorities and dependencies. Tasks that touch the same area take turns.
+- **Idea chest, scheduled tasks and automations.** For later, for a set time or for every Monday at nine.
+- **Up to three classrooms**, each with its own project, and one inbox with everything waiting for you.
 
-Handing out tasks, waiting and every status notice are plain code, not a model, so they spend no tokens.
+**Work**
 
-## Screenshots
+- **Students in parallel.** Each one uses their AI's official CLI, with your own subscription, in a separate copy of the repository and on their own branch. You can watch them live.
+- **Permissions.** Dangerous actions are always blocked, and risky ones ask you first. Three levels: Strict, Smart and Trusting.
+- **Plan first.** On delicate tasks, the student proposes a plan and waits for your answer.
+- **Model and effort by level**, so that small tasks don't use the most expensive model.
 
-![The classroom: the teacher's chat, the students on the left and a delivery to review on the right](docs/capturas/aula.webp)
+**Review**
 
-| The blackboard                                                    | School settings                                                                     |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![School settings: name, language, appearance and more](docs/capturas/ajustes.webp) |
+- **Full review.** The diff, the tests that were really run, comments on lines and an optional second opinion from the other AI.
+- **Checkpoints.** Go back to an earlier delivery without losing the current one.
+- **Git step by step.** Merge, publish, open a draft PR and check CI, each with its own confirmation.
 
-| Reviewing a delivery                                                     | The built-in browser                                                                                                     |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| ![Full review of a delivery, with its diff](docs/capturas/revision.webp) | ![The browser next to the chat, with a button pointed at and the change request](docs/capturas/navegador-integrado.webp) |
+**And also**
 
-_The screenshots use made-up data. The interface comes in English and Spanish._
+- **Built-in browser.** Open your app on localhost, point at something and ask for the change.
+- **File editor, terminal and open ports**, without leaving the app.
+- **Voice dictation** with local Whisper: the audio doesn't leave your Mac.
+- **Usage.** The 5-hour and weekly limits of each AI, and the tokens of each task.
+- **Interface in English and Spanish**, light and dark themes, and shortcuts you can change (`⌘K` finds everything).
 
-## Getting started
+## Install
 
 You need a Mac, Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`) and the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs, installed and signed in.
+
+To run it from the code:
 
 ```bash
 npm ci
 npm run app
 ```
-
-The app starts with an empty classroom. Choose your project in the sidebar (a folder, or a repository cloned from GitHub), hire its teacher and tell them what you want to build.
-
-> Only use Chalkteacher on your own repositories: Claude Code loads the hooks and MCP servers that a repository brings with it.
 
 ### Installing the app
 
@@ -63,153 +65,46 @@ The app is not signed with an Apple Developer certificate yet, so macOS blocks i
 
 The installed app keeps its data in `~/Library/Application Support/Chalkteacher`. `npm run app` uses a separate folder (`~/Library/Application Support/chalkteacher-orchestrator`), so trying out changes never touches the classrooms of the app you actually use. Both can be open at the same time.
 
-## The teacher
+## Use
 
-Each project has its own teacher. When you hire one you choose their animal, the AI they think with (Claude Code or Codex), the model and the effort. You can change all of it later from the gear on their card.
+1. **Choose your project** in the sidebar, a folder or a repository from GitHub, and hire its teacher.
+2. **Tell the teacher what you want.** They prepare a task card with what to do and when it counts as done.
+3. **Put it on the blackboard.** A free student picks it up. If they need permission, you get a notice.
+4. **Review the delivery.** Approve it, request changes or discard it.
+5. **Merge it when you like.** Until then, it stays on its own branch.
 
-- **Read-only while chatting.** They read the repository to prepare the task, but they don't edit, run commands or load MCP servers.
-- **Task cards you confirm.** Each card goes to the blackboard, to the idea chest or to a date and time, and only when you press its button or say yes. Your words reach the student verbatim.
-- **They do the small things themselves.** If a change isn't worth handing out, the teacher does it under the same rules as a student: own branch, same permissions and your review. You can follow it live in **Their work**.
-- **Memory you can edit.** One layer about how you work (shared by every project) and one about this project. Both are capped in size and stored by the app, so they survive a change of AI.
-- **Conversation history.** The last 30 conversations of each project are kept to reread. When a conversation gets heavy, the app compresses it without calling a model.
-- **Personality.** Direct, teaching, friendly or demanding. It only changes how they talk to you.
-- **Project skills.** They see a summary of the skills in `.claude/skills` and `.agents/skills`, and read one in full only when a task needs it.
-- **Slash commands.** Type `/` to see them: `/clear`, `/compact`, `/model`, `/effort`, `/resume`, `/skills`, `/status`, `/usage`… They follow the names of the teacher's CLI and the app handles them, at no token cost.
-- **Free answers.** "How's it going?", "approve T1", "activate T4" and "which files do they touch?" are answered by code.
-- **Notices as cards.** Permissions, deliveries and failures show up in the chat with their buttons, and fold into one line once answered.
+> Only use Chalkteacher on your own repositories: Claude Code loads the hooks and MCP servers that a repository brings with it.
 
-**Several classrooms.** You can have up to three teachers, each with their own project, blackboard and conversations, and switch between them with a click. A classroom can go on vacation (it stays paused) and a teacher can be moved to another project or retired.
+## Screenshots
 
-## The blackboard
+![The classroom: the teacher's chat, the students on the left and a delivery to review on the right](docs/capturas/aula.webp)
 
-There is one section per AI, with the columns Ready, In progress, Blocked, In review and Done. You can also group it by status, student or dependencies, search it and set priorities.
+| The blackboard                                                    | School settings                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![School settings: name, language, appearance and more](docs/capturas/ajustes.webp) |
 
-- **In parallel, without clashes.** Independent tasks run at the same time. Tasks in the same area of the project take turns, and one that depends on another waits until you approve that one.
-- **Idea chest.** For things you don't want to start yet. Write ideas by hand, from a template or with the teacher; you pick the AI when you send them to the blackboard.
-- **Scheduled.** Tasks that start at a set time or when another one finishes.
-- **Automations.** Tasks that repeat ("every Monday at nine, list the TODOs"), at most once an hour. They can be paused, resumed, run now or deleted, and a run is skipped while the previous task is still open. The app has to be open.
-- **Trash.** Discarded ideas and deliveries keep their folder, branch and checkpoints until you delete them for good.
-- **Inbox.** Everything waiting for you, across all your classrooms.
+| Reviewing a delivery                                                     | The built-in browser                                                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Full review of a delivery, with its diff](docs/capturas/revision.webp) | ![The browser next to the chat, with a button pointed at and the change request](docs/capturas/navegador-integrado.webp) |
 
-## The students
+_The screenshots use made-up data. The interface comes in English and Spanish._
 
-Each student has a fixed desk and an animal of your choice, and works through their AI's official CLI.
+## Privacy
 
-| AI     | What they can do without asking                                                         |
-| ------ | --------------------------------------------------------------------------------------- |
-| Claude | Edit files in the task folder, run the tests and look at Git. No commits and no pushes. |
-| Codex  | Write inside the task folder, in its own sandbox and without network.                   |
+Classrooms, conversations and preferences are saved on your Mac. The app never reads or stores your credentials: it launches the official CLIs, which send what they read to their provider, just as they do in a terminal.
 
-- **Model and effort by level.** The teacher only picks low, medium or high. A table in School settings turns that into a model and an effort for each AI.
-- **Tests first.** If the app can tell how the project's tests are run, the student starts with the test.
-- **Plan before touching anything.** On delicate tasks you can ask for a plan first. You answer **Go ahead**, **Change the plan…** or **Stop**.
-- **Phases.** You see whether they are exploring, implementing or checking.
-- **Work isn't lost.** If the app closes halfway, it offers to resume the task in the same folder and session. It also warns you before quitting while someone is working.
-- **Limits.** A turn stops after 30 minutes, and going over the level's token budget (150k, 500k or 1.5M, not counting cache) needs your permission. Codex only reports its tokens at the end of each turn.
+## Development
 
-## Permissions
-
-Fixed rules decide, not the model:
-
-- **Always forbidden:** `sudo`, commits and pushes by a student, publishing packages, writing or deleting outside their folder, secrets and keys, Git hooks, Mac settings and running downloaded code. You aren't even offered the option to approve these.
-- **Needs your permission:** installing packages, using the internet, reading outside their folder, deleting whole folders, starting servers or touching a file another student is changing.
-- **Allowed:** everything else, inside their folder.
-
-Each request says what they want to do in plain words, why, and the exact command. You can approve it, deny it or give another instruction.
-
-Each project has a level for what needs permission:
-
-| Level           | What it approves on its own                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------ |
-| Strict          | Nothing.                                                                                               |
-| Smart (default) | Low-risk actions, such as installing what the project already requires, and whatever your rules cover. |
-| Trusting        | Almost everything. It still asks about deleting folders, chained commands, file clashes and budget.    |
-
-If you approve the same thing twice, the app suggests a rule. Whatever gets approved automatically is logged in the history with the reason.
-
-With Claude, a guard checks every tool call before it runs and waits for your answer. Codex can't be paused mid-turn, so it relies on its sandbox plus a watcher that stops the CLI if a forbidden command appears, and it asks at the end of the turn.
-
-## Review and Git
-
-- **Full review** in the center of the window: files, unified or split diff, and marks for what you have already reviewed. Very large deliveries are paginated.
-- **What was really tested.** The test commands the student ran and how the last run went, not what their summary says.
-- **Line comments.** Click a line, write what should change and send it all back with **Request changes**. The same student continues in the same session.
-- **Checkpoints.** Every delivery with changes is a snapshot. You can compare them and go back to an earlier one without losing the current state.
-- **Second opinion.** The other AI can review the diff. It is optional and uses quota, so it asks first.
-- **Approve and commit** commits on the task's branch.
-- **Integration.** Compare, merge, publish, open a draft PR, check CI and remove the branch. Each step is enabled after the one it depends on, and says what it will do before doing it. GitHub steps use your `gh` session.
-
-## Work tools
-
-- **Built-in browser.** Open your app on localhost next to the chat, click **Point**, choose an element or an area and say what should change. The teacher gets your words with the selector and the HTML. It only opens addresses on your computer.
-- **Files and editor.** Browse the project, see what changed, edit and save, or open the file in your own editor (Zed, VS Code…). You can attach a selection to your message to the teacher.
-- **Terminal.** A real shell in your repository, in its own tab of the project panel. Only you type in it.
-- **Open ports.** The servers that students or your terminal have running, with buttons to open or stop them.
-- **Voice dictation.** With local Whisper, which transcribes on your Mac without sending the audio anywhere, or with macOS dictation.
-- **GitHub.** Search your repositories and clone one as a new project.
-- **Coffee button.** Keeps the Mac and its screen awake while the class works.
-
-## Usage and limits
-
-- The status bar shows how much of each AI's 5-hour limit is used, and the weekly one on click, with warnings at 80% and 95%. The data comes from what the CLIs already report; if there is none, it says "no data".
-- Each task shows its tokens, and its estimated cost when the CLI gives one.
-- School settings break usage down by day or week, per project or for all classrooms. You can set a budget that warns you without stopping the work.
-
-## Settings and shortcuts
-
-In **School settings** you change your name, language (English or Spanish), light or dark theme, compact mode, scale, animations, classroom name and color, desktop notifications with quiet hours, dictation, code editor and the levels table. It also shows the installed CLI versions and updates them.
-
-Changing the language affects the interface. What the teacher and students write with their model stays in Spanish for now.
-
-| Shortcut (⌘ or Ctrl) | What it does                         |
-| -------------------- | ------------------------------------ |
-| `K`                  | Find actions, tasks and classrooms   |
-| `P`                  | Find a file                          |
-| `Shift` + `F`        | Search past conversations            |
-| `B`                  | Focus mode                           |
-| `J`                  | Terminal                             |
-| `1` · `2` · `3`      | Teacher's chat · Blackboard · Review |
-
-All of them can be changed in settings.
-
-## Security and privacy
-
-- **Your accounts stay in your CLIs.** The app launches the official programs and never reads or stores credentials. What the agents read is sent to their provider, just as when you use the CLI in a terminal.
-- **Your data stays on your Mac.** Classrooms, conversations, memory and preferences are saved in SQLite, in the app's data folder.
-- **Locked-down window.** Sandbox, context isolation, no Node, a strict CSP, no external navigation, and a closed list of messages validated with Zod.
-- **Isolated browser.** The page you open can't reach the app, save cookies to disk, download files or ask for permissions.
-- **Git hooks under control.** A task commit doesn't run hooks. Your hooks do run when you merge or publish, unless the delivery changed them.
-- **Dependencies.** Exact versions, `npm audit` in CI, Dependabot and GitHub Actions pinned by commit.
-
-## Under the hood
-
-Electron, React, TypeScript, Vite, SQLite, Zod, CodeMirror and xterm.js. Tested with Vitest and Playwright.
-
-```
-src/
-  core/        the engine, without React: tasks, permissions, schedules, limits
-  ui/          components and styles (CSS Modules)
-  i18n/        interface texts in Spanish and English
-electron/      main process: window, SQLite, Git, terminal, browser, dictation
-  agents/      launches Claude Code and Codex, with their worktrees and the guard
-e2e/           interface tests in the browser
-e2e-app/       tests of the packaged app
-docs/adr/      architecture decisions
-```
-
-The engine is a pure function, `reducer(state, action) → new state`. Each task runs in its own Git worktree, and checkpoints are commits kept outside any branch. The reasons behind the main decisions are in [`docs/adr/`](docs/adr).
+Electron, React, TypeScript, Vite and SQLite. The engine that hands out the tasks is plain code, so it spends no tokens. The architecture decisions are in [`docs/adr/`](docs/adr).
 
 | Command            | What it does                                    |
 | ------------------ | ----------------------------------------------- |
-| `npm run app`      | Opens the desktop app                           |
-| `npm run package`  | Builds the app into `out/`                      |
-| `npm run dist`     | Builds the `.dmg` installer into `out/make/`    |
 | `npm run dev`      | Interface only, in the browser (without agents) |
 | `npm run check`    | Types, lint, formatting and unit tests          |
 | `npm run test:e2e` | Interface tests                                 |
 | `npm run test:app` | Packages the app and tests it                   |
 
-The tests use fake agents, so they spend no tokens. The app itself has no demo mode.
+The tests use fake agents, so they spend no tokens either.
 
 ## Later on
 
