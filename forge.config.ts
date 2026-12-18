@@ -40,6 +40,17 @@ const config: ForgeConfig = {
     prePackage: async () => {
       execFileSync(process.execPath, ['scripts/legal.mjs', '--strict'], { stdio: 'inherit' });
     },
+    // Sin certificado de Apple: al cambiar el Info.plist (nombre, id, micro) la firma
+    // ad hoc de Electron deja de valer, y macOS diría que la app descargada está
+    // «dañada». Se vuelve a firmar ad hoc con el id de Chalkteacher y se comprueba.
+    postPackage: async (_config, { platform, outputPaths }) => {
+      if (platform !== 'darwin') return;
+      for (const dir of outputPaths) {
+        const app = path.join(dir, 'Chalkteacher.app');
+        execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+        execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' });
+      }
+    },
     packageAfterCopy: async (_config, buildPath) => {
       for (const name of NATIVE_MODULES) {
         cpSync(path.resolve('node_modules', name), path.join(buildPath, 'node_modules', name), {

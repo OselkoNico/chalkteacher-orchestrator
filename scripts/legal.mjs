@@ -67,6 +67,12 @@ writeFileSync(
 );
 
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
+// Electron ya no se baja al instalar (npm ci), sino la primera vez que hace falta:
+// sus avisos vienen con él, así que se baja aquí si aún no está.
+if (!existsSync(path.join(electronDist, 'LICENSES.chromium.html'))) {
+  const installer = path.join(root, 'node_modules', 'electron', 'install.js');
+  if (existsSync(installer)) execFileSync(process.execPath, [installer], { stdio: 'inherit' });
+}
 for (const [from, to] of [
   ['LICENSES.chromium.html', 'LICENSES.chromium.html'],
   ['LICENSE', 'LICENSE.electron.txt'],
