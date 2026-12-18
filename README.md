@@ -4,6 +4,22 @@
 
 A Mac desktop app that runs AI coding agents as if they were a class. You are the **principal**. The **teacher** plans the work with you in a chat. The **students** are the official Claude Code and Codex CLIs, working in parallel on your computer with your own subscription. The **blackboard** shows who is doing what, and nothing is committed until you approve it.
 
+<!-- Presentation video (English): goes here. -->
+
+**Contents:** [How it works](#how-it-works) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [The teacher](#the-teacher) · [The blackboard](#the-blackboard) · [The students](#the-students) · [Permissions](#permissions) · [Review and Git](#review-and-git) · [Work tools](#work-tools) · [Usage and limits](#usage-and-limits) · [Settings and shortcuts](#settings-and-shortcuts) · [Security and privacy](#security-and-privacy) · [Under the hood](#under-the-hood) · [Later on](#later-on)
+
+## How it works
+
+1. **You talk to the teacher.** You explain what you want, and they read the project and draft a task card with you: what to do, when it counts as done, which files or area, and who does it.
+2. **The task goes to the blackboard.** A free student picks it up and works in their own copy of the repository, on their own branch. Your working copy is not touched.
+3. **You watch or you don't.** Each student's session shows live what their CLI says, the tools it uses and the files it edits. If they need something risky, they ask you first.
+4. **You review the delivery.** You see the diff, the tests the student actually ran and the tokens spent. You approve it, request changes or discard it.
+5. **You integrate it when you like.** Merging, publishing the branch and opening a PR are separate steps, each with its own confirmation.
+
+Handing out tasks, waiting and every status notice are plain code, not a model, so they spend no tokens.
+
+## Screenshots
+
 ![The classroom: the teacher's chat, the students on the left and a delivery to review on the right](docs/capturas/aula.webp)
 
 | The blackboard                                                    | School settings                                                                     |
@@ -15,18 +31,6 @@ A Mac desktop app that runs AI coding agents as if they were a class. You are th
 | ![Full review of a delivery, with its diff](docs/capturas/revision.webp) | ![The browser next to the chat, with a button pointed at and the change request](docs/capturas/navegador-integrado.webp) |
 
 _The screenshots use made-up data. The interface comes in English and Spanish._
-
-**Contents:** [How it works](#how-it-works) · [Getting started](#getting-started) · [The teacher](#the-teacher) · [The blackboard](#the-blackboard) · [The students](#the-students) · [Permissions](#permissions) · [Review and Git](#review-and-git) · [Work tools](#work-tools) · [Usage and limits](#usage-and-limits) · [Settings and shortcuts](#settings-and-shortcuts) · [Security and privacy](#security-and-privacy) · [Under the hood](#under-the-hood)
-
-## How it works
-
-1. **You talk to the teacher.** You explain what you want, and they read the project and draft a task card with you: what to do, when it counts as done, which files or area, and who does it.
-2. **The task goes to the blackboard.** A free student picks it up and works in their own copy of the repository, on their own branch. Your working copy is not touched.
-3. **You watch or you don't.** Each student's session shows live what their CLI says, the tools it uses and the files it edits. If they need something risky, they ask you first.
-4. **You review the delivery.** You see the diff, the tests the student actually ran and the tokens spent. You approve it, request changes or discard it.
-5. **You integrate it when you like.** Merging, publishing the branch and opening a PR are separate steps, each with its own confirmation.
-
-Handing out tasks, waiting and every status notice are plain code, not a model, so they spend no tokens.
 
 ## Getting started
 
@@ -209,7 +213,17 @@ The tests use fake agents, so they spend no tokens. The app itself has no demo m
 
 ## Later on
 
-A mobile companion to follow the class and review from your phone, remote execution and plugins.
+What is planned, in no particular order:
+
+- **More AIs.** Open Chalkteacher to other agents with a CLI, such as OpenCode or Gemini CLI, on top of a shared adapter base, so that adding one means writing only its adapter.
+- **Mobile app.** First, push notifications through ntfy. Then, a private web app with the Blackboard and Review, behind Tailscale.
+- **Computer use.** Let agents work with other apps on the computer.
+- **Remote execution.** Run the students on another machine.
+- **Extended GitHub synchronization.**
+- **Plugins.**
+- **Several keys per provider.**
+- **Hibernating idle students.**
+- **Scripts that chain tools.**
 
 ## License
 

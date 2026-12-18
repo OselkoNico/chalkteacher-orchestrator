@@ -4,6 +4,22 @@
 
 Una app de escritorio para Mac que dirige agentes de IA de programación como si fueran una clase. Tú eres el **director**. El **profesor** planifica el trabajo contigo en un chat. Los **alumnos** son los CLI oficiales de Claude Code y Codex, que trabajan en paralelo en tu ordenador con tu propia suscripción. La **pizarra** enseña quién hace qué, y nada se confirma en Git hasta que tú lo apruebas.
 
+<!-- Vídeo de presentación (castellano): va aquí. -->
+
+**Contenido:** [Cómo funciona](#cómo-funciona) · [Capturas](#capturas) · [Empezar](#empezar) · [El profesor](#el-profesor) · [La pizarra](#la-pizarra) · [Los alumnos](#los-alumnos) · [Permisos](#permisos) · [Revisión y Git](#revisión-y-git) · [Herramientas de trabajo](#herramientas-de-trabajo) · [Consumo y límites](#consumo-y-límites) · [Ajustes y atajos](#ajustes-y-atajos) · [Seguridad y privacidad](#seguridad-y-privacidad) · [Por dentro](#por-dentro) · [Más adelante](#más-adelante)
+
+## Cómo funciona
+
+1. **Hablas con el profesor.** Le explicas lo que quieres, y él lee el proyecto y prepara contigo una ficha: qué hay que hacer, cuándo se da por terminado, qué archivos o zona toca y quién lo hace.
+2. **La tarea va a la pizarra.** La coge un alumno libre, que trabaja en su propia copia del repositorio y en su propia rama. Tu copia de trabajo no se toca.
+3. **Miras si te apetece.** La sesión de cada alumno enseña en vivo lo que dice su CLI, las herramientas que usa y los archivos que edita. Si necesita algo arriesgado, te pregunta antes.
+4. **Revisas la entrega.** Ves el diff, las pruebas que el alumno ha ejecutado de verdad y los tokens gastados. La apruebas, pides cambios o la descartas.
+5. **La integras cuando quieras.** Fusionar, publicar la rama y abrir una PR son pasos separados, cada uno con su confirmación.
+
+El reparto de tareas, las esperas y los avisos de estado son código, no un modelo, así que no gastan tokens.
+
+## Capturas
+
 ![El aula: el chat del profesor, los alumnos a la izquierda y una entrega por revisar a la derecha](docs/capturas/aula.webp)
 
 | La pizarra                                                    | Ajustes de la escuela                                                                  |
@@ -15,18 +31,6 @@ Una app de escritorio para Mac que dirige agentes de IA de programación como si
 | ![Revisión completa de una entrega, con su diff](docs/capturas/revision.webp) | ![El navegador junto al chat, con un botón señalado y el cambio que se pide](docs/capturas/navegador-integrado.webp) |
 
 _Las capturas usan datos inventados y están en inglés. La interfaz está en castellano y en inglés._
-
-**Contenido:** [Cómo funciona](#cómo-funciona) · [Empezar](#empezar) · [El profesor](#el-profesor) · [La pizarra](#la-pizarra) · [Los alumnos](#los-alumnos) · [Permisos](#permisos) · [Revisión y Git](#revisión-y-git) · [Herramientas de trabajo](#herramientas-de-trabajo) · [Consumo y límites](#consumo-y-límites) · [Ajustes y atajos](#ajustes-y-atajos) · [Seguridad y privacidad](#seguridad-y-privacidad) · [Por dentro](#por-dentro)
-
-## Cómo funciona
-
-1. **Hablas con el profesor.** Le explicas lo que quieres, y él lee el proyecto y prepara contigo una ficha: qué hay que hacer, cuándo se da por terminado, qué archivos o zona toca y quién lo hace.
-2. **La tarea va a la pizarra.** La coge un alumno libre, que trabaja en su propia copia del repositorio y en su propia rama. Tu copia de trabajo no se toca.
-3. **Miras si te apetece.** La sesión de cada alumno enseña en vivo lo que dice su CLI, las herramientas que usa y los archivos que edita. Si necesita algo arriesgado, te pregunta antes.
-4. **Revisas la entrega.** Ves el diff, las pruebas que el alumno ha ejecutado de verdad y los tokens gastados. La apruebas, pides cambios o la descartas.
-5. **La integras cuando quieras.** Fusionar, publicar la rama y abrir una PR son pasos separados, cada uno con su confirmación.
-
-El reparto de tareas, las esperas y los avisos de estado son código, no un modelo, así que no gastan tokens.
 
 ## Empezar
 
@@ -209,7 +213,17 @@ Las pruebas usan agentes de mentira, así que no gastan tokens. La app no tiene 
 
 ## Más adelante
 
-Una versión para el móvil con la que seguir la clase y revisar, ejecución en remoto y plugins.
+Lo que está previsto, sin un orden concreto:
+
+- **Más IAs.** Abrir Chalkteacher a otros agentes con CLI, como OpenCode o Gemini CLI, sobre una base de adaptadores común, para que añadir uno sea solo escribir su adaptador.
+- **App para el móvil.** Primero, notificaciones push con ntfy. Después, una web privada con la Pizarra y Revisar, detrás de Tailscale.
+- **Uso del ordenador.** Que los agentes puedan trabajar con otras apps del ordenador.
+- **Ejecución en remoto.** Que los alumnos trabajen en otra máquina.
+- **Sincronización ampliada con GitHub.**
+- **Plugins.**
+- **Varias claves por proveedor.**
+- **Hibernar a los alumnos que no hacen nada.**
+- **Scripts que encadenan herramientas.**
 
 ## Licencia
 
