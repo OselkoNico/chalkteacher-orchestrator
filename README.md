@@ -10,9 +10,9 @@ A Mac desktop app that runs AI coding agents as if they were a class. You are th
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | ![The blackboard, one section per AI](docs/capturas/pizarra.webp) | ![School settings: name, language, appearance and more](docs/capturas/ajustes.webp) |
 
-| Reviewing a delivery                                                     | The built-in browser                                                                                           |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| ![Full review of a delivery, with its diff](docs/capturas/revision.webp) | ![The browser next to the chat, with a button pointed at and the change request](docs/capturas/navegador.webp) |
+| Reviewing a delivery                                                     | The built-in browser                                                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Full review of a delivery, with its diff](docs/capturas/revision.webp) | ![The browser next to the chat, with a button pointed at and the change request](docs/capturas/navegador-integrado.webp) |
 
 _The screenshots use made-up data. The interface comes in English and Spanish._
 
