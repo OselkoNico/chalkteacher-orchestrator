@@ -41,6 +41,24 @@ La app arranca con el aula vacía. Elige tu proyecto en la barra lateral (una ca
 
 > Usa Chalkteacher solo con tus propios repositorios: Claude Code carga los hooks y servidores MCP que traiga el repositorio.
 
+### Instalar la app
+
+Para usar Chalkteacher como una app normal del Mac en vez de abrirla desde el código, crea su instalador en tu Mac:
+
+```bash
+npm ci
+npm run dist
+```
+
+Deja `out/make/Chalkteacher-<versión>-<arquitectura>.dmg` (`arm64` en los Mac con Apple silicon). Ábrelo y arrastra Chalkteacher a Aplicaciones.
+
+La app aún no está firmada con un certificado de Apple Developer, así que macOS la bloquea la primera vez que la abres. Para permitirla una vez:
+
+- **macOS 15 Sequoia o posterior:** abre Chalkteacher, cierra el aviso y ve a **Ajustes del Sistema > Privacidad y seguridad**; pulsa **Abrir igualmente** junto al mensaje de Chalkteacher.
+- **macOS 14 o anterior:** haz clic derecho (o Control-clic) en Chalkteacher dentro de Aplicaciones, elige **Abrir** y confírmalo.
+
+La app instalada guarda sus datos en `~/Library/Application Support/Chalkteacher`. `npm run app` usa otra carpeta (`~/Library/Application Support/chalkteacher-orchestrator`), así que probar cambios nunca toca las aulas de la app que usas de verdad. Pueden estar abiertas las dos a la vez.
+
 ## El profesor
 
 Cada proyecto tiene su profesor. Al contratarlo eliges su animal, la IA con la que piensa (Claude Code o Codex), el modelo y el esfuerzo. Todo se puede cambiar después desde la rueda de su recuadro.
@@ -181,6 +199,7 @@ El motor es una función pura, `reducer(estado, acción) → estado nuevo`. Cada
 | ------------------ | ----------------------------------------------- |
 | `npm run app`      | Abre la app de escritorio                       |
 | `npm run package`  | Construye la app en `out/`                      |
+| `npm run dist`     | Crea el instalador `.dmg` en `out/make/`        |
 | `npm run dev`      | Solo la interfaz, en el navegador (sin agentes) |
 | `npm run check`    | Tipos, lint, formato y pruebas unitarias        |
 | `npm run test:e2e` | Pruebas de la interfaz                          |
@@ -194,4 +213,8 @@ Una versión para el móvil con la que seguir la clase y revisar, ejecución en 
 
 ## Licencia
 
-© 2026 Osel (OselkoNico). Todos los derechos reservados. El código se publica para que se pueda ver, pero no se permite copiarlo, modificarlo ni distribuirlo sin permiso.
+Copyright © 2026 Osel Francisco Nicolás Benitez. Todos los derechos reservados.
+
+Puedes descargar y usar Chalkteacher gratis, también en tu trabajo. No puedes modificarla, redistribuirla, venderla ni descompilarla, salvo en lo que la ley permita. El código es público para que se pueda leer, no para reutilizarlo. Se ofrece tal cual, sin garantías. Los términos completos (en inglés) están en [`LICENSE`](LICENSE).
+
+Los componentes de terceros conservan sus propias licencias. Sus avisos van dentro de la app, en **Ajustes > Acerca de > Licencias de terceros** (generados desde las dependencias de producción con `npm run licenses`, más los avisos propios de Electron y Chromium).

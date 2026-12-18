@@ -817,6 +817,15 @@ export const es = {
     updateManual: 'No sé cómo lo instalaste: actualízalo a mano.',
     updated: (v: string) => `Actualizado: ahora tienes la ${v}.`,
     updateFailed: 'No se pudo actualizar:',
+    about: 'Acerca de',
+    aboutVersion: (v: string) => `Chalkteacher ${v}`,
+    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez. Todos los derechos reservados.',
+    aboutNote:
+      'Puedes descargarla y usarla gratis, también en tu trabajo. No se puede modificar, redistribuir, vender ni descompilar, salvo en lo que la ley permita. Se ofrece tal cual, sin garantías. La licencia completa está en inglés.',
+    aboutLicense: 'Ver la licencia',
+    aboutThirdParty: 'Licencias de terceros',
+    aboutChromium: 'Licencias de Chromium',
+    aboutMissing: 'No encuentro ese archivo. En desarrollo, créalo con «npm run licenses».',
     language: 'Idioma',
     languageNote:
       'El idioma de la interfaz. Al cambiarlo se recarga la ventana; lo que escriben el profesor y los alumnos con su modelo sigue en castellano.',

@@ -77,6 +77,8 @@ import { BrowserActionSchema, BrowserBoundsSchema } from '../src/core/browser';
 import { createLimits, type Limits } from './limits';
 import { openStore, type ClassroomStore } from './store';
 import { pendingFiles } from '../src/core/delivery';
+import { dataFolder } from './dataDir';
+import { legalFile, LegalDocSchema } from './legal';
 
 /**
  * Proceso principal de Chalkteacher. Medidas de seguridad, siguiendo la guía
@@ -786,6 +788,17 @@ function registerIpc(
   });
 
   handle(IPC.clis, () => cliStatus());
+  handle(IPC.aboutGet, () => ({ version: app.getVersion(), electron: process.versions.electron }));
+  handle(IPC.legalOpen, async (input) => {
+    const file = legalFile(LegalDocSchema.parse(input), {
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      appPath: app.getAppPath(),
+    });
+    if (!existsSync(file)) return false;
+    // Texto y HTML: se abren con su programa (TextEdit, el navegador), sin ejecutar nada.
+    return (await shell.openPath(file)) === '';
+  });
   handle(IPC.limitsGet, () => limits?.refresh() ?? null);
   handle(IPC.agentStart, (input) => {
     const request = StartAgentRequestSchema.parse(input);
@@ -1107,6 +1120,13 @@ function waitingForYou(classroom: ClassroomStore): string[] {
   return parsed.data.tasks
     .filter((t) => t.status === 'en_marcha' && t.permission?.state === 'pendiente')
     .map((t) => t.id);
+}
+
+// Antes que nada (también antes del candado de instancia): la app instalada y la
+// de desarrollo guardan sus datos en carpetas distintas. Si se pasa
+// --user-data-dir (las pruebas), manda esa carpeta.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', dataFolder(app.getPath('appData'), app.isPackaged));
 }
 
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.

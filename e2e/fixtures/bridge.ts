@@ -147,6 +147,8 @@ export async function mockBridge(page: Page) {
           codex: { version: system.codex, model: 'gpt-6.2-sol' },
           claude: { version: '2.1.337', model: null },
         }),
+      about: () => Promise.resolve({ version: '1.0.0', electron: '45.6.1' }),
+      openLegal: () => Promise.resolve(true),
       // Codex tiene una versión nueva; Claude Code está al día.
       cliVersions: () =>
         Promise.resolve({
