@@ -194,3 +194,15 @@ export function pendingFiles(tasks: readonly Task[]): { taskId: string; files: s
     )
     .map((t) => ({ taskId: t.id, files: t.changes.map((c) => c.path) }));
 }
+
+export function activityWarning(task: Task, now: number, paused: boolean) {
+  const phase = taskPhase(task);
+  if (!phase || paused) return null;
+  if ((task.consecutiveFailures ?? 0) >= 3) return 'failures';
+  if (
+    task.lastActivityAt != null &&
+    now - task.lastActivityAt >= (phase === 'comprobando' ? 45 : 15) * 60000
+  )
+    return 'inactive';
+  return null;
+}

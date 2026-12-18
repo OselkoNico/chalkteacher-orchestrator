@@ -41,6 +41,7 @@ export type Snapshot = z.infer<typeof SnapshotSchema>;
 export const MAX_COMMENTS = 20;
 
 export const ReviewCommentSchema = z.object({
+  sha: ShaSchema.optional(),
   id: z.string().max(40),
   path: z.string().min(1).max(500),
   /** Número de línea en el archivo nuevo, o en el viejo si la línea se quitó. */

@@ -6,7 +6,7 @@
 
 .hint {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-tenue);
 }
 
@@ -86,7 +86,7 @@ button.number:focus-visible {
   width: calc(100% - 12px);
   margin: 2px 6px 4px;
   padding: 4px 8px;
-  border-left: 3px solid var(--tiza-amarilla);
+  border: 1px solid color-mix(in srgb, var(--tiza-amarilla) 35%, transparent);
   border-radius: 5px;
   background: var(--superficie-2);
   font: 12px/1.4 var(--letra);
@@ -133,4 +133,45 @@ button.number:focus-visible {
 .buttons button {
   padding: 2px 10px;
   font: 12px var(--letra);
+}
+.diff {
+  min-width: 0;
+  container-type: inline-size;
+}
+.lines {
+  font-size: 13px;
+}
+@container (min-width:740px) {
+  .lines[data-split='true'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .lines[data-split='true'] .row {
+    grid-row: var(--diff-row);
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  .lines[data-split='true'] .row[data-kind='añadida'] {
+    grid-column: 2;
+  }
+  .lines[data-split='true'] .row[data-kind='quitada'] {
+    grid-column: 1;
+  }
+  .lines[data-split='true'] .line {
+    min-width: 0;
+    grid-template-columns: 36px 1fr;
+  }
+  .lines[data-split='true'] .code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+:global([data-reviewing]) .lines {
+  max-height: calc(100vh / var(--scale, 1) - 320px);
+  min-height: 140px;
+  padding-block: 12px;
+  border: 1px solid var(--linea-2);
+  background: var(--barra);
 }
