@@ -1,13 +1,13 @@
 /* La ventana: barra de arriba, las tres zonas y la barra de estado. */
 .app {
-  height: 100vh;
+  height: calc(100vh / var(--scale, 1));
   display: grid;
   grid-template-rows: 40px minmax(0, 1fr) 26px;
 }
 
 /* Fuera de la app de escritorio: solo cómo abrirla. */
 .no-desktop {
-  height: 100vh;
+  height: calc(100vh / var(--scale, 1));
   display: grid;
   place-content: center;
   gap: 8px;
@@ -90,7 +90,9 @@
 
 .pane-meta {
   min-width: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--texto-suave);
 }
@@ -146,31 +148,6 @@
   min-height: 0;
 }
 
-@media (width < 900px) {
-  .app {
-    height: auto;
-    min-height: 100vh;
-    grid-template-rows: 40px auto 26px;
-  }
-
-  .main,
-  .no-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .center {
-    height: 80vh;
-  }
-
-  .split {
-    flex-direction: column;
-  }
-
-  .main > [role='separator'] {
-    display: none;
-  }
-}
-
 /* Sin caja propia: lo de dentro se coloca como si el envoltorio no estuviera. */
 .contents {
   display: contents;
@@ -221,5 +198,128 @@
 @keyframes work-pulse {
   50% {
     opacity: 0.4;
+  }
+}
+.drawer {
+  position: absolute;
+  inset: 40px 0 26px auto;
+  z-index: 10;
+  overflow: auto;
+  background: var(--barra);
+  box-shadow: -12px 0 32px #0005;
+  border-left: 1px solid var(--linea-2);
+}
+.center {
+  container-type: inline-size;
+}
+@container (max-width:850px) {
+  .pane-head {
+    gap: 6px;
+    padding: 6px 8px;
+    flex-wrap: wrap;
+  }
+  .pane-meta {
+    display: none;
+  }
+  .file-chip {
+    max-width: 130px;
+  }
+  .pane-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.review-desk {
+  position: absolute;
+  inset: 40px 0 26px;
+  z-index: 11;
+  background: var(--barra);
+  padding: 10px max(16px, calc((100vw - 1300px) / 2));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.review-desk > button {
+  justify-self: start;
+}
+.welcome {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+}
+.welcome p {
+  margin: 0;
+}
+
+.guide {
+  padding: 9px 16px;
+  color: var(--texto-suave);
+  font-size: 13px;
+  border-bottom: 1px solid var(--linea);
+  max-height: 35%;
+  overflow: auto;
+  flex: none;
+}
+.guide button {
+  margin: 0 6px 6px 0;
+}
+.guide summary {
+  color: var(--texto);
+}
+
+.pane-body:has(> .guide) {
+  display: flex;
+  flex-direction: column;
+}
+.review-desk {
+  background: var(--fondo);
+  padding-inline: max(16px, calc((100% - 1300px) / 2));
+}
+.review-desk > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 16px;
+}
+
+.model-info {
+  display: none;
+  position: relative;
+}
+.model-info summary {
+  display: grid;
+  place-items: center;
+  list-style: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--texto-suave);
+}
+.model-info summary:hover {
+  background: var(--superficie-2);
+}
+.model-info p {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  right: -40px;
+  background: var(--superficie-2);
+  width: min(230px, 48vw);
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+  margin: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 13px;
+}
+@container (max-width:850px) {
+  .model-info {
+    display: block;
+  }
+  .pane-meta {
+    display: none;
   }
 }

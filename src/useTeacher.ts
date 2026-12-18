@@ -297,6 +297,14 @@ export function useTeacher(
       const result = parsed.data;
       if (result.sessionId) session.current = result.sessionId;
       setLastUsage(result.usage);
+      if (result.usage)
+        send({
+          type: 'teacherUsage',
+          now: Date.now(),
+          id: crypto.randomUUID(),
+          agent: teacherTitle(config) + ' · ' + config.provider,
+          usage: result.usage,
+        });
       const spent = result.usage
         ? result.usage.inputTokens + result.usage.outputTokens + result.usage.cachedTokens
         : null;

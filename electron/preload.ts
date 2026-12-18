@@ -15,7 +15,8 @@ function subscribe<T>(channel: string, listener: (message: T) => void): () => vo
 
 const bridge: DesktopBridge = {
   loadClassroom: () => ipcRenderer.invoke(IPC.load),
-  saveClassroom: (state) => ipcRenderer.invoke(IPC.save, state),
+  onNoticeClick: (listener) => subscribe(IPC.noticeClick, listener),
+  saveClassroom: (state, alerts) => ipcRenderer.invoke(IPC.save, state, alerts),
   getRepo: () => ipcRenderer.invoke(IPC.repoGet),
   chooseRepo: (current, mode, hire) => ipcRenderer.invoke(IPC.repoChoose, current, mode, hire),
   cloneRepo: (source, current, mode, hire) =>
@@ -36,12 +37,14 @@ const bridge: DesktopBridge = {
   stopAgent: (taskId) => ipcRenderer.invoke(IPC.agentStop, taskId),
   answerAgent: (taskId, allow, instruction) =>
     ipcRenderer.invoke(IPC.agentAnswer, taskId, allow, instruction),
-  taskPatch: (taskId) => ipcRenderer.invoke(IPC.taskPatch, taskId),
-  confirmTask: (taskId, message) => ipcRenderer.invoke(IPC.taskConfirm, taskId, message),
-  discardTask: (taskId, branch) => ipcRenderer.invoke(IPC.taskDiscard, taskId, branch),
-  restoreCheckpoint: (taskId, branch, sha) =>
-    ipcRenderer.invoke(IPC.taskRestore, taskId, branch, sha),
-  repoFiles: () => ipcRenderer.invoke(IPC.repoFiles),
+  opinion: (...args) => ipcRenderer.invoke(IPC.opinion, ...args),
+  taskFiles: (...args) => ipcRenderer.invoke(IPC.taskFiles, ...args),
+  taskPatch: (...args) => ipcRenderer.invoke(IPC.taskPatch, ...args),
+  integrate: (...args) => ipcRenderer.invoke(IPC.integrate, ...args),
+  confirmTask: (...args) => ipcRenderer.invoke(IPC.taskConfirm, ...args),
+  discardTask: (...args) => ipcRenderer.invoke(IPC.taskDiscard, ...args),
+  restoreCheckpoint: (...args) => ipcRenderer.invoke(IPC.taskRestore, ...args),
+  repoFiles: (...args) => ipcRenderer.invoke(IPC.repoFiles, ...args),
   openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
   getEditors: () => ipcRenderer.invoke(IPC.editorsGet),
   setEditor: (app) => ipcRenderer.invoke(IPC.editorSet, app),
@@ -82,6 +85,8 @@ const bridge: DesktopBridge = {
   updateCli: (provider) => ipcRenderer.invoke(IPC.cliUpdate, provider),
   getAwake: () => ipcRenderer.invoke(IPC.awakeGet),
   setAwake: (on) => ipcRenderer.invoke(IPC.awakeSet, on),
+  getPrefs: () => ipcRenderer.invoke(IPC.prefsGet),
+  setPref: (key, value) => ipcRenderer.invoke(IPC.prefSet, key, value),
   onAwake: (listener) => subscribe(IPC.awakeChanged, listener),
   onTeacherActivity: (listener) => subscribe(IPC.teacherActivity, listener),
   agentSnapshot: () => ipcRenderer.invoke(IPC.agentSnapshot),

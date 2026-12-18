@@ -1,3 +1,5 @@
+import { desktopEvents, quietSettings, quietAt } from './core/quiet';
+import { pref, prefStore } from './prefs';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
@@ -128,15 +130,33 @@ export function useClassroom() {
 
   // Se guarda poco después de cada cambio, y como mucho cada SAVE_DELAY_MS: con
   // alumnos trabajando sin parar, esperar a que haya calma sería no guardar nunca.
+  const lastLifecycle = useRef('');
   const latest = useRef(state);
   const saveTimer = useRef<number | null>(null);
   useEffect(() => {
     latest.current = state;
     const bridge = desktopBridge();
-    if (!bridge || !loaded || saveTimer.current !== null) return;
+    if (!bridge || !loaded) return;
+    const lifecycle = state.tasks
+      .map((x) =>
+        [x.id, x.status, x.trashFrom, x.restoredTo, x.permission?.state, x.attempts].join('/'),
+      )
+      .join('|');
+    if (lifecycle !== lastLifecycle.current) {
+      lastLifecycle.current = lifecycle;
+      if (saveTimer.current !== null) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      void bridge
+        .saveClassroom(state, notificationTypes())
+        .catch((error: unknown) => console.error(error));
+      return;
+    }
+    if (saveTimer.current !== null) return;
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
-      bridge.saveClassroom(latest.current).catch((error: unknown) => {
+      bridge.saveClassroom(latest.current, notificationTypes()).catch((error: unknown) => {
         console.error('No se pudo guardar el aula', error);
       });
     }, SAVE_DELAY_MS);
@@ -161,7 +181,8 @@ export function useClassroom() {
   }, [paused, loaded]);
 
   const activateIdea = useCallback(
-    (taskId: string) => send({ type: 'activateIdea', now: Date.now(), taskId }),
+    (taskId: string, providerId?: string) =>
+      send({ type: 'activateIdea', now: Date.now(), taskId, providerId }),
     [],
   );
   const real = useRealAgents(state, send, loaded, snapshot);
@@ -297,7 +318,7 @@ export function useClassroom() {
         state: saved.success ? saved.data : emptyClassroom(state),
       });
       teacher.forget();
-      setPaused(false);
+      setPaused(classrooms.some((x) => x.path === picked.path && x.vacation));
       const name = projectName(picked.path);
       const who = teacher.config ? teacherTitle(teacher.config) : t.teacherLines.someTeacher;
       restartChat([
@@ -313,11 +334,12 @@ export function useClassroom() {
       ]);
       if (kind === 'otra') await restoreLatest();
     },
-    [state, teacher, restartChat, restoreLatest],
+    [state, teacher, restartChat, restoreLatest, classrooms],
   );
 
   /** Si hay alumnos trabajando, no se puede dejar esta aula: lo dice en su recuadro. */
   const blockedByWork = useCallback(() => {
+    if (!canLeaveFiles()) return true;
     const busy = busyTasks(state);
     setTransferError(busy.length > 0 ? t.teacherLines.busyClassroom(busy) : null);
     return busy.length > 0;
@@ -330,6 +352,7 @@ export function useClassroom() {
   const transferTeacher = useCallback(async () => {
     const leaving = real.repo;
     if (leaving) {
+      if (!canLeaveFiles()) return;
       const blocker = transferBlocker(state);
       setTransferError(blocker);
       if (blocker) return;
@@ -344,6 +367,7 @@ export function useClassroom() {
     async (source: string) => {
       const leaving = real.repo;
       if (leaving) {
+        if (!canLeaveFiles()) return;
         const blocker = transferBlocker(state);
         setTransferError(blocker);
         if (blocker) return;
@@ -450,9 +474,15 @@ export function useClassroom() {
         send({ type: 'approve', now: Date.now(), taskId });
         return;
       }
-      void real.confirm(taskId, `${task.id}: ${task.title}`).then((ok) => {
-        if (ok) send({ type: 'approve', now: Date.now(), taskId });
-      });
+      void real
+        .confirm(
+          taskId,
+          `${task.id}: ${task.title}`,
+          task.restoredTo ?? task.checkpoints.at(-1)?.sha ?? null,
+        )
+        .then((ok) => {
+          if (ok) send({ type: 'approve', now: Date.now(), taskId, approval: ok });
+        });
     },
     [state.tasks, real],
   );
@@ -462,17 +492,17 @@ export function useClassroom() {
       send({ type: 'retryWith', now: Date.now(), taskId, condition }),
     [],
   );
-  /** Descarta una tarea que no salió o una entrega: si era real, se borran su carpeta y su rama. */
-  const discard = useCallback(
-    (taskId: string) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
-      void real.discard(taskId, task.branch).then((ok) => {
-        if (ok) send({ type: 'discard', now: Date.now(), taskId });
-      });
-    },
-    [state.tasks, real],
-  );
+  const [trashId, discard] = useState<string | null>(null);
+  const trashAction = async (taskId: string, type: 'discard' | 'recover' | 'purge') => {
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    if (type !== 'discard' && task.branch) {
+      const result = await desktopBridge()?.discardTask(taskId, task.branch, real.repo, type);
+      if (!result?.ok) throw new Error(result?.error ?? taskId);
+    }
+    send({ type, taskId, now: Date.now() });
+    discard(null);
+  };
   /** Tras cerrarse la app a mitad: que siga su sesión donde la dejó. */
   const resumeInterrupted = useCallback(
     (taskId: string) => send({ type: 'resumeInterrupted', now: Date.now(), taskId }),
@@ -728,13 +758,31 @@ export function useClassroom() {
     retireTeacher,
     sendToTeacher,
     activateIdea,
+    trashId,
+    trashAction,
     discard,
     retryWith,
     resumeInterrupted,
     abandonInterrupted,
     requestChanges,
+    secondOpinion: async (taskId: string, sha: string, cancel: boolean) => {
+      if (!real.repo || (!cancel && paused)) throw new Error(t.topBar.pausedChip);
+      const bridge = desktopBridge();
+      const report = await bridge?.opinion(real.repo, taskId, sha, cancel);
+      if (report && (await bridge?.getRepo()) === real.repo)
+        send({ type: 'opinion', now: Date.now(), taskId, report });
+    },
     addReviewComment,
     removeReviewComment,
+    wait: (taskId: string, dependency: string) =>
+      send({ type: 'wait', taskId, dependency, now: Date.now() }),
+    prioritize: (taskId: string, value: number) =>
+      send({ type: 'priority', taskId, value, now: Date.now() }),
+    addIdea: (input: unknown) => send({ type: 'createTask', input, now: Date.now() }),
+    schedule: (input: unknown, cron: string) =>
+      send({ type: 'createAutomation', input, cron, now: Date.now() }),
+    reschedule: (automationId: string, cron: string, template?: unknown) =>
+      send({ type: 'reschedule', automationId, cron, template, now: Date.now() }),
     toggleAutomation,
     runAutomation,
     deleteAutomation,
@@ -748,6 +796,13 @@ export function useClassroom() {
   };
 }
 
+function notificationTypes() {
+  if (quietAt(quietSettings(prefStore), new Date().getHours())) return [];
+  return desktopEvents.filter((x) => pref('notify:' + x) === '1');
+}
+function canLeaveFiles() {
+  return !document.querySelector('[data-dirty=true]') || window.confirm(t.dirtyWarning);
+}
 export type Classroom = ReturnType<typeof useClassroom>;
 
 export interface PolicyHandlers {

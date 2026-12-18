@@ -441,6 +441,8 @@ export function useRealAgents(
     async (current?: ClassroomState, mode?: 'trasladar' | 'nueva', hire?: TeacherConfig) => {
       if (!bridge) return null;
       const picked = await bridge.chooseRepo(current, mode, hire);
+      setApprovals([]);
+      setTaskErrors({});
       setRepo(picked.path);
       setRepoError(picked.error);
       return picked;
@@ -453,6 +455,8 @@ export function useRealAgents(
     async (source: string, current?: ClassroomState) => {
       if (!bridge) return null;
       const picked = await bridge.cloneRepo(source, current);
+      setApprovals([]);
+      setTaskErrors({});
       setRepo(picked.path);
       setRepoError(picked.error);
       return picked;
@@ -465,6 +469,8 @@ export function useRealAgents(
     async (path: string, current: ClassroomState) => {
       if (!bridge) return null;
       const picked = await bridge.openClassroom(path, current);
+      setApprovals([]);
+      setTaskErrors({});
       setRepo(picked.path);
       setRepoError(picked.error);
       return picked;
@@ -482,15 +488,24 @@ export function useRealAgents(
   );
 
   const patch = useCallback(
-    async (taskId: string) => (bridge ? bridge.taskPatch(taskId) : ''),
+    async (
+      taskId: string,
+      options?: {
+        project: string;
+        sha: string;
+        base: 'original' | 'current' | 'previous';
+        index: number;
+      },
+    ) => (bridge ? bridge.taskPatch(taskId, options) : ''),
     [bridge],
   );
 
   /** Confirma en git los cambios de una tarea real. Devuelve si salió bien. */
   const confirm = useCallback(
-    async (taskId: string, message: string) => {
-      if (!bridge) return false;
-      const result = await bridge.confirmTask(taskId, message);
+    async (taskId: string, message: string, sha: string | null) => {
+      if (!bridge || !repo) return false;
+      const result = await bridge.confirmTask(taskId, message, repo, sha);
+      if ((await bridge.getRepo()) !== repo) return false;
       if (result.ok) {
         const approval = ApprovalSchema.safeParse({ taskId, ...result });
         if (approval.success) {
@@ -503,23 +518,9 @@ export function useRealAgents(
         const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
         return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo confirmar.' };
       });
-      return result.ok;
+      return result.ok ? ApprovalSchema.safeParse({ taskId, ...result }).data : undefined;
     },
-    [bridge],
-  );
-
-  /** Borra la carpeta y la rama de una tarea que descartas. Devuelve si salió bien. */
-  const discard = useCallback(
-    async (taskId: string, branch: string | null) => {
-      if (!bridge) return false;
-      const result = branch ? await bridge.discardTask(taskId, branch) : { ok: true, error: null };
-      setTaskErrors((all) => {
-        const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
-        return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo descartar.' };
-      });
-      return result.ok;
-    },
-    [bridge],
+    [bridge, repo],
   );
 
   /**
@@ -528,20 +529,21 @@ export function useRealAgents(
    */
   const restore = useCallback(
     async (taskId: string, branch: string, sha: string) => {
-      if (!bridge) return null;
-      const result = await bridge.restoreCheckpoint(taskId, branch, sha);
+      if (!bridge || !repo) return null;
+      const result = await bridge.restoreCheckpoint(taskId, branch, sha, repo);
+      if ((await bridge.getRepo()) !== repo) return null;
       setTaskErrors((all) => {
         const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
         return result.ok ? rest : { ...rest, [taskId]: result.error };
       });
       return result.ok ? result : null;
     },
-    [bridge],
+    [bridge, repo],
   );
 
   return {
     available: bridge !== undefined,
-    discard,
+
     restore,
     repo,
     repoError,

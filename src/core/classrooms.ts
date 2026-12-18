@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TeacherAnimalSchema } from './teacherBrain';
-import type { ClassroomState } from './types';
+import { UsageSchema, type ClassroomState } from './types';
 
 /**
  * Las aulas: una por proyecto, cada una con su profesor. En la barra lateral
@@ -11,6 +11,31 @@ export const MAX_TEACHERS = 3;
 export const ClassroomInfoSchema = z.object({
   /** La carpeta del repositorio del proyecto. */
   path: z.string().min(1),
+  pending: z
+    .array(
+      z.object({
+        taskId: z.string(),
+        key: z.string(),
+        kind: z.enum(['permiso', 'revision', 'fallo', 'denegado', 'interrumpida']),
+        title: z.string(),
+        owner: z.string(),
+      }),
+    )
+    .optional(),
+  savedAt: z.number().optional(),
+  usageRows: z
+    .array(
+      z.object({
+        id: z.string(),
+        at: z.number(),
+        agent: z.string(),
+        task: z.string(),
+        provider: z.string(),
+        who: z.string(),
+        usage: UsageSchema,
+      }),
+    )
+    .optional(),
   /** Su profesor; null si el proyecto aún no tiene. */
   animal: TeacherAnimalSchema.nullable(),
   /** De vacaciones: el aula está en pausa hasta que vuelvas. */

@@ -54,7 +54,10 @@ export const IPC = {
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
   agentAnswer: 'alumno:responder',
+  opinion: 'review:opinion',
+  taskFiles: 'tarea:archivos',
   taskPatch: 'tarea:cambios',
+  integrate: 'tarea:integrar',
   taskConfirm: 'tarea:confirmar',
   taskDiscard: 'tarea:descartar',
   taskRestore: 'tarea:volver',
@@ -107,7 +110,10 @@ export const IPC = {
   cliUpdate: 'clis:actualizar',
   awakeGet: 'despierto:obtener',
   awakeSet: 'despierto:elegir',
+  prefsGet: 'preferencias:obtener',
+  prefSet: 'preferencias:guardar',
   /** Del proceso principal a la ventana. */
+  noticeClick: 'aviso:abrir',
   agentFeed: 'alumnos:lote',
   teacherActivity: 'profesor:actividad',
   limitsChanged: 'limites:cambio',
@@ -150,7 +156,8 @@ export interface BrowserBridge {
  */
 export interface DesktopBridge {
   loadClassroom(): Promise<unknown>;
-  saveClassroom(state: ClassroomState): Promise<void>;
+  onNoticeClick(listener: (item: { repo: string; key: string }) => void): () => void;
+  saveClassroom(state: ClassroomState, alerts?: string[]): Promise<void>;
   /** Carpeta del repositorio donde trabajan los alumnos reales. */
   getRepo(): Promise<string | null>;
   /**
@@ -200,11 +207,39 @@ export interface DesktopBridge {
   stopAgent(taskId: string): Promise<void>;
   /** Tu respuesta a un permiso en vivo (aprobar o denegar). */
   answerAgent(taskId: string, allow: boolean, instruction?: string): Promise<void>;
-  taskPatch(taskId: string): Promise<string>;
+  opinion(
+    project: string,
+    id: string,
+    sha: string,
+    cancel: boolean,
+  ): Promise<import('../src/core/types').Opinion | null>;
+  taskFiles(
+    project: string,
+    id: string,
+    sha: string,
+    offset: number,
+  ): Promise<{ files: import('../src/core/types').FileChange[]; total: number }>;
+  taskPatch(
+    taskId: string,
+    options?: {
+      project: string;
+      sha: string;
+      base: 'original' | 'current' | 'previous';
+      index: number;
+    },
+  ): Promise<string>;
   /** Confirma en su rama y quita su carpeta. Dice el commit, la rama y tu rama actual. */
+  integrate(
+    repo: string,
+    id: string,
+    commit: string,
+    operation: 'inspect' | 'merge' | 'push' | 'pr' | 'ci' | 'clean',
+  ): Promise<{ status: string; text: string }>;
   confirmTask(
     taskId: string,
     message: string,
+    project: string,
+    sha: string | null,
   ): Promise<{
     ok: boolean;
     error: string | null;
@@ -213,7 +248,12 @@ export interface DesktopBridge {
     base?: string | null;
   }>;
   /** Borra la carpeta y la rama de una tarea real que descartas. */
-  discardTask(taskId: string, branch: string): Promise<{ ok: boolean; error: string | null }>;
+  discardTask(
+    taskId: string,
+    branch: string,
+    repo: string | null,
+    mode: 'recover' | 'purge',
+  ): Promise<{ ok: boolean; error: string | null }>;
   /**
    * Devuelve la carpeta de una tarea en revisión a un punto de control suyo.
    * Dice sus cambios de ahora y la foto de cómo estaba, si no la había.
@@ -222,11 +262,15 @@ export interface DesktopBridge {
     taskId: string,
     branch: string,
     sha: string,
+    project: string,
   ): Promise<
     { ok: true; changes: FileChange[]; saved: Snapshot | null } | { ok: false; error: string }
   >;
   /** Los archivos del repositorio elegido, relativos a su raíz, y cuáles tienes sin confirmar. */
-  repoFiles(): Promise<{ files: string[]; total: number; changed?: string[] }>;
+  repoFiles(
+    query?: string,
+    offset?: number,
+  ): Promise<{ files: string[]; total: number; changed?: string[] }>;
   /** Lee un archivo de texto (de tu copia o de la carpeta de una tarea) y cómo estaba en HEAD. */
   readFile(source: FileSource): Promise<FileReadResult>;
   /** Lo guarda, solo si en disco sigue igual que cuando se leyó. */
@@ -312,6 +356,10 @@ export interface DesktopBridge {
   /** El botón de la taza: Mac y pantalla despiertos hasta volver a pulsarlo. */
   getAwake(): Promise<AwakeState>;
   setAwake(on: boolean): Promise<AwakeState>;
+  /** Preferencias guardadas en SQLite (src/core/prefs.ts). */
+  getPrefs(): Promise<Record<string, string>>;
+  /** null la borra. */
+  setPref(key: string, value: string | null): Promise<void>;
   onAwake(listener: (state: AwakeState) => void): () => void;
   onTeacherActivity(listener: (activity: TeacherActivity) => void): () => void;
   /**
