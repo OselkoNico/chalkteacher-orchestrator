@@ -111,6 +111,7 @@ The tests use fake agents, so they spend no tokens either.
 What is planned, in no particular order:
 
 - **More AIs.** Open Chalkteacher to other agents with a CLI, such as OpenCode or Gemini CLI, on top of a shared adapter base, so that adding one means writing only its adapter.
+- **Windows and Linux support.** Today the app only runs on Mac.
 - **Mobile app.** First, push notifications through ntfy. Then, a private web app with the Blackboard and Review, behind Tailscale.
 - **Computer use.** Let agents work with other apps on the computer.
 - **Remote execution.** Run the students on another machine.

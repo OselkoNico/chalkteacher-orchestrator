@@ -111,6 +111,7 @@ Las pruebas usan agentes de mentira, así que tampoco gastan tokens.
 Lo que está previsto, sin un orden concreto:
 
 - **Más IAs.** Abrir Chalkteacher a otros agentes con CLI, como OpenCode o Gemini CLI, sobre una base de adaptadores común, para que añadir uno sea solo escribir su adaptador.
+- **Soporte para Windows y Linux.** Hoy la app solo funciona en Mac.
 - **App para el móvil.** Primero, notificaciones push con ntfy. Después, una web privada con la Pizarra y Revisar, detrás de Tailscale.
 - **Uso del ordenador.** Que los agentes puedan trabajar con otras apps del ordenador.
 - **Ejecución en remoto.** Que los alumnos trabajen en otra máquina.
