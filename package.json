@@ -1,8 +1,10 @@
 {
   "name": "chalkteacher-orchestrator",
   "private": true,
-  "version": "0.1.0",
-  "description": "Chalkteacher: orquestador de agentes de IA con metáfora de aula. App de escritorio con alumnos que trabajan con los CLI de Claude Code y Codex.",
+  "version": "1.0.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "Chalkteacher: an AI agent orchestrator built around a classroom metaphor. Desktop app whose students work with the Claude Code and Codex CLIs.",
+  "author": "Osel Francisco Nicolás Benitez",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -14,6 +16,8 @@
     "app": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
+    "dist": "electron-forge package && node scripts/make-dmg.mjs",
+    "licenses": "node scripts/legal.mjs",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",

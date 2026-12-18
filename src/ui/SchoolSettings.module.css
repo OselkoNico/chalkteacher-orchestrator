@@ -328,3 +328,10 @@
   gap: 10px;
   font-size: 13px;
 }
+
+/* Acerca de: los botones de la licencia y de los avisos de terceros. */
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

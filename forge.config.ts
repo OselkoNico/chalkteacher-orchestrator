@@ -3,6 +3,7 @@ import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { execFileSync } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import path from 'node:path';
 
@@ -16,7 +17,11 @@ const config: ForgeConfig = {
   packagerConfig: {
     name: 'Chalkteacher',
     icon: path.resolve('branding/Chalkteacher.icns'),
-    extraResource: ['icono.png', 'icono-dormido.png'].map((file) => path.resolve('branding', file)),
+    extraResource: [
+      ...['icono.png', 'icono-dormido.png'].map((file) => path.resolve('branding', file)),
+      // Licencia propia y avisos de terceros (scripts/legal.mjs): Resources/legal/.
+      path.resolve('build', 'legal'),
+    ],
     appBundleId: 'dev.oselkonico.chalkteacher',
     // El dictado con Whisper graba el micro: macOS pide un motivo para dejarlo.
     extendInfo: {
@@ -31,6 +36,10 @@ const config: ForgeConfig = {
   rebuildConfig: { ignoreModules: NATIVE_MODULES },
   makers: [new MakerZIP({}, ['darwin'])],
   hooks: {
+    // Antes de empaquetar se regeneran los avisos legales; si falta alguno, no se empaqueta.
+    prePackage: async () => {
+      execFileSync(process.execPath, ['scripts/legal.mjs', '--strict'], { stdio: 'inherit' });
+    },
     packageAfterCopy: async (_config, buildPath) => {
       for (const name of NATIVE_MODULES) {
         cpSync(path.resolve('node_modules', name), path.join(buildPath, 'node_modules', name), {

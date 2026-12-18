@@ -11,6 +11,7 @@ import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
 import { LevelSettings } from './LevelSettings';
 import { PrincipalName } from './PrincipalName';
 import { DictationSettings } from './DictationSettings';
+import { About } from './About';
 import type { LevelTable } from '../core/levels';
 import type { TeacherModels } from '../core/teacherBrain';
 import styles from './SchoolSettings.module.css';
@@ -87,6 +88,7 @@ export function SchoolSettings({
             [5, t.keys],
             [4, s.editor],
             [9, s.clis],
+            [10, s.about],
           ].map(([i, x]) => (
             <button
               type="button"
@@ -377,6 +379,11 @@ export function SchoolSettings({
           ) : (
             <p className={styles.note}>{s.onlyDesktop}</p>
           )}
+
+          <h4 tabIndex={-1} id="setting10" className={styles.section}>
+            {s.about}
+          </h4>
+          <About />
         </div>
       </div>
     </section>

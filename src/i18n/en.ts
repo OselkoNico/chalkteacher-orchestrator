@@ -817,6 +817,15 @@ export const en: Strings = {
     updateManual: "I don't know how you installed it: update it yourself.",
     updated: (v: string) => `Updated: you now have ${v}.`,
     updateFailed: "Couldn't update:",
+    about: 'About',
+    aboutVersion: (v: string) => `Chalkteacher ${v}`,
+    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez. All rights reserved.',
+    aboutNote:
+      'You may download and use it free of charge, including for work. It may not be modified, redistributed, sold or decompiled, except where the law allows. It is provided as is, without warranty.',
+    aboutLicense: 'View the license',
+    aboutThirdParty: 'Third-party licenses',
+    aboutChromium: 'Chromium licenses',
+    aboutMissing: 'I can\'t find that file. In the dev build, create it with "npm run licenses".',
     language: 'Language',
     languageNote:
       'The interface language. Changing it reloads the window; what the teacher and students write with their model stays in Spanish.',

@@ -51,6 +51,8 @@ export const IPC = {
   repoClone: 'repo:clonar',
   githubAccount: 'github:cuenta',
   clis: 'clis:estado',
+  aboutGet: 'acerca:obtener',
+  legalOpen: 'acerca:licencia',
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
   agentAnswer: 'alumno:responder',
@@ -203,6 +205,10 @@ export interface DesktopBridge {
   onTerminalData(listener: (message: { data: string }) => void): () => void;
   onTerminalExit(listener: (message: object) => void): () => void;
   cliStatus(): Promise<CliStatus>;
+  /** La versión de la app (y la de Electron), para Ajustes > Acerca de. */
+  about(): Promise<{ version: string; electron: string }>;
+  /** Abre la licencia o los avisos de terceros que trae la app; false si no están. */
+  openLegal(doc: 'license' | 'thirdParty' | 'chromium'): Promise<boolean>;
   startAgent(request: StartAgentRequest): Promise<void>;
   stopAgent(taskId: string): Promise<void>;
   /** Tu respuesta a un permiso en vivo (aprobar o denegar). */
