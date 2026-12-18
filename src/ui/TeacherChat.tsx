@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isLongTask } from '../core/odd';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
-import { programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
+import { isLocalCommand, programadaLabel, teacherTitle, type Ficha } from '../core/teacherBrain';
 import { cronLabel } from '../core/cron';
 import { Avatar } from './Avatar';
 import type { ChatMessage } from '../useClassroom';
@@ -24,6 +24,8 @@ const timeFormat = new Intl.DateTimeFormat(t.locale, { hour: '2-digit', minute: 
 const SUGGESTIONS = s.suggestions;
 
 interface Props {
+  attachment: string;
+  clearAttachment: () => void;
   chat: ChatMessage[];
   onSend: (text: string) => void;
   teacher: Teacher;
@@ -42,7 +44,17 @@ interface Props {
  * avisos de los alumnos. Las tarjetas las pinta la app (no el modelo), se
  * pliegan al responderlas y se agrupan si llegan juntas.
  */
-export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history }: Props) {
+export function TeacherChat({
+  attachment,
+  clearAttachment,
+  chat,
+  onSend,
+  teacher,
+  who,
+  plan,
+  notices,
+  history,
+}: Props) {
   const ready = teacher.available;
   const config = teacher.config;
   const title = teacherTitle(config);
@@ -169,6 +181,8 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
 
       {browsing === null && (
         <Composer
+          attachment={attachment}
+          clearAttachment={clearAttachment}
           label={s.composerLabel}
           placeholder={s.composerPlaceholder(title)}
           onSend={send}
@@ -188,7 +202,17 @@ export function TeacherChat({ chat, onSend, teacher, who, plan, notices, history
           ) : (
             <div className={styles.suggestions}>
               {SUGGESTIONS.map((suggestion) => (
-                <button key={suggestion} type="button" onClick={() => onSend(suggestion)}>
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() =>
+                    isLocalCommand(suggestion)
+                      ? onSend(suggestion)
+                      : window.dispatchEvent(
+                          new CustomEvent('chalk-example', { detail: suggestion }),
+                        )
+                  }
+                >
                   {suggestion}
                 </button>
               ))}

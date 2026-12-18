@@ -18,13 +18,16 @@ export interface OpenedFile {
   branch?: string | null;
   /** Quién lo cambió, para decirlo en la cabecera («Mapache · T3»). */
   owner: string | null;
-  /** Cambia en cada clic: volver a pulsar el mismo archivo lo recarga. */
+  /** Identificador de la pestaña mientras permanezca abierta. */
   at: number;
 }
 
 type Mode = 'editar' | 'cambios';
 
 interface Props {
+  onDirty: (at: number, dirty: boolean) => void;
+  onAttach: (text: string) => void;
+  active?: boolean;
   file: OpenedFile;
   real: Pick<RealAgents, 'readFile' | 'writeFile' | 'openFile'>;
   split: boolean;
@@ -37,12 +40,22 @@ interface Props {
  * tiene cambios respecto al último commit, se ven en el mismo editor. Con un
  * alumno trabajando todavía en él, solo se puede mirar.
  */
-export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
+export function FileView({
+  onDirty,
+  onAttach,
+  active = true,
+  file,
+  real,
+  split,
+  onToggleSplit,
+  onClose,
+}: Props) {
   /** Lo leído, con el archivo al que pertenece: si no es el de ahora, aún se está abriendo. */
   const [read, setRead] = useState<{ key: string; result: FileReadResult } | null>(null);
   const key = `${file.taskId ?? ''}:${file.path}:${file.at}`;
   const loaded = read?.key === key ? read.result : null;
   const setLoaded = (result: FileReadResult) => setRead({ key, result });
+  const [selection, select] = useState('');
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<Mode>('editar');
   const [saving, setSaving] = useState(false);
@@ -83,6 +96,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
   /** El archivo no existe: no hay nada que abrir en tu editor. */
   const missing = loaded?.kind === 'no_editable' && loaded.missing === true;
   const dirty = text !== null && draft !== text.content;
+  useEffect(() => onDirty(file.at, dirty), [file.at, dirty, onDirty]);
   const changed = text !== null && (text.original === null || text.original !== draft);
   const readOnly = text?.readOnly ?? null;
 
@@ -113,7 +127,12 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
   const where = file.taskId ? s.taskFolder(file.taskId, file.owner ?? null) : s.workingCopy;
 
   return (
-    <section className={styles.view} aria-label={s.label(file.path)} data-testid="vista-archivo">
+    <section
+      className={styles.view}
+      aria-label={s.label(file.path)}
+      data-dirty={dirty}
+      data-testid={active ? 'vista-archivo' : undefined}
+    >
       <header className={styles.head}>
         <div className={styles.title}>
           <h2 className={styles.path} title={file.path}>
@@ -122,6 +141,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
           </h2>
           <span className={styles.meta}>
             {where}
+            {file.branch && ' · ' + file.branch}
             {text && changed && (
               <span className={styles.tag}>{text.original === null ? s.isNew : s.changed}</span>
             )}
@@ -131,6 +151,22 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
         </div>
 
         <div className={styles.tools}>
+          {text && (
+            <button
+              title={t.attach}
+              aria-label={t.attach}
+              onClick={() => {
+                const content = selection || draft;
+                if (content.length > 1500) {
+                  setNotice({ error: true, text: t.attachmentLimit });
+                  return;
+                }
+                onAttach([file.owner ?? t.localCopy, file.path].join(' · ') + '\n' + content);
+              }}
+            >
+              ＋
+            </button>
+          )}
           {text && text.original !== null && changed && (
             <div className={styles.modes} role="group" aria-label={s.modesLabel}>
               <button
@@ -250,6 +286,7 @@ export function FileView({ file, real, split, onToggleSplit, onClose }: Props) {
         ) : (
           <Suspense fallback={<p className={styles.empty}>{s.opening}</p>}>
             <CodeEditor
+              onSelection={select}
               key={`${key}:${generation}`}
               path={file.path}
               content={loaded.content}

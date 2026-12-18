@@ -46,6 +46,9 @@
 }
 
 /* La terminal ocupa todo el panel, sin el margen de las otras pestañas. */
+.terminal[hidden] {
+  display: none;
+}
 .terminal {
   flex: 1;
   min-height: 0;
@@ -138,7 +141,7 @@
 .request {
   margin: 0;
   padding: 2px 0 2px 8px;
-  border-left: 2px solid var(--tiza-azul);
+  color: var(--tiza-azul);
   font-size: 12px;
   font-style: italic;
   white-space: pre-wrap;
@@ -248,7 +251,7 @@
 
 .change {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 8px;
 }
 
@@ -416,20 +419,19 @@
 .checks {
   margin: 0;
   padding: 5px 8px;
-  border-left: 3px solid var(--tiza-verde);
+  background-color: color-mix(in srgb, var(--tiza-verde) 8%, transparent);
   border-radius: 4px;
-  background: rgb(255 255 255 / 4%);
-  font: 11.5px var(--letra-mono);
+  font: 12px var(--letra-mono);
   color: var(--texto);
   overflow-wrap: anywhere;
 }
 
 .checks[data-tone='mal'] {
-  border-left-color: var(--tiza-rosa);
+  background-color: color-mix(in srgb, var(--tiza-rosa) 8%, transparent);
 }
 
 .checks[data-tone='nada'] {
-  border-left-color: var(--tiza-amarilla);
+  background-color: color-mix(in srgb, var(--tiza-amarilla) 8%, transparent);
   color: var(--texto-suave);
 }
 
@@ -557,4 +559,156 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--texto-suave);
+}
+:global([data-reviewing]) .expand {
+  display: none;
+}
+:global([data-reviewing]) .review {
+  padding: 18px;
+  font-size: 14px;
+}
+:global([data-reviewing]) .review-head {
+  font-size: 18px;
+}
+:global([data-reviewing]) .actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--superficie);
+  padding-block: 8px;
+}
+.change .path {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (min-width: 1050px) {
+  :global([data-reviewing]) .review details .task:has([data-patch]) {
+    display: grid;
+    grid-template-columns: minmax(240px, 27%) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+  :global([data-reviewing]) .task > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+  :global([data-reviewing]) .task > [data-patch] {
+    grid-column: 2;
+    grid-row: 1 / span 12;
+  }
+  :global([data-reviewing]) .task > [data-index-files] {
+    max-height: 30vh;
+    overflow: auto;
+  }
+}
+
+.review {
+  border-color: var(--linea-2);
+  padding: 14px;
+  gap: 14px;
+}
+.review-head {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.review-head strong {
+  color: var(--tiza-amarilla);
+}
+.tag {
+  border: 0;
+  font: 500 12px var(--letra);
+  padding: 0;
+}
+.review .task {
+  gap: 10px;
+}
+.review .task > p {
+  margin: 0;
+  font-size: 13px;
+}
+.review .task > .usage,
+.review .task > .branch {
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+.review .checks {
+  border: 0;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tiza-verde) 8%, transparent);
+}
+.review .checks[data-tone='nada'] {
+  background: color-mix(in srgb, var(--tiza-amarilla) 8%, transparent);
+}
+.review .checks[data-tone='mal'] {
+  background: color-mix(in srgb, var(--tiza-rosa) 10%, transparent);
+}
+.review .expand {
+  color: var(--texto);
+  background: var(--superficie-2);
+  min-height: 32px;
+}
+.review .actions {
+  gap: 6px;
+  border-top: 1px solid var(--linea);
+  padding-top: 12px;
+}
+.review .actions button {
+  min-height: 30px;
+  font-size: 12.5px;
+  padding: 5px 8px;
+  white-space: normal;
+}
+.review .actions .approve {
+  font-weight: 600;
+}
+.review .change .path[aria-pressed='true'] {
+  color: var(--tiza-amarilla);
+}
+.review .change {
+  padding-block: 3px;
+}
+.review details:global(.tools) {
+  padding: 4px 0;
+  color: var(--texto-suave);
+}
+:global([data-reviewing]) .tabs {
+  height: 40px;
+}
+:global([data-reviewing]) .review {
+  border: 0;
+  background: var(--fondo);
+  padding: 12px 0;
+  box-shadow: none;
+}
+:global([data-reviewing]) .review-head {
+  font-size: 21px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linea);
+}
+:global([data-reviewing]) .review .actions {
+  background: var(--fondo);
+  padding: 14px 0;
+  gap: 10px;
+}
+:global([data-reviewing]) .review .actions button {
+  font-size: 14px;
+  padding: 7px 13px;
+}
+:global([data-reviewing]) .review .task {
+  margin-top: 16px;
+}
+:global([data-reviewing]) .review .task > p {
+  font-size: 14px;
+}
+
+.splitToggle {
+  display: none;
+}
+@media (min-width: 1120px) {
+  :global([data-reviewing]) .splitToggle {
+    display: inline-block;
+  }
 }

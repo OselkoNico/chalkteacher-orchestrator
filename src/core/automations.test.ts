@@ -190,3 +190,23 @@ describe('la ficha de una automatización', () => {
     expect(!none.ok && none.errors).toContain('Falta el horario');
   });
 });
+
+it('edits future runs without changing existing tasks, including after reload', () => {
+  const now = at(2026, 12, 16, 9, 0) + 500;
+  const first = run(withAutomation(), { type: 'tick', now });
+  const updated = run(
+    JSON.parse(JSON.stringify(first)),
+    {
+      type: 'reschedule',
+      automationId: 'A1',
+      now,
+      cron: '0 10 * * *',
+      template: { ...template, title: 'Nuevas instrucciones' },
+    },
+    { type: 'tick', now: at(2026, 12, 16, 10, 1) },
+  );
+  expect(updated.automations[0]?.template.title).toBe('Nuevas instrucciones');
+  expect(updated.tasks).toHaveLength(1);
+  expect(updated.tasks[0]?.title).toBe(template.title);
+  expect(updated.automations[0]?.skipped).toBe(1);
+});

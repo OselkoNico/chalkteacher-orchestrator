@@ -53,3 +53,39 @@
   background: currentcolor;
   box-shadow: 0 0 8px currentcolor;
 }
+
+.brand small {
+  color: var(--texto-suave);
+  font-size: 12px;
+  font-weight: 450;
+  border-left: 1px solid var(--linea-2);
+  padding-left: 12px;
+  margin-left: 4px;
+}
+.brand svg {
+  stroke: currentColor;
+}
+.top > button,
+.chip {
+  border-radius: 7px;
+  min-height: 28px;
+  font-size: 12.5px;
+}
+.on {
+  background: var(--superficie);
+  border-color: var(--linea-2);
+  color: var(--texto);
+}
+.on .led {
+  box-shadow: none;
+  background: var(--tiza-verde);
+}
+@media (max-width: 1080px) {
+  .top {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .brand small {
+    display: none;
+  }
+}

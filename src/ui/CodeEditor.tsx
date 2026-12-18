@@ -28,16 +28,25 @@ interface Props {
   /** Cómo estaba en el último commit; con él se ven los cambios. null: sin diff. */
   original: string | null;
   readOnly: boolean;
+  onSelection?: (text: string) => void;
   onChange: (text: string) => void;
   onSave: () => void;
 }
 
-export function CodeEditor({ path, content, original, readOnly, onChange, onSave }: Props) {
+export function CodeEditor({
+  onSelection,
+  path,
+  content,
+  original,
+  readOnly,
+  onChange,
+  onSave,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   // Las funciones más recientes, sin tener que recrear el editor en cada pintado.
-  const handlers = useRef({ onChange, onSave });
+  const handlers = useRef({ onChange, onSave, onSelection });
   useEffect(() => {
-    handlers.current = { onChange, onSave };
+    handlers.current = { onChange, onSave, onSelection };
   });
   // El texto que lleva el editor, para no perderlo al pasar de «Editar» a «Cambios».
   const text = useRef(content);
@@ -72,6 +81,12 @@ export function CodeEditor({ path, content, original, readOnly, onChange, onSave
           EditorView.editable.of(!readOnly),
           EditorView.contentAttributes.of({ 'aria-label': t.codeEditor.content(path) }),
           EditorView.updateListener.of((update) => {
+            if (update.selectionSet || update.docChanged) {
+              const { from, to } = update.state.selection.main;
+              handlers.current.onSelection?.(
+                update.state.sliceDoc(from, Math.min(to, from + 1501)),
+              );
+            }
             if (!update.docChanged) return;
             text.current = update.state.doc.toString();
             handlers.current.onChange(text.current);

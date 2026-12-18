@@ -28,12 +28,26 @@ export function TeacherTerminal() {
     const bridge = desktopBridge();
     const host = box.current;
     if (!bridge || !host) return;
+    const root = document.documentElement;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const blinking = () => !reduced.matches && !root.classList.contains('reduced');
+    const theme = () =>
+      root.classList.contains('light')
+        ? { background: '#f7faf7', foreground: '#14281d', cursor: '#835900' }
+        : { background: '#101413', foreground: '#e9eee8', cursor: '#f4e07a' };
     const term = new Terminal({
-      cursorBlink: true,
+      cursorBlink: blinking(),
       fontFamily: "'Geist Mono Variable', ui-monospace, monospace",
       fontSize: 13,
-      theme: { background: '#0b0f0d', foreground: '#e9eee8', cursor: '#f4e07a' },
+      theme: theme(),
     });
+    const adapt = () => {
+      term.options.theme = theme();
+      term.options.cursorBlink = blinking();
+    };
+    const changes = new MutationObserver(adapt);
+    changes.observe(root, { attributes: true, attributeFilter: ['class'] });
+    reduced.addEventListener('change', adapt);
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);
@@ -81,6 +95,8 @@ export function TeacherTerminal() {
     // Al salir de la vista la shell sigue viva; solo se suelta la pantalla.
     return () => {
       live = false;
+      changes.disconnect();
+      reduced.removeEventListener('change', adapt);
       observer.disconnect();
       typing.dispose();
       resizing.dispose();

@@ -347,3 +347,132 @@
   opacity: 0.6;
   border-style: dashed;
 }
+.slate :global(.tools),
+.meta,
+.line {
+  font-family: var(--letra);
+  font-size: 13px;
+}
+.slate {
+  --tiza-amarilla: #f4e07a;
+  --texto: #e9eee8;
+  --texto-suave: #ccd8ce;
+  --texto-tenue: #abbeb1;
+  --superficie: #121916;
+  --superficie-2: #17201c;
+  --tinta-amarilla: #1b1a0e;
+  color-scheme: dark;
+}
+
+.boardWrap {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 20px 20px;
+}
+.boardTools,
+.boardTools label,
+.boardTools button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+.boardTools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.boardTools label {
+  margin-right: auto;
+}
+.boardTools select,
+.boardTools button {
+  background: transparent;
+  color: var(--texto);
+  border: 1px solid transparent;
+  padding: 5px 8px;
+  min-height: 32px;
+}
+.boardTools select:hover,
+.boardTools button:hover {
+  background: var(--superficie-2);
+}
+.boardTools option {
+  background: var(--superficie);
+}
+.boardTools input {
+  width: min(230px, 40%);
+  min-width: 80px;
+}
+.slate {
+  --fondo: #141f1b;
+  --linea-2: rgb(233 245 238 / 18%);
+  --linea: rgb(233 245 238 / 12%);
+  --tiza-verde: #8fdcaa;
+  --tiza-rosa: #f2a7b5;
+  --tiza-azul: #9fd3f2;
+}
+.slate :global(.ideaEditor) {
+  font: 14px/1.5 var(--letra);
+  color: var(--texto);
+  margin: 14px 0 20px;
+  max-width: 620px;
+}
+.slate :global(.ideaEditor) > summary {
+  color: var(--tiza-amarilla);
+  font: 500 17px var(--letra-tiza);
+  width: fit-content;
+  padding: 4px 0;
+}
+.column-title {
+  opacity: 1;
+  font-size: 16px;
+}
+
+.rule,
+.runs,
+.chain {
+  font: 13px/1.5 var(--letra);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.rule :is(textarea, input:not([type='checkbox']), select),
+.chain select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.runs {
+  display: block;
+  max-height: 200px;
+  overflow: auto;
+}
+.chain {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  border-bottom: 1px dashed var(--linea-2);
+  gap: 20px;
+  padding: 12px 0 20px;
+  margin-bottom: 16px;
+}
+.chain > * {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.chain button {
+  text-align: left;
+}
+.chain label {
+  color: var(--tiza-amarilla);
+}
+.card[data-status='terminada'],
+.card[data-paused] {
+  opacity: 0.85;
+}
