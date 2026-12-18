@@ -10,9 +10,9 @@ Una app de escritorio para Mac que dirige agentes de IA de programación como si
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | ![La pizarra, una sección por IA](docs/capturas/pizarra.webp) | ![Ajustes de la escuela: nombre, idioma, apariencia y más](docs/capturas/ajustes.webp) |
 
-| Revisar una entrega                                                           | El navegador integrado                                                                                     |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| ![Revisión completa de una entrega, con su diff](docs/capturas/revision.webp) | ![El navegador junto al chat, con un botón señalado y el cambio que se pide](docs/capturas/navegador.webp) |
+| Revisar una entrega                                                           | El navegador integrado                                                                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| ![Revisión completa de una entrega, con su diff](docs/capturas/revision.webp) | ![El navegador junto al chat, con un botón señalado y el cambio que se pide](docs/capturas/navegador-integrado.webp) |
 
 _Las capturas usan datos inventados y están en inglés. La interfaz está en castellano y en inglés._
 
