@@ -1,6 +1,6 @@
 import { desktopEvents, quietSettings } from '../core/quiet';
 import { pref, setPref, prefStore } from '../prefs';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Shortcuts } from './Shortcuts';
 import { UsagePanel, Appearance } from './Preferences';
 import { currentWindow, formatUsd, usageTotals } from '../core/limits';
@@ -247,7 +247,10 @@ export function SchoolSettings({
                 return (
                   <tr key={provider.id}>
                     <td>
-                      <i className={styles.dot} style={{ background: provider.color }} />
+                      <i
+                        className={`${styles.dot} ia`}
+                        style={{ '--ia': provider.color } as CSSProperties}
+                      />
                       {provider.name}
                     </td>
                     <td>{totals.tasks}</td>

@@ -168,7 +168,7 @@ const chalkTheme = EditorView.theme(
     '&.cm-merge-b .cm-changedText': { background: 'rgb(110 220 150 / 38%)' },
     '& .cm-deletedChunk': {
       backgroundColor: 'rgb(255 110 130 / 16%)',
-      color: 'rgb(233 238 232 / 75%)',
+      color: 'var(--tinta-borrado)',
     },
     '& .cm-deletedChunk .cm-deletedText, &.cm-merge-b .cm-deletedText': {
       background: 'rgb(255 110 130 / 40%)',

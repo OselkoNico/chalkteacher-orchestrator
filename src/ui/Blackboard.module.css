@@ -414,6 +414,12 @@
   --tiza-verde: #8fdcaa;
   --tiza-rosa: #f2a7b5;
   --tiza-azul: #9fd3f2;
+  --tiza: #f1efe3;
+  --tiza-amarilla-viva: #f8e994;
+  --tinta-permiso: rgb(242 167 181 / 90%);
+  --tinta-a-medias: rgb(240 205 120 / 95%);
+  --hueco: rgb(0 0 0 / 30%);
+  --hueco-2: rgb(0 0 0 / 25%);
 }
 .slate :global(.ideaEditor) {
   font: 14px/1.5 var(--letra);
@@ -475,4 +481,16 @@
 .card[data-status='terminada'],
 .card[data-paused] {
   opacity: 0.85;
+}
+
+/* En el tema claro, la letra más floja de la pizarra sube hasta leerse bien. */
+:global(:root.light) .slate {
+  --tiza-verde: #bdf0cf;
+  --tinta-permiso: #fbd5dc;
+}
+:global(:root.light) .section-title small,
+:global(:root.light) .tray-title small,
+:global(:root.light) .count,
+:global(:root.light) .empty {
+  opacity: 0.8;
 }

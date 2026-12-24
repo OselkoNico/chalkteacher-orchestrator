@@ -98,6 +98,10 @@
   background: #f8e891;
 }
 
+:global(:root.light) .primary:hover {
+  background: var(--tiza-amarilla-viva);
+}
+
 .primary:disabled {
   opacity: 0.5;
   cursor: default;

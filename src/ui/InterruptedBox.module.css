@@ -5,5 +5,5 @@
 }
 
 .kicker {
-  color: rgb(240 205 120 / 95%);
+  color: var(--tinta-a-medias);
 }

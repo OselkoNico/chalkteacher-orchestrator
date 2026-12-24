@@ -24,6 +24,15 @@
   --tiza-rosa: #f2a7b5;
   --tiza-azul: #9fd3f2;
   --tiza-verde: #8fdcaa;
+  --tiza-amarilla-viva: #f8e994;
+  /* Letra de los avisos: permiso (rosa), a medias (ámbar), grabando (coral) y línea borrada. */
+  --tinta-permiso: rgb(242 167 181 / 90%);
+  --tinta-a-medias: rgb(240 205 120 / 95%);
+  --tinta-grabando: #ffb4a8;
+  --tinta-borrado: rgb(233 238 232 / 75%);
+  /* Un hueco dentro de una caja de color: una orden o donde se escribe. */
+  --hueco: rgb(0 0 0 / 30%);
+  --hueco-2: rgb(0 0 0 / 25%);
 
   /* La pizarra */
   --pizarra: #22392c;
@@ -258,6 +267,11 @@ dialog button {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+/*
+ * Tema claro. Cada tiza tiene aquí su tinta oscura; las superficies que siguen
+ * verdes (la pizarra y sus tarjetas) recuperan la tiza clara en su módulo.
+ * e2e/light-theme.spec.ts vigila que todo se lea.
+ */
 :root.light {
   color-scheme: light;
   --fondo: #f7faf7;
@@ -274,6 +288,25 @@ dialog button {
   --tiza-verde: #21613b;
   --tiza-rosa: #953251;
   --tiza-azul: #145d83;
+  --tiza: #14281d;
+  --tiza-amarilla-viva: #6b4900;
+  --tinta-permiso: var(--tiza-rosa);
+  --tinta-a-medias: #7a5200;
+  --tinta-grabando: #a3311f;
+  --tinta-borrado: var(--texto-suave);
+  --hueco: rgb(22 54 38 / 8%);
+  --hueco-2: #fff;
+}
+
+/*
+ * El color de una IA, tal como está guardado (--ia). En el tema claro se
+ * oscurece al pintarlo, sea cual sea: el guardado no cambia.
+ */
+.ia {
+  --ia-tinta: var(--ia);
+}
+:root.light .ia {
+  --ia-tinta: oklch(from var(--ia) min(l, 0.45) c h);
 }
 :root.compact button {
   padding-block: 3px;

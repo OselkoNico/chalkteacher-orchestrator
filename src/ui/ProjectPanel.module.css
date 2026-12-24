@@ -240,7 +240,7 @@
 }
 
 .approve:hover {
-  background: #f8e994;
+  background: var(--tiza-amarilla-viva);
 }
 
 .more {
@@ -406,6 +406,10 @@
   opacity: 0.7;
   font: 11px var(--letra-mono);
   color: var(--tiza-amarilla);
+}
+
+:global(:root.light) .pendingMark {
+  opacity: 1;
 }
 
 /* La fase del alumno (explorando, implementando, comprobando). */
