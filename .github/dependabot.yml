@@ -10,10 +10,21 @@ updates:
       electron-forge:
         patterns:
           - '@electron-forge/*'
+      # One weekly pull request for small updates. Major versions come on their own, and so
+      # does Electron, because CI does not package the app.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - electron
     ignore:
       # typescript-eslint only supports TypeScript below 6.1. Remove this once it supports 7.
       - dependency-name: typescript
         versions: ['>=6.1']
+      # Keep the Node types in line with .nvmrc (Node 24).
+      - dependency-name: '@types/node'
+        versions: ['>=25']
   - package-ecosystem: github-actions
     directory: /
     schedule:
