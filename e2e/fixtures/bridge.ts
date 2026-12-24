@@ -77,8 +77,9 @@ export async function mockBridge(page: Page) {
                 ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
                 : null,
             ),
-      saveClassroom: (state: unknown) => {
+      saveClassroom: (state: unknown, alerts?: unknown) => {
         sessionStorage.setItem('guardados', '1');
+        if (alerts) sessionStorage.setItem('avisos', JSON.stringify(alerts));
         if (['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? ''))
           sessionStorage.setItem('aula', JSON.stringify(state));
         return Promise.resolve();

@@ -18,6 +18,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { AlertRequestSchema, createAlerts } from '../src/core/alerts';
+import { activeNotices } from '../src/core/notices';
 import { opinion } from './agents/opinion';
 import { periodRows, completionPeriod } from '../src/core/coordination';
 import { integrate, Operation } from './integration';

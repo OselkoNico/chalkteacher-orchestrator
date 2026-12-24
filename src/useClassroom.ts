@@ -1,5 +1,5 @@
 import { desktopEventOn, desktopEvents, quietSettings, quietAt } from './core/quiet';
-import { pref, prefStore } from './prefs';
+import { prefStore } from './prefs';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
@@ -807,7 +807,10 @@ export function useClassroom() {
 /** Los avisos de escritorio que quieres ahora mismo (ninguno en horas de silencio). */
 function alertRequest(): AlertRequest {
   const quiet = quietAt(quietSettings(prefStore), new Date().getHours());
-  return { language, kinds: quiet ? [] : desktopEvents.filter((x) => desktopEventOn(prefStore, x)) };
+  return {
+    language,
+    kinds: quiet ? [] : desktopEvents.filter((x) => desktopEventOn(prefStore, x)),
+  };
 }
 function canLeaveFiles() {
   return !document.querySelector('[data-dirty=true]') || window.confirm(t.dirtyWarning);

@@ -19,7 +19,9 @@ it('respects disabled quiet hours, previous preferences, midnight and half-open 
   expect(quietAt(quietSettings(store), 23)).toBe(false);
 });
 
-const storeOf = (saved: Record<string, string>) => ({ getItem: (key: string) => saved[key] ?? null });
+const storeOf = (saved: Record<string, string>) => ({
+  getItem: (key: string) => saved[key] ?? null,
+});
 
 it('turns on only permissions and deliveries by default and respects explicit choices', () => {
   const on = (saved: Record<string, string>) =>

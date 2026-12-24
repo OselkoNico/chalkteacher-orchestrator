@@ -135,7 +135,7 @@ test('dos aulas con T1, plantilla y dependencia sin lanzar la segunda tarea', as
   await inbox.getByRole('button', { name: /Login de prueba/ }).press('Enter');
   await page.setViewportSize({ width: 960, height: 600 });
   const review = page.getByTestId('revision-T1');
-  await review.getByRole('button', { name: 'Ver cambios' }).press('Enter');
+  // «Pendientes» abre la revisión completa, que ya trae el diff.
   await review.getByRole('button', { name: 'Comentar src/login.ts:2', exact: true }).press('Enter');
   await review.getByPlaceholder('Qué hay que cambiar aquí').fill('Usa ENTER');
   await review.getByRole('button', { name: 'Añadir' }).press('Enter');

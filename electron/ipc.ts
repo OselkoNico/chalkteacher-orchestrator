@@ -19,6 +19,7 @@ import type {
   TeacherModels,
   TeacherResult,
 } from '../src/core/teacherBrain';
+import type { AlertRequest } from '../src/core/alerts';
 import type { ClassroomState, FileChange } from '../src/core/types';
 import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
