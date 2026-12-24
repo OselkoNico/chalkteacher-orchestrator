@@ -10,6 +10,10 @@ updates:
       electron-forge:
         patterns:
           - '@electron-forge/*'
+    ignore:
+      # typescript-eslint only supports TypeScript below 6.1. Remove this once it supports 7.
+      - dependency-name: typescript
+        versions: ['>=6.1']
   - package-ecosystem: github-actions
     directory: /
     schedule:
