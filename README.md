@@ -123,8 +123,8 @@ What is planned, in no particular order:
 
 ## License
 
-Copyright © 2026 Osel Francisco Nicolás Benitez. All rights reserved.
+Chalkteacher is free and open source under the [MIT License](LICENSE).
 
-You may download and use Chalkteacher free of charge, including for work. You may not modify, redistribute, sell or decompile it, except where the law allows. The source code is public so that it can be read, not reused. Chalkteacher is provided as is, without warranty. The full terms are in [`LICENSE`](LICENSE).
+Copyright © 2026 Osel Francisco Nicolás Benitez.
 
 Third-party components keep their own licenses. Their notices ship inside the app, in **Settings > About > Third-party licenses** (generated from the production dependencies with `npm run licenses`, plus Electron's and Chromium's own notices).
