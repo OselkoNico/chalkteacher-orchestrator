@@ -40,6 +40,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'undefined',
     );
     expect(await page.evaluate(() => Object.keys(window.chalk ?? {}).sort())).toEqual([
+      'about',
       'agentSnapshot',
       'answerAgent',
       'askTeacher',
@@ -82,6 +83,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'onTerminalExit',
       'openClassroom',
       'openFile',
+      'openLegal',
       'openPort',
       'openTerminal',
       'opinion',
