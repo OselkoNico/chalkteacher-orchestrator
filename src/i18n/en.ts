@@ -819,9 +819,9 @@ export const en: Strings = {
     updateFailed: "Couldn't update:",
     about: 'About',
     aboutVersion: (v: string) => `Chalkteacher ${v}`,
-    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez. All rights reserved.',
+    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez',
     aboutNote:
-      'You may download and use it free of charge, including for work. It may not be modified, redistributed, sold or decompiled, except where the law allows. It is provided as is, without warranty.',
+      'Free and open source under the MIT License. You may use, modify and share it, including for work, as long as you keep the copyright and license notice. It is provided as is, without warranty.',
     aboutLicense: 'View the license',
     aboutThirdParty: 'Third-party licenses',
     aboutChromium: 'Chromium licenses',

@@ -2,7 +2,7 @@
   "name": "chalkteacher-orchestrator",
   "private": true,
   "version": "1.0.1",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "description": "Chalkteacher: an AI agent orchestrator built around a classroom metaphor. Desktop app whose students work with the Claude Code and Codex CLIs.",
   "author": "Osel Francisco Nicolás Benitez",
   "type": "module",

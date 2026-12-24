@@ -819,9 +819,9 @@ export const es = {
     updateFailed: 'No se pudo actualizar:',
     about: 'Acerca de',
     aboutVersion: (v: string) => `Chalkteacher ${v}`,
-    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez. Todos los derechos reservados.',
+    aboutCopyright: '© 2026 Osel Francisco Nicolás Benitez',
     aboutNote:
-      'Puedes descargarla y usarla gratis, también en tu trabajo. No se puede modificar, redistribuir, vender ni descompilar, salvo en lo que la ley permita. Se ofrece tal cual, sin garantías. La licencia completa está en inglés.',
+      'Gratis y de código abierto, con licencia MIT. Puedes usarla, modificarla y compartirla, también en tu trabajo, si conservas el aviso de copyright y de licencia. Se ofrece tal cual, sin garantías. La licencia completa está en inglés.',
     aboutLicense: 'Ver la licencia',
     aboutThirdParty: 'Licencias de terceros',
     aboutChromium: 'Licencias de Chromium',

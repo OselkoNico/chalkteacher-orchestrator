@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **MIT License.** Chalkteacher is now open source: you may use, modify and share it, as long as you keep the copyright and license notice.
+
 ## 1.0.1 (2026-12-24)
 
 ### Fixes
