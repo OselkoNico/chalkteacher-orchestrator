@@ -323,6 +323,8 @@ export async function mockBridge(page: Page) {
                     permission: {
                       tool: 'Bash',
                       command: localStorage.getItem('orden') ?? 'npm install zod',
+                      // La app lo marca cuando el alumno no ha tocado las dependencias.
+                      trustedInstall: localStorage.getItem('orden') === 'npm ci',
                       reason: 'para las pruebas',
                     },
                   }

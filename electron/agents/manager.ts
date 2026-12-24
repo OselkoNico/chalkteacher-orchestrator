@@ -35,6 +35,7 @@ import {
 } from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
 import { contextFor, type Guard } from './guard';
+import { withInstallCheck } from './install';
 import { runApproved } from './approved';
 import { notesIn, testCommandIn, writeNotes } from './notes';
 import { withTestsFirst } from '../../src/core/odd';
@@ -322,10 +323,11 @@ export function createAgentManager(deps: ManagerDeps) {
     const gate = request.gate
       ? extractGate(asked.summary)
       : { summary: asked.summary, request: null };
+    const wanted = asked.request ?? denied ?? gate.request;
     return {
       ...rest,
       summary: gate.summary,
-      permission: asked.request ?? denied ?? gate.request,
+      permission: wanted ? await withInstallCheck(wanted, cwd) : null,
       files,
       snapshot: shot,
     };

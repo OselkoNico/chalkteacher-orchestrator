@@ -1,9 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectChanges, discardWorktree, prepareWorktree, restoreSnapshot, snapshot } from './git';
+import {
+  commitAndRemove,
+  collectChanges,
+  discardWorktree,
+  prepareWorktree,
+  restoreSnapshot,
+  snapshot,
+} from './git';
 
 /** Puntos de control en un repositorio desechable, con git de verdad. */
 
@@ -38,6 +45,35 @@ async function taskFolder() {
   await prepareWorktree(repo, branch, dir);
   return { repo, dir, branch };
 }
+
+describe('ganchos', () => {
+  it('la app no ejecuta los del repositorio al preparar, guardar ni aprobar una tarea', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'chalk-repo-'));
+    const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
+    dirs.push(repo, root);
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.name', 'Prueba');
+    git(repo, 'config', 'user.email', 'prueba@example.com');
+    const mark = join(root, 'ejecutado');
+    mkdirSync(join(repo, '.githooks'));
+    for (const name of ['post-checkout', 'pre-commit', 'prepare-commit-msg', 'post-commit'])
+      writeFileSync(join(repo, '.githooks', name), `#!/bin/sh\necho ${name} >> '${mark}'\n`, {
+        mode: 0o755,
+      });
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'inicio');
+    git(repo, 'config', 'core.hooksPath', '.githooks');
+
+    const dir = join(root, 'T1');
+    await prepareWorktree(repo, 'tarea/t1', dir);
+    writeFileSync(join(dir, 'a.ts'), 'export {};\n');
+    await collectChanges(dir);
+    await snapshot(dir, 'tarea/t1');
+    await commitAndRemove(repo, dir, 'tarea');
+    expect(git(repo, 'log', '--format=%s', '-1', 'tarea/t1').trim()).toBe('tarea');
+    expect(existsSync(mark)).toBe(false);
+  });
+});
 
 const refs = (repo: string) =>
   git(repo, 'for-each-ref', '--format=%(refname)', 'refs/chalkteacher/').trim();

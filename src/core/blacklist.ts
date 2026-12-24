@@ -54,10 +54,11 @@ export function splitCommand(command: string): string[][] {
   let word = '';
   let hasWord = false;
   let quote: '"' | "'" | null = null;
-  let redirect: '>' | '<' | null = null;
+  let redirect: '>' | '<' | '<<' | null = null;
   const redirects: string[][] = [];
   const endWord = () => {
-    if (hasWord && redirect) redirects.push([redirect, word]);
+    if (hasWord && redirect === '<<') redirects.push(['<<', '']);
+    else if (hasWord && redirect) redirects.push([redirect, word]);
     else if (hasWord) words.push(word);
     if (hasWord) redirect = null;
     word = '';
@@ -82,7 +83,16 @@ export function splitCommand(command: string): string[][] {
       else word += c;
       continue;
     }
-    if (c === "'" || c === '"') {
+    if (c === '$' && command[i + 1] === "'") {
+      // Comillas con escapes: aquí una comilla escapada no cierra. Si lleva
+      // escapes, se queda el $: no se sabe qué dice.
+      let end = i + 2;
+      while (end < command.length && command[end] !== "'") end += command[end] === '\\' ? 2 : 1;
+      const text = command.slice(i + 2, end);
+      word += text.includes('\\') ? `$${text}` : text;
+      hasWord = true;
+      i = end;
+    } else if (c === "'" || c === '"') {
       quote = c;
       hasWord = true;
     } else if (c === '\\' && i + 1 < command.length) {
@@ -98,13 +108,21 @@ export function splitCommand(command: string): string[][] {
         hasWord = false;
       }
       endWord();
+      if (c === '<' && command[i + 1] === '<') {
+        // << y <<<: lo que sigue es texto, no un archivo.
+        while (command[i + 1] === '<' || command[i + 1] === '-') i += 1;
+        redirect = '<<';
+        continue;
+      }
+      const writes = c === '>' || command[i + 1] === '>'; // <> también escribe.
       while (command[i + 1] === '>' || command[i + 1] === '|') i += 1;
+      redirect = writes ? '>' : '<';
       if (command[i + 1] === '&') {
-        // 2>&1: duplicar una salida, sin archivo.
+        // 2>&1: duplicar una salida, sin archivo. En cambio, >&archivo sí escribe.
         i += 1;
+        const from = i;
         while (/[\d-]/.test(command[i + 1] ?? '')) i += 1;
-      } else {
-        redirect = c;
+        if (i > from) redirect = null;
       }
     } else if (/[;&|\n()`]/.test(c)) {
       endCommand();
@@ -147,51 +165,133 @@ function substitutions(command: string): string[] {
   return found;
 }
 
+/** Un programa que solo envuelve a otro, y sus opciones que llevan un valor detrás. */
+interface Wrapper {
+  short: string;
+  long?: string[];
+}
 /** Programas que solo envuelven a otro: se mira el de dentro. */
-const WRAPPERS = new Set([
-  'env',
-  'command',
-  'builtin',
-  'exec',
-  'nohup',
-  'time',
-  'nice',
-  'stdbuf',
-  'caffeinate',
+const WRAPPERS: Record<string, Wrapper> = {
+  env: { short: 'uCPS', long: ['--unset', '--chdir', '--split-string'] },
+  command: { short: '' },
+  builtin: { short: '' },
+  exec: { short: 'a' },
+  nohup: { short: '' },
+  time: { short: 'fo', long: ['--format', '--output'] },
+  nice: { short: 'n', long: ['--adjustment'] },
+  stdbuf: { short: 'ioe', long: ['--input', '--output', '--error'] },
+  caffeinate: { short: 'tw' },
+  timeout: { short: 'sk', long: ['--signal', '--kill-after'] },
+  xargs: {
+    short: 'adEIJLnPRSs',
+    long: ['--arg-file', '--delimiter', '--max-args', '--max-lines', '--max-procs', '--max-chars'],
+  },
+};
+/** Palabras del shell que van delante de una orden (`if`, `then`, `do`…). */
+const KEYWORDS = new Set([
+  'if',
+  'then',
+  'elif',
+  'else',
+  'while',
+  'until',
+  'do',
+  '!',
+  '{',
+  '}',
+  'coproc',
 ]);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 
 function base(program: string): string {
   return program.split('/').pop() ?? program;
 }
 
-/** Quita variables (`A=1 cmd`) y envoltorios (`env`, `nohup`, `timeout 10`…). */
-function unwrap(words: string[]): string[] {
+interface Unwrapped {
+  /** La orden de dentro. */
+  words: string[];
+  /** Las variables que se le ponen delante (`A=1`). */
+  env: string[];
+  /** Si iba dentro de otro programa o de una construcción del shell. */
+  wrapped: boolean;
+}
+
+/** Quita variables (`A=1 cmd`), palabras del shell y envoltorios (`env`, `timeout 10`…). */
+function peel(words: string[]): Unwrapped {
   let rest = words;
-  for (let guard = 0; guard < 10 && rest.length > 0; guard += 1) {
+  const env: string[] = [];
+  let wrapped = false;
+  while (rest.length > 0) {
     const first = rest[0] ?? '';
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) {
+    if (ASSIGNMENT.test(first)) {
+      env.push(first);
       rest = rest.slice(1);
-    } else if (WRAPPERS.has(base(first))) {
+      continue;
+    }
+    const wrapper = Object.hasOwn(WRAPPERS, base(first)) ? WRAPPERS[base(first)] : undefined;
+    if (wrapper) {
+      rest = skipOptions(rest.slice(1), wrapper);
+      if (base(first) === 'timeout') rest = rest.slice(1); // La duración.
+    } else if (KEYWORDS.has(first)) {
       rest = rest.slice(1);
-      while (rest[0]?.startsWith('-')) rest = rest.slice(1);
-    } else if (base(first) === 'timeout') {
-      rest = rest.slice(1);
-      while (rest[0]?.startsWith('-')) rest = rest.slice(1);
-      rest = rest.slice(1); // La duración.
-    } else if (base(first) === 'xargs') {
-      rest = rest.slice(1);
-      while (rest[0]?.startsWith('-')) rest = rest.slice(1);
+    } else if (first === 'function') {
+      rest = rest.slice(2); // Y su nombre.
     } else {
       break;
     }
+    wrapped = true;
   }
-  return rest;
+  return { words: rest, env, wrapped };
+}
+
+/** Salta las opciones de un envoltorio, con el valor de las que lo llevan aparte. */
+function skipOptions(words: string[], wrapper: Wrapper): string[] {
+  let i = 0;
+  for (; words[i]?.startsWith('-'); i += 1) {
+    const option = words[i] ?? '';
+    if (option === '--') return words.slice(i + 1);
+    if (option.startsWith('--')) {
+      if (wrapper.long?.includes(option)) i += 1;
+      continue;
+    }
+    const at = [...option.slice(1)].findIndex((letter) => wrapper.short.includes(letter));
+    if (at !== -1 && at === option.length - 2) i += 1;
+  }
+  return words.slice(i);
+}
+
+function unwrap(words: string[]): string[] {
+  return peel(words).words;
+}
+
+/** `env -S "orden"`: la orden va entera en una sola palabra. */
+function splitString(words: string[]): string | null {
+  const at = words.findIndex((w) => base(w) === 'env');
+  if (at === -1) return null;
+  for (let i = at + 1; words[i]?.startsWith('-') || ASSIGNMENT.test(words[i] ?? ''); i += 1) {
+    const match = /^(?:-[a-zA-Z0]*S|--split-string=?)(.*)$/s.exec(words[i] ?? '');
+    if (match) return [match[1], ...words.slice(i + 1)].join(' ').trim();
+  }
+  return null;
+}
+
+/** Variables sin peligro delante de una orden: idioma, colores, quién firma… */
+const HARMLESS_ENV =
+  /^(LANG|LC_\w+|TZ|NO_COLOR|FORCE_COLOR|CLICOLOR|TERM|CI)=|^(GIT_)?(PAGER|EDITOR)=(cat|true|:)?$|^GIT_(TERMINAL_PROMPT|OPTIONAL_LOCKS|ADVICE)=\d*$|^GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)=/;
+/** Variables que cambian qué programas o qué configuración usa la orden que va detrás. */
+const RISKY_ENV =
+  /^(GIT_\w+|LD_\w+|DYLD_\w+|PATH|CDPATH|HOME|XDG_CONFIG_HOME|PAGER|EDITOR|VISUAL|SHELL|ENV|BASH_ENV|ZDOTDIR|IFS|RIPGREP_CONFIG_PATH)\+?=/;
+
+function riskyEnv(env: readonly string[]): boolean {
+  return env.some((assignment) => RISKY_ENV.test(assignment) && !HARMLESS_ENV.test(assignment));
 }
 
 // ---------------------------------------------------------------------------
 // Juzgar
 // ---------------------------------------------------------------------------
+
+const EXPORTS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 
 /** Lo que dice la lista negra de una orden de terminal completa. */
 export function judgeCommand(command: string, context: JudgeContext = {}, depth = 0): Verdict {
@@ -206,9 +306,24 @@ export function judgeCommand(command: string, context: JudgeContext = {}, depth 
       }
     : LIBRE;
   for (const words of splitCommand(command)) {
-    const verdict = judgeWords(unwrap(words), context, depth);
-    if (verdict.kind === 'prohibido') return verdict;
-    if (verdict.kind === 'preguntar' && ask.kind === 'libre') ask = verdict;
+    const inside = peel(words);
+    const packed = splitString(words);
+    const exported = EXPORTS.has(inside.words[0] ?? '') ? inside.words.slice(1) : [];
+    const verdicts = [
+      judgeWords(inside.words, context, depth),
+      packed === null || depth > 4 ? LIBRE : judgeCommand(packed, context, depth + 1),
+      riskyEnv([...inside.env, ...exported])
+        ? ({
+            kind: 'preguntar',
+            reason: 'cambia qué programas o qué configuración usa la orden',
+            part: words.join(' ').slice(0, 300),
+          } satisfies Verdict)
+        : LIBRE,
+    ];
+    for (const verdict of verdicts) {
+      if (verdict.kind === 'prohibido') return verdict;
+      if (verdict.kind === 'preguntar' && ask.kind === 'libre') ask = verdict;
+    }
   }
   return ask;
 }
@@ -260,7 +375,14 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
         ? LIBRE
         : no(`escribe fuera de su carpeta (${(args[0] ?? '').slice(0, 80)})`);
     case '<':
-      return LIBRE;
+      return place(args[0] ?? '', context) === 'fuera' ? ask(OUTSIDE_READ) : LIBRE;
+    case 'cd':
+    case 'pushd':
+      // Desde otra carpeta, las rutas que parecen suyas ya no lo son.
+      return args.some((a) => a !== '-P' && a !== '-L' && place(a, context) !== 'dentro') ||
+        (program === 'cd' && args.length === 0)
+        ? ask(OUTSIDE_READ)
+        : LIBRE;
     case 'sudo':
     case 'su':
     case 'doas':
@@ -302,9 +424,9 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
       return massDelete(args, context) ? ask('borra carpetas enteras') : LIBRE;
     }
     case 'find':
-      return args.includes('-delete') || args.includes('-exec')
-        ? ask('borra o ejecuta sobre muchos archivos de golpe')
-        : LIBRE;
+      if (args.some((a) => /^-(delete|exec|execdir|ok|okdir)$/.test(a)))
+        return ask('borra o ejecuta sobre muchos archivos de golpe');
+      break;
     case 'rmdir':
     case 'chmod':
     case 'chown':
@@ -321,7 +443,7 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
         ? no('mataría todos tus programas')
         : LIBRE;
     case 'git':
-      return judgeGit(args, part);
+      return judgeGit(args, part, context);
     case 'gh':
       return judgeGh(args, part);
     case 'curl':
@@ -339,7 +461,142 @@ function judgeWords(words: string[], context: JudgeContext, depth: number): Verd
   if (installOf(program, args)) return ask('instala dependencias o programas');
   if (server(program, args))
     return ask('abre un servidor o un puerto (podría chocar con los tuyos)');
+  if (readPaths(program, args)?.some((path) => place(path, context) === 'fuera'))
+    return ask(OUTSIDE_READ);
   return LIBRE;
+}
+
+const OUTSIDE_READ = 'quiere leer fuera de su carpeta';
+
+/** Nombres que un comodín no debe alcanzar sin que nadie lo vea. */
+const SECRET_NAMES = [
+  ...['.env', '.env.local', '.env.production', '.env.development', '.env.test'],
+  ...['.npmrc', '.netrc', '.pypirc', '.git-credentials', '.claude.json'],
+  ...['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.claude', '.codex'],
+  ...['id_rsa', 'id_ed25519', 'id_ecdsa'],
+];
+
+/**
+ * Dónde cae una ruta que se va a leer. «no se sabe» es lo que depende de una
+ * variable o de un comodín que podría alcanzar un secreto: no se aprueba solo,
+ * pero tampoco se da por malo.
+ */
+function place(path: string, context: JudgeContext): 'dentro' | 'fuera' | 'no se sabe' {
+  if (path === '/dev/null' || path === '/dev/stdin') return 'dentro';
+  if (/^(~|\$HOME|\$\{HOME\})/.test(path)) return 'fuera';
+  const cwd = context.cwd?.replace(/\/$/, '');
+  // Una relativa con «..» puede seguir dentro: se resuelve desde su carpeta.
+  const full =
+    cwd && !path.startsWith('/') && path.split('/').includes('..')
+      ? normalize(`${cwd}/${path}`)
+      : path;
+  if (!full.includes('$') && !insideCwd(full, context)) return 'fuera';
+  if (full.includes('$') || reachesSecret(full)) return 'no se sabe';
+  return 'dentro';
+}
+
+/** Si un comodín (`.e*`, `{a,.env}`) podría dar con un archivo de secretos. */
+function reachesSecret(path: string): boolean {
+  if (!/[*?[{]/.test(path)) return false;
+  if (path.includes('{') && /[{,/]\.|^\.(?!\/)|[{,]\//.test(path)) return true;
+  return path.split('/').some((part) => {
+    if (!/[*?[]/.test(part) || !/^(\.|i)/i.test(part)) return false;
+    if (part.includes('[')) return part.startsWith('.');
+    // `*` y `?` a mano: sin expresiones regulares hechas con texto ajeno.
+    return SECRET_NAMES.some((name) => globMatches(part.toLowerCase(), name));
+  });
+}
+
+function globMatches(glob: string, name: string): boolean {
+  if (glob === '') return name === '';
+  if (glob[0] === '*') {
+    const rest = glob.replace(/^\*+/, '');
+    for (let i = 0; i <= name.length; i += 1) if (globMatches(rest, name.slice(i))) return true;
+    return false;
+  }
+  return (
+    name !== '' &&
+    (glob[0] === '?' || glob[0] === name[0]) &&
+    globMatches(glob.slice(1), name.slice(1))
+  );
+}
+
+/** Programas que enseñan lo que hay en los archivos o carpetas que se les pasan. */
+const READERS = new Set([
+  ...['cat', 'tac', 'nl', 'head', 'tail', 'less', 'more', 'wc', 'ls', 'tree', 'du'],
+  ...['file', 'stat', 'diff', 'cmp', 'sort', 'uniq', 'cut', 'strings', 'xxd', 'od', 'hexdump'],
+  ...['shasum', 'sha1sum', 'sha256sum', 'md5', 'md5sum', 'base64', 'grep', 'egrep', 'rg', 'jq'],
+  'find',
+]);
+/** Los que llevan delante un patrón, que no es una ruta, y sus opciones con valor. */
+const PATTERN_FIRST: Record<string, { values: string; pattern: string; file: string }> = {
+  grep: { values: 'ABCmdD', pattern: 'e', file: 'f' },
+  egrep: { values: 'ABCmdD', pattern: 'e', file: 'f' },
+  rg: { values: 'ABCEMTdgjmt', pattern: 'er', file: 'f' },
+  jq: { values: '', pattern: '', file: 'f' },
+};
+/** Opciones largas de grep, rg y jq que no leen, ejecutan ni cambian cuál es el patrón. */
+const PATTERN_LONG =
+  /^--((no-)?(color|colour|heading|filename|messages|ignore|ignore-case|line-number|line-buffered)|(files-with(out)?-match(es)?|count|count-matches|only-matching|word-regexp|line-regexp|invert-match|with-filename|recursive|fixed-strings|extended-regexp|perl-regexp|basic-regexp|quiet|silent|hidden|smart-case|case-sensitive|multiline|column|pcre2|json|stats|trim|vimgrep|null|text|follow|byte-offset|compact-output|raw-output|join-output|slurp|null-input|sort-keys|exit-status|tab|ascii-output|monochrome-output|color-output)|(include|exclude|exclude-dir|glob|iglob|type|type-not|context|after-context|before-context|max-count|max-depth|max-columns|sort|sortr|color|colour|threads|indent|binary-files)=.*)$/;
+
+/** Las rutas que lee un programa de consulta, o null si no es uno de ellos. */
+function readPaths(program: string, args: string[]): string[] | null {
+  if (!READERS.has(program)) return null;
+  if (program === 'find') return findPaths(args);
+  const spec = PATTERN_FIRST[program];
+  const paths: string[] = [];
+  // Con una opción larga desconocida no se sabe cuál es el patrón: se mira todo.
+  let patternSeen =
+    !spec || args.some((a) => a.startsWith('--') && a !== '--' && !PATTERN_LONG.test(a));
+  let options = true;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? '';
+    if (options && arg === '--') {
+      options = false;
+    } else if (options && arg.startsWith('--')) {
+      const value = arg.indexOf('=');
+      if (value !== -1) paths.push(arg.slice(value + 1));
+    } else if (options && arg.startsWith('-') && arg.length > 1) {
+      const letters = [...arg.slice(1)];
+      const at = spec
+        ? letters.findIndex((l) => `${spec.values}${spec.pattern}${spec.file}`.includes(l))
+        : -1;
+      const letter = letters[at] ?? '';
+      if (spec && at !== -1) {
+        const attached = letters.slice(at + 1).join('');
+        const value = attached || (args[(i += 1)] ?? '');
+        if (!spec.pattern.includes(letter)) paths.push(value);
+        if (letter === 'e' || letter === 'f') patternSeen = true;
+      } else {
+        // Una ruta pegada a la opción (`-f/otra/carpeta`).
+        const start = arg.search(/[/~$]/);
+        if (start !== -1) paths.push(arg.slice(start));
+      }
+    } else if (!patternSeen) {
+      patternSeen = true;
+    } else if (!((program === 'cut' || program === 'sort') && /^[/$~]$/.test(arg))) {
+      paths.push(arg); // En cut y sort, «/» suelto es el separador (`cut -d /`).
+    }
+  }
+  return paths;
+}
+
+/** En find, las rutas van antes de la primera condición; algunas condiciones llevan otra. */
+function findPaths(args: string[]): string[] {
+  const paths: string[] = [];
+  let i = 0;
+  for (; i < args.length; i += 1) {
+    const arg = args[i] ?? '';
+    if (/^-[HLPEXdsx]+$/.test(arg)) continue;
+    if (arg === '-f') continue;
+    if (arg.startsWith('-') || arg === '!') break;
+    paths.push(arg);
+  }
+  for (; i < args.length; i += 1) {
+    if (/^-(newer\w*|[ac]newer|samefile|files0-from)$/.test(args[i] ?? ''))
+      paths.push(args[i + 1] ?? '');
+  }
+  return paths;
 }
 
 /** El argumento que va detrás de una opción (`bash -c "…"`), o null. */
@@ -363,14 +620,14 @@ export function secretPath(word: string, context: JudgeContext = {}): string | n
     cwd && full.startsWith('/') && insideCwd(full, context) && !full.split('/').includes('..')
       ? full.slice(cwd.length)
       : full;
-  if (/(^|\/)\.(ssh|aws|gnupg|kube|docker)(\/|$)/.test(w)) return 'toca tus credenciales';
-  if (/(^|\/)(\.npmrc|\.netrc|\.pypirc|\.git-credentials|id_(rsa|ed25519|ecdsa)\w*)$/.test(w))
+  if (/(^|\/)\.(ssh|aws|gnupg|kube|docker)(\/|$)/i.test(w)) return 'toca tus credenciales';
+  if (/(^|\/)(\.npmrc|\.netrc|\.pypirc|\.git-credentials|id_(rsa|ed25519|ecdsa)\w*)$/i.test(w))
     return 'toca tus credenciales';
-  if (/(^|\/)\.config\/(gh|gcloud)(\/|$)|Library\/Keychains/.test(w))
+  if (/(^|\/)\.config\/(gh|gcloud)(\/|$)|Library\/Keychains/i.test(w))
     return 'toca tus credenciales';
-  if (/(^|\/)\.(claude|codex)(\/|\.json$)|(^|\/)\.claude\.json$/.test(w))
+  if (/(^|\/)\.(claude|codex)(\/|\.json$)|(^|\/)\.claude\.json$/i.test(w))
     return 'toca la configuración o la sesión de las IAs';
-  if (/(^|\/)\.env(\.[\w.-]+)?$/.test(w) && !/\.(example|sample|template|dist)$/.test(w))
+  if (/(^|\/)\.env(\.[\w.-]+)?$/i.test(w) && !/\.(example|sample|template|dist)$/i.test(w))
     return 'abre secretos del proyecto (.env)';
   if (/Application Support\/chalkteacher/i.test(w)) return 'toca los datos de Chalkteacher';
   return null;
@@ -456,14 +713,20 @@ const GIT_FORBIDDEN: Record<string, string> = {
 };
 const GIT_NETWORK = new Set(['clone', 'fetch', 'pull', 'ls-remote']);
 
-function judgeGit(args: string[], part: string): Verdict {
+function judgeGit(args: string[], part: string, context: JudgeContext): Verdict {
   const no = (reason: string): Verdict => ({ kind: 'prohibido', reason, part });
   const at = args.findIndex((a) => !a.startsWith('-'));
   const global = at === -1 ? args : args.slice(0, at);
   const sub = at === -1 ? '' : (args[at] ?? '');
   const rest = at === -1 ? [] : args.slice(at + 1);
   // Opciones antes del subcomando que cambian de repositorio o de configuración.
-  if (global.some((a) => /^(-C|-c|--git-dir|--work-tree|--exec-path|--config-env)/.test(a)))
+  if (
+    global.some((a) =>
+      /^(-C|-c|--git-dir|--work-tree|--exec-path|--config-env|--namespace|--attr-source|--super-prefix)/.test(
+        a,
+      ),
+    )
+  )
     return no('git sobre otra carpeta o con otra configuración');
   // Deshacer sus propios cambios en archivos sí puede: `git checkout -- a.ts`.
   if (sub === 'checkout' && rest[0] === '--') return LIBRE;
@@ -482,7 +745,27 @@ function judgeGit(args: string[], part: string): Verdict {
     return no('las ramas las gestionas tú');
   if (sub === 'stash' && rest.some((a) => a === 'drop' || a === 'clear'))
     return no('borra cambios guardados');
-  if (GIT_NETWORK.has(sub)) return { kind: 'preguntar', reason: 'descarga de la red', part };
+  if (GIT_NETWORK.has(sub)) {
+    if (rest.some((a) => /^--(upl|exe)/.test(a) || (sub === 'clone' && /^-[a-z]*u/.test(a))))
+      return no('ejecuta otro programa a través de git');
+    return { kind: 'preguntar', reason: 'descarga de la red', part };
+  }
+  // Opciones con las que una consulta escribe un archivo, ejecuta otro programa o mira fuera.
+  const options = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest;
+  if (
+    options.some(
+      (a) => /^--(ou|op|ext|no-in|cont)/.test(a) && !/^--(no-indent|contains)/.test(a),
+    ) ||
+    (sub === 'grep' && options.some((a) => /^-[a-zA-Z]*[Of]/.test(a)))
+  )
+    return {
+      kind: 'preguntar',
+      reason: 'git escribiría un archivo, ejecutaría otro programa o leería fuera',
+      part,
+    };
+  // Con una ruta de fuera, `git diff` compara archivos sueltos, sean de quien sean.
+  if (sub === 'diff' && rest.some((a) => !a.startsWith('-') && place(a, context) !== 'dentro'))
+    return { kind: 'preguntar', reason: OUTSIDE_READ, part };
   return LIBRE;
 }
 
@@ -771,6 +1054,7 @@ export const GUARD_FILES = [
   'src/core/blacklist.ts',
   'src/core/permissions.ts',
   'electron/agents/guard.ts',
+  'electron/agents/install.ts',
   'electron/agents/claude.ts',
   'electron/agents/codex.ts',
   'electron/agents/runner.ts',
@@ -781,6 +1065,11 @@ export function touchesGuard(paths: readonly string[]): string[] {
   return paths.filter((p) => GUARD_FILES.includes(p));
 }
 
+/** Órdenes de npm y compañía que traen algo distinto de lo que pide el proyecto. */
+const FETCHES_OTHERS = new Set([
+  ...['update', 'up', 'upgrade', 'dlx', 'x', 'exec', 'create', 'init', 'audit'],
+]);
+
 /**
  * Lo que quiere hacer, dicho en claro para la petición de permiso
  * («Instalar zod con npm»). La orden exacta va debajo, como detalle.
@@ -788,6 +1077,8 @@ export function touchesGuard(paths: readonly string[]): string[] {
 export function describeCommand(command: string, context: JudgeContext = {}): string {
   const verdict = judgeCommand(command, context);
   if (verdict.kind === 'libre') return `Ejecutar «${command.slice(0, 120)}»`;
+  if (verdict.reason === OUTSIDE_READ)
+    return `Leer fuera de su carpeta: «${verdict.part.slice(0, 120)}»`;
   const words = unwrap(splitCommand(verdict.part)[0] ?? []);
   const program = base(words[0] ?? '');
   const rest = words.slice(1).filter((a) => !a.startsWith('-'));
@@ -796,6 +1087,8 @@ export function describeCommand(command: string, context: JudgeContext = {}): st
   if (script) return `Ejecutar el script «${script[1]}» de package.json, que ${script[2]}`;
   if (reason.startsWith('descarga y ejecuta'))
     return `Descargar y ejecutar el paquete «${rest[0] ?? '?'}» con ${program}`;
+  if (/^(npm|pnpm|yarn|bun)$/.test(program) && FETCHES_OTHERS.has(rest[0] ?? ''))
+    return `Descargar o actualizar paquetes: «${verdict.part.slice(0, 120)}»`;
   if (reason.startsWith('instala')) {
     // Lo que va detrás de install/add (o detrás de `-m pip install`).
     const at = rest.findIndex((w) => ['install', 'i', 'add', 'get', 'require', 'tap'].includes(w));
@@ -881,30 +1174,63 @@ const GIT_READ = new Set([
   'merge-base',
 ]);
 
+/** Opciones largas de sort que ni escriben ni ejecutan nada. */
+const SORT_LONG =
+  /^--(reverse|unique|ignore-case|ignore-leading-blanks|dictionary-order|numeric-sort|general-numeric-sort|human-numeric-sort|version-sort|month-sort|random-sort|stable|check|zero-terminated|key=.*|field-separator=.*)$/;
+
 /**
- * Una orden que solo consulta (leer, contar, buscar, git de solo lectura), sin
- * escribir en ningún archivo. Con Claude Code se deja pasar sin preguntar: lo
- * demás sigue su camino (la lista negra, tu nivel de permisos o tu respuesta).
+ * Una orden que solo consulta (leer, contar, buscar, git de solo lectura)
+ * dentro de su carpeta, sin escribir en ningún archivo. Con Claude Code se deja
+ * pasar sin preguntar: lo demás sigue su camino (la lista negra, tu nivel de
+ * permisos o tu respuesta). Ante cualquier duda, no lo es.
  */
-export function readOnlyCommand(command: string): boolean {
+export function readOnlyCommand(command: string, context: JudgeContext = {}): boolean {
+  // Subórdenes y agrupaciones: lo que se lee depende de lo que otra escriba.
+  if (/[()`]/.test(command.replace(/'[^']*'/g, ''))) return false;
   const parts = splitCommand(command);
   if (parts.length === 0) return false;
   return parts.every((part) => {
     if (part[0] === '>') return part[1] === '/dev/null';
-    if (part[0] === '<') return true;
-    const words = unwrap(part);
-    const program = base(words[0] ?? '');
+    if (part[0] === '<<') return true;
+    if (part[0] === '<') return place(part[1] ?? '', context) === 'dentro';
+    const { words, env, wrapped } = peel(part);
+    if (wrapped || env.some((assignment) => !HARMLESS_ENV.test(assignment))) return false;
+    // El programa del sistema, no uno con el mismo nombre en su carpeta.
+    const program = (words[0] ?? '').replace(/^\/(usr\/)?bin\//, '');
     const args = words.slice(1);
+    if (program.includes('/') || judgeWords(words, context, 0).kind !== 'libre') return false;
     if (program === 'git') {
       const sub = args.find((a) => !a.startsWith('-'));
-      // «git -C otra/carpeta …» o «--output» escriben o miran fuera: mejor preguntar.
-      if (args.some((a) => a === '-C' || a.startsWith('--output') || a === '--ext-diff'))
-        return false;
       return sub !== undefined && GIT_READ.has(sub);
     }
-    if (program === 'find')
-      return !args.some((a) => /^-(exec|execdir|ok|okdir|delete|fprint)/.test(a));
-    if (program === 'sort') return !args.some((a) => a === '-o' || a.startsWith('--output'));
-    return READ_ONLY.has(program);
+    if (program !== 'find' && !READ_ONLY.has(program)) return false;
+    if (!onlyReads(program, args)) return false;
+    return (readPaths(program, args) ?? []).every((path) => place(path, context) === 'dentro');
   });
+}
+
+/** Si, con esas opciones, un programa de consulta ni escribe ni ejecuta otra cosa. */
+function onlyReads(program: string, args: string[]): boolean {
+  const long = args.filter((a) => a.startsWith('--') && a !== '--');
+  const short = (letters: RegExp) => args.some((a) => /^-[^-]/.test(a) && letters.test(a));
+  switch (program) {
+    case 'find':
+      return !args.some((a) => /^-(exec|ok|delete|fprint|fls)/.test(a));
+    case 'sort':
+      return !short(/[oTS]/) && long.every((a) => SORT_LONG.test(a));
+    case 'uniq': // Su segundo archivo es donde escribe.
+      return args.filter((a) => !a.startsWith('-') && !/^\d+$/.test(a)).length <= 1;
+    case 'rg':
+      return !short(/^-[a-zA-Z]*z/) && long.every((a) => a === '--files' || PATTERN_LONG.test(a));
+    case 'jq': // Un filtro puede cargar módulos de otra carpeta.
+      return !args.some((a) => /\b(import|include)\b/.test(a));
+    case 'tree':
+      return !short(/o/) && !long.some((a) => a.startsWith('--ou'));
+    case 'file':
+      return !short(/C/) && !long.some((a) => a.startsWith('--com'));
+    case 'date':
+      return args.every((a) => /^[+-]/.test(a)) && !short(/s/) && !long.some((a) => /^--s/.test(a));
+    default:
+      return true;
+  }
 }

@@ -14,8 +14,16 @@ import type { Snapshot } from '../../src/core/review';
 
 const run = promisify(execFile);
 
+/**
+ * Sin ganchos nunca: un repositorio puede guardarlos en una carpeta que los
+ * alumnos editan, y esto es fontanería de la app, no un commit tuyo.
+ */
 async function git(cwd: string, args: string[], maxBuffer = 10 * 1024 * 1024): Promise<string> {
-  const { stdout } = await run('git', args, { cwd, maxBuffer, timeout: 60_000 });
+  const { stdout } = await run('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+    cwd,
+    maxBuffer,
+    timeout: 60_000,
+  });
   return stdout;
 }
 
@@ -101,7 +109,7 @@ export async function prepareWorktree(
     if (await alreadyIn(repo, base)) continue;
     try {
       // Sin ganchos: los de una rama de alumno no deben ejecutarse aquí.
-      await git(dir, ['-c', 'core.hooksPath=/dev/null', 'merge', '--no-edit', base]);
+      await git(dir, ['merge', '--no-edit', base]);
       notes.push({ base, joined: true });
     } catch {
       await git(dir, ['merge', '--abort']).catch(() => '');

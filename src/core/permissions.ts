@@ -20,6 +20,11 @@ export const PermissionRequestSchema = z.object({
   reason: z.string().max(300),
   /** Lo que quiere hacer, en claro («Instalar zod con npm»). Lo pone la app, no el alumno. */
   what: z.string().max(300).default(''),
+  /**
+   * La app ha comprobado que instala justo lo que pide tu proyecto, sin cambios
+   * del alumno en las dependencias. Sin esto, instalar se pregunta siempre.
+   */
+  trustedInstall: z.boolean().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 

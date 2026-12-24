@@ -13,6 +13,7 @@ import {
   type Verdict,
 } from '../../src/core/blacklist';
 import type { PermissionRequest } from '../../src/core/permissions';
+import { withInstallCheck } from './install';
 
 /**
  * El guardia de los alumnos de Claude Code. Claude Code llama a este pequeño
@@ -119,7 +120,7 @@ export function createGuard(deps: GuardDeps) {
       // Con «--permission-prompts none», lo que Claude Code no tiene permitido se
       // niega sin preguntar: las consultas que la lista negra deja pasar, las
       // aprueba el guardia (git diff, shasum, cat…).
-      return call.tool === 'Bash' && readOnlyCommand(call.target) ? ALLOW : {};
+      return call.tool === 'Bash' && readOnlyCommand(call.target, contextFor(run.cwd)) ? ALLOW : {};
     }
     if (verdict.kind === 'prohibido') {
       run.denied.add(call.target);
@@ -128,12 +129,21 @@ export function createGuard(deps: GuardDeps) {
         `Prohibido por la lista negra de Chalkteacher: ${verdict.reason}. No lo intentes de otra forma; si sin ello no puedes seguir, termina y explica qué falta.`,
       );
     }
-    const { allow, instruction } = await ask(run.taskId, {
-      tool: call.tool,
-      command: call.target.slice(0, 300),
-      reason: call.description.slice(0, 300),
-      what: whatFor(call, verdict.reason, run.cwd).slice(0, 300),
-    });
+    // Una sola pregunta a la vez por tarea: así tu respuesta es siempre para la que ves.
+    if (waiting.has(run.taskId)) return deny(BUSY);
+    const request = await withInstallCheck(
+      {
+        tool: call.tool,
+        // Si no cabe entera, que se note: una orden cortada no se aprueba nunca sola.
+        command: call.target.length > 300 ? `${call.target.slice(0, 299)}…` : call.target,
+        reason: call.description.slice(0, 300),
+        what: whatFor(call, verdict.reason, run.cwd).slice(0, 300),
+      },
+      run.cwd,
+      call.target,
+    );
+    if (waiting.has(run.taskId)) return deny(BUSY);
+    const { allow, instruction } = await ask(run.taskId, request);
     if (allow) {
       return {
         hookSpecificOutput: {
@@ -156,8 +166,6 @@ export function createGuard(deps: GuardDeps) {
     taskId: string,
     request: PermissionRequest,
   ): Promise<{ allow: boolean; instruction: string | null }> {
-    // Solo una pregunta a la vez por tarea: si había otra, se niega.
-    waiting.get(taskId)?.(false);
     return new Promise((resolveAnswer) => {
       const timer = setTimeout(() => answer(false), deps.askTimeoutMs ?? ASK_TIMEOUT);
       const answer = (allow: boolean, instruction?: string) => {
@@ -250,6 +258,8 @@ function whatFor(call: Call, reason: string, cwd: string): string {
   return reason;
 }
 
+const BUSY =
+  'Ya hay otra petición tuya esperando respuesta. Espera a que se resuelva y vuelve a intentarlo.';
 const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 
 interface Call {
@@ -270,7 +280,9 @@ function readCall(input: unknown): Call | null {
       ? str(a['command'])
       : tool === 'WebFetch'
         ? str(a['url'])
-        : str(a['file_path'] ?? a['notebook_path'] ?? a['path']);
+        : tool === 'Glob' && /^[/~]|(^|\/)\.\.(\/|$)/.test(str(a['pattern']))
+          ? str(a['pattern']) // El patrón ya dice en qué carpeta busca.
+          : str(a['file_path'] ?? a['notebook_path'] ?? a['path']);
   return { tool, target, description: str(a['description']).slice(0, 300) };
 }
 
