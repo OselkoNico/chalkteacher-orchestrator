@@ -900,6 +900,7 @@ export const en: Strings = {
     approveAndCommit: 'Approve and commit',
     showChanges: 'Show changes',
     hideChanges: 'Hide changes',
+    loadingChanges: 'Loading the changes…',
     requestChanges: 'Request changes',
     discardHint: 'Move to trash',
     discard: 'Discard',

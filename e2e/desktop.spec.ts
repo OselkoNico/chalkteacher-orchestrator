@@ -67,7 +67,7 @@ test('desktop · English views, keyboard and small window', async ({ page }) => 
   await expect(review).toBeVisible();
   await snap('aula');
   await review.getByText('Full review').click();
-  await review.getByText('Show changes').click();
+  // A pantalla completa el diff ya está ahí, sin pedirlo.
   await expect(page.getByTestId('diff-revision')).toBeVisible();
   await snap('revision');
   await page.setViewportSize({ width: 1920, height: 1080 });

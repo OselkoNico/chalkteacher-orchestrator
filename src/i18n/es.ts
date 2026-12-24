@@ -898,6 +898,7 @@ export const es = {
     approveAndCommit: 'Aprobar y confirmar',
     showChanges: 'Ver cambios',
     hideChanges: 'Ocultar cambios',
+    loadingChanges: 'Cargando los cambios…',
     requestChanges: 'Pedir cambios',
     discardHint: 'Mover a la papelera',
     discard: 'Descartar',
