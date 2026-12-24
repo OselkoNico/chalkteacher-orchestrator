@@ -116,7 +116,7 @@ function notRun(result: string): boolean {
   return !/^\s*Exit code \d+/.test(result) && NOT_RUN.test(result);
 }
 
-/** El texto de un tool_result: una cadena o una lista de bloques de texto. */
+/** El archivo, la dirección o el patrón de una herramienta que se negó. */
 function deniedPath(input: unknown): unknown {
   return (
     field(input, 'file_path') ??
@@ -127,6 +127,7 @@ function deniedPath(input: unknown): unknown {
   );
 }
 
+/** El texto de un tool_result: una cadena o una lista de bloques de texto. */
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content.slice(0, 2000);
   if (!Array.isArray(content)) return '';
