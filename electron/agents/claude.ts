@@ -117,6 +117,16 @@ function notRun(result: string): boolean {
 }
 
 /** El texto de un tool_result: una cadena o una lista de bloques de texto. */
+function deniedPath(input: unknown): unknown {
+  return (
+    field(input, 'file_path') ??
+    field(input, 'notebook_path') ??
+    field(input, 'url') ??
+    field(input, 'path') ??
+    field(input, 'pattern')
+  );
+}
+
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content.slice(0, 2000);
   if (!Array.isArray(content)) return '';
@@ -126,7 +136,11 @@ function resultText(content: unknown): string {
     .slice(0, 2000);
 }
 
-export function createClaudeParser(cwd: string): CliParser {
+/** `refused`: lo que ya has denegado en vivo, para no volver a pedírtelo al acabar. */
+export function createClaudeParser(
+  cwd: string,
+  refused: (target: string) => boolean = () => false,
+): CliParser {
   let result: { isError: boolean; text: string | null; usage: Usage } | null = null;
   let lastMessage: string | null = null;
   let session: string | null = null;
@@ -234,19 +248,18 @@ export function createClaudeParser(cwd: string): CliParser {
     },
   };
 
-  /** Lo primero que se le negó, como una petición de permiso. */
+  /** Lo primero que se le negó y aún no has contestado, como una petición de permiso. */
   function firstDenial(denials: unknown[]): PermissionRequest | null {
     for (const denial of denials) {
       const name = text(field(denial, 'tool_name'), 60);
       const input = field(denial, 'tool_input');
       if (!name) continue;
+      const target = name === 'Bash' ? field(input, 'command') : deniedPath(input);
+      if (typeof target === 'string' && refused(target)) continue;
       const command =
         name === 'Bash'
           ? text(field(input, 'command'), 300)
-          : relative(
-              text(field(input, 'file_path') ?? field(input, 'url') ?? field(input, 'path'), 300),
-              cwd,
-            ) || name;
+          : relative(text(deniedPath(input), 300), cwd) || name;
       if (command) {
         return {
           tool: name,

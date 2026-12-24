@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { splitCommand } from '../../src/core/blacklist';
@@ -63,7 +63,10 @@ export async function installsAsCommitted(command: string, cwd: string): Promise
   try {
     const root = (await git(cwd, 'rev-parse', '--show-toplevel')).trim();
     const committed = parseTree(await git(root, 'ls-tree', '-r', '-z', '--full-tree', 'HEAD'));
-    const home = relative(root, cwd).split(sep).join('/');
+    // Git da la ruta real; la nuestra puede pasar por un enlace (en macOS, /var).
+    const home = relative(root, await realpath(cwd))
+      .split(sep)
+      .join('/');
     if (!committed.has(home ? `${home}/package.json` : 'package.json')) return false;
 
     const present = await git(

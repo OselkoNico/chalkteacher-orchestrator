@@ -107,6 +107,9 @@ describe('el guardia de Claude Code', () => {
     await new Promise((r) => setTimeout(r, 100));
     guard.answer('T1', false);
     expect((await denied).hookSpecificOutput?.permissionDecision).toBe('deny');
+    // Lo has denegado tú: al acabar su turno no se vuelve a preguntar.
+    expect(run.refused('pip install x')).toBe(true);
+    expect(run.refused('npm i zod')).toBe(false);
   });
 
   it('una pregunta a la vez: la segunda se niega y la respuesta es para la primera', async () => {
@@ -165,6 +168,8 @@ describe('el guardia de Claude Code', () => {
     const run = await guard.register('T1', cwd);
     const answer = await call(urlOf(run.settings), 'Bash', { command: 'brew install jq' });
     expect(answer.hookSpecificOutput?.permissionDecision).toBe('deny');
+    // Nadie contestó: al acabar se puede volver a pedir.
+    expect(run.refused('brew install jq')).toBe(false);
   });
 
   it('sin la clave de la tarea no contesta', async () => {

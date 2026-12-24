@@ -101,6 +101,14 @@ describe('instalar lo que ya pide el proyecto', () => {
     expect(await installsAsCommitted('npm ci --ignore-scripts', dir)).toBe(true);
   });
 
+  it('se reconoce igual si se llega a la carpeta por un enlace', async () => {
+    const dir = project();
+    const links = mkdtempSync(join(tmpdir(), 'chalk-install-'));
+    dirs.push(links);
+    symlinkSync(dir, join(links, 'enlace'));
+    expect(await installsAsCommitted('npm ci', join(links, 'enlace'))).toBe(true);
+  });
+
   it('fuera de un repositorio, no', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'chalk-install-'));
     dirs.push(dir);
