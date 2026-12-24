@@ -1121,6 +1121,8 @@ export const es = {
     otherClassroom: (project: string) => `Estás en el aula de ${project}.`,
     busyClassroom: (ids: string[]) =>
       `Todavía no puedes salir de esta aula: ${ids.join(', ')} ${ids.length === 1 ? 'está' : 'están'} en marcha. Cuando acaben, o si las paras, podrás cambiar.`,
+    loadFailed:
+      'No he podido abrir tu pizarra. No la he tocado y no voy a guardar nada encima. Cierra la app y vuelve a abrirla.',
     retired:
       'El profesor se ha jubilado. Este proyecto se queda sin profesor: contrata a otro cuando quieras.',
     title: (animal: string) => `Profesor ${animal}`,

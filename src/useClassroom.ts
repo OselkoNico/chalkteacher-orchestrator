@@ -120,12 +120,19 @@ export function useClassroom() {
           ...(current?.running ?? []),
           ...(current?.items ?? []).filter((i) => i.type === 'fin').map((i) => i.taskId),
         ]);
-        const parsed = ClassroomStateSchema.safeParse(saved);
-        if (parsed.success) send({ type: 'load', now: Date.now(), state: parsed.data, alive });
+        // null es un aula nueva. Cualquier otra cosa que no valga es un fallo.
+        if (saved !== null && saved !== undefined) {
+          const state = ClassroomStateSchema.parse(saved);
+          send({ type: 'load', now: Date.now(), state, alive });
+        }
         setSnapshot(current);
+        setLoaded(true);
       })
-      .catch((error: unknown) => console.error('No se pudo recuperar el aula', error))
-      .finally(() => setLoaded(true));
+      .catch((error: unknown) => {
+        // Sin `loaded` no se guarda nada: así un aula vacía no pisa la tuya.
+        console.error('No se pudo recuperar el aula', error);
+        setChat([{ id: 1, from: 'profesor', at: Date.now(), text: t.teacherLines.loadFailed }]);
+      });
   }, []);
 
   // Se guarda poco después de cada cambio, y como mucho cada SAVE_DELAY_MS: con

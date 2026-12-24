@@ -66,12 +66,15 @@ export async function mockBridge(page: Page) {
     (window as unknown as { chalk: unknown }).chalk = {
       // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
       loadClassroom: () =>
-        Promise.resolve(
-          ['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? '')
-            ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
-            : null,
-        ),
+        localStorage.getItem('modo') === 'pizarra-rota'
+          ? Promise.reject(new Error('no se puede leer'))
+          : Promise.resolve(
+              ['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? '')
+                ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
+                : null,
+            ),
       saveClassroom: (state: unknown) => {
+        sessionStorage.setItem('guardados', '1');
         if (['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? ''))
           sessionStorage.setItem('aula', JSON.stringify(state));
         return Promise.resolve();

@@ -43,7 +43,7 @@ import {
   type TeacherMemory,
   type TeacherResult,
 } from '../src/core/teacherBrain';
-import { ClassroomStateSchema } from '../src/core/types';
+import { ClassroomStateSchema, type ClassroomState } from '../src/core/types';
 import { ShaSchema } from '../src/core/review';
 import { PortNumberSchema, type AwakeState } from '../src/core/system';
 import { openPorts } from './ports';
@@ -58,7 +58,7 @@ import { cliVersions, updateCli } from './agents/updates';
 import { ChatSessionSchema } from '../src/core/history';
 import { MAX_TEACHERS, teacherCount, type ClassroomInfo } from '../src/core/classrooms';
 import { LevelTableSchema, parseLevels } from '../src/core/levels';
-import { dropDemoLeftovers } from '../src/core/legacy';
+import type { SetAside } from '../src/core/salvage';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { deliveryFiles, compareDelivery, insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
@@ -470,7 +470,20 @@ function registerIpc(
     return { ...turn, remembered: result.saved, memoryFull: result.full };
   });
 
-  handle(IPC.load, () => classroom.load());
+  handle(IPC.load, () => {
+    try {
+      return classroom.load();
+    } catch (error) {
+      // Con la pizarra sin leer no se sigue: un guardado encima la borraría.
+      console.error('No se pudo leer la pizarra', error);
+      dialog.showErrorBox(
+        'No he podido abrir tu pizarra',
+        `No he cambiado nada. Cierro la app para no guardar encima.\n\nTus datos y las copias de los últimos días están en:\n${app.getPath('userData')}`,
+      );
+      app.exit(1);
+      return null;
+    }
+  });
   handle(IPC.save, (input, alerts) => {
     const parsed = ClassroomStateSchema.safeParse(input);
     if (!parsed.success) throw new Error('Estado del aula no válido');
@@ -540,20 +553,17 @@ function registerIpc(
    * si es la primera vez). Con `move`, el profesor se va con él si allí no hay.
    */
   function switchClassroom(leaving: string | null, root: string, input: unknown, move: boolean) {
-    let saved: unknown = null;
+    let state: ClassroomState | null = null;
     let teacherMoved = false;
     if (leaving) {
       const current = ClassroomStateSchema.safeParse(input);
-      if (current.success) {
-        classroom.setSetting(classroomKey(leaving), JSON.stringify(current.data));
+      // Si lo que manda la ventana no vale, se guarda lo último que había: nunca se pierde.
+      const kept = current.success ? current.data : classroom.load();
+      if (kept) {
+        classroom.setSetting(classroomKey(leaving), JSON.stringify(kept));
         classroom.setSetting('saved:' + leaving, String(Date.now()));
       }
-      try {
-        const stored = classroom.getSetting(classroomKey(root));
-        saved = stored ? dropDemoLeftovers(JSON.parse(stored)) : null;
-      } catch {
-        saved = null;
-      }
+      state = classroom.loadSetting(classroomKey(root));
       const ours = teacherConfig(classroom, leaving);
       if (move && ours && !teacherConfig(classroom, root)) {
         classroom.setSetting(teacherKey(root), JSON.stringify(ours));
@@ -562,8 +572,7 @@ function registerIpc(
       }
     }
     classroom.setSetting('repo', root);
-    const state = ClassroomStateSchema.safeParse(saved);
-    return { path: root, error: null, state: state.success ? state.data : null, teacherMoved };
+    return { path: root, error: null, state, teacherMoved };
   }
 
   /**
@@ -676,7 +685,7 @@ function registerIpc(
       title: 'Jubilar al profesor',
       message: `¿Jubilar al ${teacherTitle(config)} de «${name}»?`,
       detail:
-        'Se borran él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan. No se puede deshacer.',
+        'Se borran él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan. No se puede deshacer desde la app; las copias diarias lo conservan unos días más.',
     };
     const window = BrowserWindow.getFocusedWindow();
     const choice = window
@@ -1113,6 +1122,39 @@ function createWindow(): void {
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** Cuenta lo que se ha apartado por estar dañado y dónde está la copia de antes. */
+function tellSetAside(pieces: SetAside[], copy: string | null): void {
+  const tasks = pieces.map((p) => p.what).filter((what) => /^T\d+$/.test(what));
+  const others = pieces.length - tasks.length;
+  const options = {
+    type: 'warning' as const,
+    buttons: copy ? ['Entendido', 'Ver la copia'] : ['Entendido'],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'Había datos dañados en la pizarra',
+    message:
+      tasks.length > 0
+        ? `He apartado ${tasks.slice(0, 10).join(', ')}${tasks.length > 10 ? ` y ${tasks.length - 10} más` : ''} porque no se ${tasks.length === 1 ? 'puede' : 'pueden'} leer.`
+        : 'He apartado una parte de la pizarra que no se puede leer.',
+    detail: [
+      'El resto sigue en su sitio, y lo apartado no se ha borrado.',
+      ...(tasks.length > 0
+        ? [
+            'Su rama y su carpeta siguen igual. Las tareas que esperaban a una apartada están ahora en el Baúl de ideas.',
+            ...(others > 0 ? ['También he apartado otros datos sueltos del aula.'] : []),
+          ]
+        : []),
+      ...(copy ? [`Copia de antes de tocar nada: ${copy}`] : []),
+    ].join('\n\n'),
+  };
+  const window = BrowserWindow.getAllWindows()[0];
+  void (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options)).then(
+    ({ response }) => {
+      if (response === 1 && copy) shell.showItemInFolder(copy);
+    },
+  );
+}
+
 /** Las tareas que esperan tu permiso en el aula guardada (sin CLI que parar). */
 function waitingForYou(classroom: ClassroomStore): string[] {
   const parsed = ClassroomStateSchema.safeParse(classroom.load());
@@ -1151,7 +1193,10 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     lockDown();
     serveRenderer();
-    const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'));
+    const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'), {
+      backupDir: path.join(app.getPath('userData'), 'backups'),
+      onSetAside: tellSetAside,
+    });
     store = classroom;
     // Lo de los alumnos va numerado y en lotes: la ventana no repinta por cada línea.
     const studentFeed = createFeed({ send: (batch) => toWindow(IPC.agentFeed, batch) });
