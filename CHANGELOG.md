@@ -1,0 +1,19 @@
+# Changelog
+
+## 1.0.1 (2026-12-24)
+
+### Fixes
+
+- **Safer automatic approvals.** The guard is stricter before it approves a student's command on its own, including installs and Git hooks. Anything it is not sure about now goes to you for approval. Updating is recommended. ([#68](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/68))
+- **The blackboard is never lost.** If part of a saved classroom cannot be read, the app sets that piece aside and loads the rest instead of opening an empty board. It also keeps daily backups of your classrooms. ([#69](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/69))
+
+### Maintenance
+
+- Electron 45.8.2 and Electron Forge 8.1.2, with their latest security and stability fixes. ([#61](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/61), [#70](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/70))
+- Updated Vite, the Kalam font and the development tools. ([#57](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/57), [#58](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/58), [#70](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/70))
+
+Your data stays where it was: install the new version over the old one.
+
+## 1.0.0 (2026-12-18)
+
+First downloadable version: a `.dmg` installer for Macs with Apple silicon, the license and the third-party notices in Settings > About. ([#52](https://github.com/OselkoNico/chalkteacher-orchestrator/pull/52))
