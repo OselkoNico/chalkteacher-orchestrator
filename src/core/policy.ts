@@ -9,7 +9,8 @@ import { t } from '../i18n';
  * Esto solo decide qué parte de lo que «pregunta» se puede aprobar sola.
  *
  * - Estricto: pregunta todo, aunque tengas reglas.
- * - Smart: aprueba solo lo de poco riesgo y lo que cubren tus reglas.
+ * - Smart: aprueba solo lo de poco riesgo y lo que cubren tus reglas. Instalar
+ *   las dependencias, solo si son las de tu proyecto, sin cambios del alumno.
  * - Confiado: aprueba casi todo; sigue preguntando borrar carpetas, órdenes
  *   encadenadas, pisar a otra tarea y pasarse del presupuesto.
  *
@@ -168,7 +169,8 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
           },
         };
   }
-  if (program === 'git') {
+  if (reason.startsWith('quiere leer fuera')) return { category: 'leer_fuera', rule: exact };
+  if (program === 'git' && reason.startsWith('descarga')) {
     const sub = rest[0] ?? '';
     return {
       category: 'red',
@@ -188,17 +190,25 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
   return { category: 'otro', rule: exact };
 }
 
+/** Un remoto, una rama o una opción sin sorpresas de `git fetch` y `git ls-remote`. */
+const PLAIN_FETCH =
+  /^(\w[\w./-]*|-[apqtv]+|--(all|prune|tags|quiet|verbose|heads|unshallow|depth=\d+))$/;
+
 /** Lo que el nivel aprueba solo, sin reglas. */
 function levelAllows(level: PermissionLevel, request: PermissionRequest, c: Category): boolean {
   if (level === 'estricto') return false;
   if (level === 'confiado')
     return !['borrar', 'otra_tarea', 'presupuesto', 'compuesta'].includes(c);
   // Smart: solo lo de poco riesgo.
-  if (c === 'instalar_lock') return true;
+  if (c === 'instalar_lock') return request.trustedInstall === true;
   if (c === 'red' && request.tool === 'Bash') {
     const words = simpleWords(request.command) ?? [];
     const sub = words.slice(1).find((w) => !w.startsWith('-'));
-    return words[0] === 'git' && (sub === 'fetch' || sub === 'ls-remote');
+    return (
+      words[0] === 'git' &&
+      (sub === 'fetch' || sub === 'ls-remote') &&
+      words.slice(1).every((w) => PLAIN_FETCH.test(w))
+    );
   }
   return false;
 }
@@ -221,6 +231,8 @@ export function autoDecision(policy: PermissionPolicy, request: PermissionReques
   const { category, rule } = classify(request);
   if (levelAllows(policy.level, request, category)) return `nivel ${LEVEL_LABELS[policy.level]}`;
   if (policy.level === 'estricto' || !rule || category === 'compuesta') return null;
+  // Si el alumno ha cambiado las dependencias, ya no es «lo que pide el proyecto».
+  if (category === 'instalar_lock' && !request.trustedInstall) return null;
   const match = policy.rules.find((r) => covers(r, rule.key));
   return match ? `tu regla «${match.label}»` : null;
 }
@@ -236,6 +248,8 @@ export function noteApproval(
   if (request.tool === GATE_TOOL) return policy;
   const { category, rule } = classify(request);
   if (!rule || category === 'compuesta') return policy;
+  // Instalar lo que ya pide el proyecto lo decide el nivel: una regla no añadiría nada.
+  if (category === 'instalar_lock') return policy;
   if (levelAllows(policy.level === 'estricto' ? 'smart' : policy.level, request, category))
     return policy;
   if (policy.rules.some((r) => covers(r, rule.key))) return policy;
@@ -294,6 +308,7 @@ export function removeRule(policy: PermissionPolicy, key: string): PermissionPol
  * o un programa que ejecuta otro. Así una regla nunca cuela algo pegado detrás.
  */
 function simpleWords(command: string): string[] | null {
+  if (command.endsWith('…')) return null; // Cortada: no se ve entera.
   if (/[`$&|;<>\n\\*?{}~]/.test(command)) return null;
   const parts = splitCommand(command);
   if (parts.length !== 1) return null;

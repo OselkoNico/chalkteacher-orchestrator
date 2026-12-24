@@ -13,6 +13,7 @@ import {
   type Verdict,
 } from '../../src/core/blacklist';
 import type { PermissionRequest } from '../../src/core/permissions';
+import { withInstallCheck } from './install';
 
 /**
  * El guardia de los alumnos de Claude Code. Claude Code llama a este pequeño
@@ -46,6 +47,8 @@ interface Run {
   calls: number;
   /** Lo que ya se le ha negado (órdenes y rutas), para el vigilante. */
   denied: Set<string>;
+  /** Lo que has denegado tú: al acabar su turno no se te vuelve a preguntar. */
+  refused: Set<string>;
 }
 
 /** Tu respuesta a un permiso en vivo: se espera hasta 15 minutos. */
@@ -55,7 +58,10 @@ const MAX_BODY = 1_000_000;
 export function createGuard(deps: GuardDeps) {
   const runs = new Map<string, Run>();
   /** Tu respuesta: sí, no, o no con otra instrucción. */
-  const waiting = new Map<string, (allow: boolean, instruction?: string) => void>();
+  const waiting = new Map<
+    string,
+    (allow: boolean, instruction?: string, byPerson?: boolean) => void
+  >();
   let server: Server | null = null;
   let port: Promise<number> | null = null;
 
@@ -119,7 +125,7 @@ export function createGuard(deps: GuardDeps) {
       // Con «--permission-prompts none», lo que Claude Code no tiene permitido se
       // niega sin preguntar: las consultas que la lista negra deja pasar, las
       // aprueba el guardia (git diff, shasum, cat…).
-      return call.tool === 'Bash' && readOnlyCommand(call.target) ? ALLOW : {};
+      return call.tool === 'Bash' && readOnlyCommand(call.target, contextFor(run.cwd)) ? ALLOW : {};
     }
     if (verdict.kind === 'prohibido') {
       run.denied.add(call.target);
@@ -128,12 +134,21 @@ export function createGuard(deps: GuardDeps) {
         `Prohibido por la lista negra de Chalkteacher: ${verdict.reason}. No lo intentes de otra forma; si sin ello no puedes seguir, termina y explica qué falta.`,
       );
     }
-    const { allow, instruction } = await ask(run.taskId, {
-      tool: call.tool,
-      command: call.target.slice(0, 300),
-      reason: call.description.slice(0, 300),
-      what: whatFor(call, verdict.reason, run.cwd).slice(0, 300),
-    });
+    // Una sola pregunta a la vez por tarea: así tu respuesta es siempre para la que ves.
+    if (waiting.has(run.taskId)) return deny(BUSY);
+    const request = await withInstallCheck(
+      {
+        tool: call.tool,
+        // Si no cabe entera, que se note: una orden cortada no se aprueba nunca sola.
+        command: call.target.length > 300 ? `${call.target.slice(0, 299)}…` : call.target,
+        reason: call.description.slice(0, 300),
+        what: whatFor(call, verdict.reason, run.cwd).slice(0, 300),
+      },
+      run.cwd,
+      call.target,
+    );
+    if (waiting.has(run.taskId)) return deny(BUSY);
+    const { allow, instruction, byPerson } = await ask(run.taskId, request);
     if (allow) {
       return {
         hookSpecificOutput: {
@@ -144,6 +159,7 @@ export function createGuard(deps: GuardDeps) {
       };
     }
     run.denied.add(call.target);
+    if (byPerson) run.refused.add(call.target);
     if (instruction) {
       return deny(`No se te da permiso para esto. En su lugar, la persona te dice: ${instruction}`);
     }
@@ -155,19 +171,17 @@ export function createGuard(deps: GuardDeps) {
   function ask(
     taskId: string,
     request: PermissionRequest,
-  ): Promise<{ allow: boolean; instruction: string | null }> {
-    // Solo una pregunta a la vez por tarea: si había otra, se niega.
-    waiting.get(taskId)?.(false);
+  ): Promise<{ allow: boolean; instruction: string | null; byPerson: boolean }> {
     return new Promise((resolveAnswer) => {
       const timer = setTimeout(() => answer(false), deps.askTimeoutMs ?? ASK_TIMEOUT);
-      const answer = (allow: boolean, instruction?: string) => {
+      const answer = (allow: boolean, instruction?: string, byPerson = false) => {
         clearTimeout(timer);
         if (waiting.get(taskId) === answer) {
           waiting.delete(taskId);
           deps.onWaitingChange?.();
         }
         const other = instruction?.trim().slice(0, 500) || null;
-        resolveAnswer({ allow: allow && other === null, instruction: other });
+        resolveAnswer({ allow: allow && other === null, instruction: other, byPerson });
       };
       waiting.set(taskId, answer);
       deps.onWaitingChange?.();
@@ -182,13 +196,15 @@ export function createGuard(deps: GuardDeps) {
      */
     async register(taskId: string, cwd: string, teacher = false) {
       const token = randomBytes(32).toString('hex');
-      const run: Run = { taskId, cwd, teacher, calls: 0, denied: new Set() };
+      const run: Run = { taskId, cwd, teacher, calls: 0, denied: new Set(), refused: new Set() };
       runs.set(token, run);
       const url = `http://127.0.0.1:${await listen()}/hook/${token}`;
       return {
         settings: hookSettings(url),
         /** Si el guardia ya le negó esa orden o ruta. */
         denied: (target: string) => run.denied.has(target),
+        /** Si se lo has denegado tú (no por tardar en contestar). */
+        refused: (target: string) => run.refused.has(target),
         calls: () => run.calls,
         release: () => {
           runs.delete(token);
@@ -203,7 +219,7 @@ export function createGuard(deps: GuardDeps) {
     /** Tu respuesta desde la app. Devuelve si había algo esperando. */
     answer(taskId: string, allow: boolean, instruction?: string): boolean {
       const pending = waiting.get(taskId);
-      pending?.(allow, instruction);
+      pending?.(allow, instruction, true);
       return pending !== undefined;
     },
 
@@ -250,6 +266,8 @@ function whatFor(call: Call, reason: string, cwd: string): string {
   return reason;
 }
 
+const BUSY =
+  'Ya hay otra petición tuya esperando respuesta. Espera a que se resuelva y vuelve a intentarlo.';
 const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 
 interface Call {
@@ -270,7 +288,9 @@ function readCall(input: unknown): Call | null {
       ? str(a['command'])
       : tool === 'WebFetch'
         ? str(a['url'])
-        : str(a['file_path'] ?? a['notebook_path'] ?? a['path']);
+        : tool === 'Glob' && /^[/~]|(^|\/)\.\.(\/|$)/.test(str(a['pattern']))
+          ? str(a['pattern']) // El patrón ya dice en qué carpeta busca.
+          : str(a['file_path'] ?? a['notebook_path'] ?? a['path']);
   return { tool, target, description: str(a['description']).slice(0, 300) };
 }
 

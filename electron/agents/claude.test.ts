@@ -212,6 +212,28 @@ describe('Claude Code y los permisos', () => {
   });
 });
 
+describe('lo que ya has denegado en vivo', () => {
+  it('no se vuelve a pedir al acabar; lo que se quedó sin respuesta, sí', () => {
+    const finish = (refused: string[]) => {
+      const parser = createClaudeParser(CWD, (target) => refused.includes(target));
+      parser.feed({
+        type: 'result',
+        is_error: false,
+        result: 'Hecho sin eso.',
+        usage: {},
+        permission_denials: [
+          { tool_name: 'Bash', tool_input: { command: 'cat /otra/nota.txt' } },
+          { tool_name: 'Read', tool_input: { file_path: '/otra/b.txt' } },
+        ],
+      });
+      return parser.finish(0).denied;
+    };
+    expect(finish([])).toMatchObject({ command: 'cat /otra/nota.txt' });
+    expect(finish(['cat /otra/nota.txt'])).toMatchObject({ tool: 'Read' });
+    expect(finish(['cat /otra/nota.txt', '/otra/b.txt'])).toBeNull();
+  });
+});
+
 describe('Claude Code y el guardia', () => {
   it('lleva el hook del guardia en --settings y sigue sin poder hacer push', () => {
     const args = claudeArgs('baja', null, '{"hooks":{}}');

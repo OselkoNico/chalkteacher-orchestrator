@@ -35,6 +35,7 @@ import {
 } from '../../src/core/permissions';
 import { judgeCommand, judgePath } from '../../src/core/blacklist';
 import { contextFor, type Guard } from './guard';
+import { withInstallCheck } from './install';
 import { runApproved } from './approved';
 import { notesIn, testCommandIn, writeNotes } from './notes';
 import { withTestsFirst } from '../../src/core/odd';
@@ -55,7 +56,7 @@ export interface CliSpec {
     /** El modelo de su nivel; null: el de tu configuración del CLI. */
     model: string | null,
   ) => string[];
-  parser: (cwd: string) => CliParser;
+  parser: (cwd: string, refused?: (target: string) => boolean) => CliParser;
 }
 
 export const DEFAULT_CLIS: Record<RealProvider, CliSpec> = {
@@ -275,7 +276,7 @@ export function createAgentManager(deps: ManagerDeps) {
         args: spec.args(request.effort, request.resume, watch?.settings ?? null, request.model),
         cwd: dir,
         prompt,
-        parser: spec.parser(cwd),
+        parser: spec.parser(cwd, watch?.refused),
         onEvent,
         signal: controller.signal,
         timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT,
@@ -322,10 +323,11 @@ export function createAgentManager(deps: ManagerDeps) {
     const gate = request.gate
       ? extractGate(asked.summary)
       : { summary: asked.summary, request: null };
+    const wanted = asked.request ?? denied ?? gate.request;
     return {
       ...rest,
       summary: gate.summary,
-      permission: asked.request ?? denied ?? gate.request,
+      permission: wanted ? await withInstallCheck(wanted, cwd) : null,
       files,
       snapshot: shot,
     };

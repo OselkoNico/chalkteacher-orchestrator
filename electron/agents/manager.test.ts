@@ -146,10 +146,12 @@ describe('alumno real en un repositorio desechable', () => {
         tool: 'Bash',
         command: 'npm ci',
         reason: 'para pasar las pruebas',
-        what: 'Instalar las dependencias del proyecto con npm',
+        // El repositorio de prueba no tiene package.json: no se puede dar por bueno.
+        what: expect.stringContaining('revísalo'),
       },
       summary: 'Cambié el saludo, pero faltan las dependencias.',
     });
+    expect(result.permission?.trustedInstall).toBeUndefined();
   });
 
   it('si el CLI falla, explica por qué y no entrega nada', async () => {

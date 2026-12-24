@@ -18,6 +18,11 @@ const bash = (command: string): PermissionRequest => ({
   reason: '',
   what: '',
 });
+/** Como la manda la app cuando el alumno no ha tocado las dependencias. */
+const trusted = (command: string): PermissionRequest => ({
+  ...bash(command),
+  trustedInstall: true,
+});
 const at = (level: PermissionLevel, extra: Partial<PermissionPolicy> = {}): PermissionPolicy => ({
   ...DEFAULT_POLICY,
   level,
@@ -71,6 +76,13 @@ describe('classify', () => {
     expect(classify({ tool: 'Grep', command: '/Users/osel/proyectos/../x' }).rule).toBeNull();
   });
 
+  it('leer fuera desde la terminal: regla para la orden exacta', () => {
+    expect(classify(bash('cat /Users/osel/p/otro/a.ts'))).toMatchObject({
+      category: 'leer_fuera',
+      rule: { key: 'orden:cat /Users/osel/p/otro/a.ts' },
+    });
+  });
+
   it('pisar otra tarea y el presupuesto nunca tienen regla', () => {
     expect(classify({ tool: 'Edit', command: '/r/src/a.ts' }).rule).toBeNull();
     expect(classify({ tool: 'Presupuesto', command: 'seguir' }).rule).toBeNull();
@@ -93,12 +105,26 @@ describe('autoDecision por nivel', () => {
   });
 
   it('Smart aprueba solo lo de poco riesgo', () => {
-    expect(autoDecision(at('smart'), bash('npm ci'))).toBe('nivel Smart');
+    expect(autoDecision(at('smart'), trusted('npm ci'))).toBe('nivel Smart');
     expect(autoDecision(at('smart'), bash('git fetch origin'))).toBe('nivel Smart');
     expect(autoDecision(at('smart'), bash('npm install zod'))).toBeNull();
     expect(autoDecision(at('smart'), bash('git pull'))).toBeNull();
     expect(autoDecision(at('smart'), bash('curl -O https://x.dev/a'))).toBeNull();
     expect(autoDecision(at('smart'), bash('npm ci && npm install zod'))).toBeNull();
+  });
+
+  it('instalar se pregunta si la app no ha comprobado las dependencias, aunque haya regla', () => {
+    const rules = [{ key: 'instalar_lock:npm', label: 'x', createdAt: 0 }];
+    expect(autoDecision(at('smart'), bash('npm ci'))).toBeNull();
+    expect(autoDecision(at('smart', { rules }), bash('npm ci'))).toBeNull();
+    expect(autoDecision(at('estricto'), trusted('npm ci'))).toBeNull();
+  });
+
+  it('una orden cortada o con opciones raras se pregunta', () => {
+    expect(autoDecision(at('confiado'), bash('npm install zod   …'))).toBeNull();
+    expect(autoDecision(at('smart'), bash('git fetch --prune origin main'))).toBe('nivel Smart');
+    expect(autoDecision(at('smart'), bash('git fetch --config=x origin'))).toBeNull();
+    expect(autoDecision(at('smart'), bash('git fetch /otra/carpeta'))).toBeNull();
   });
 
   it('Confiado aprueba casi todo, pero no borrar, compuestas, otra tarea ni presupuesto', () => {

@@ -107,6 +107,49 @@ describe('el guardia de Claude Code', () => {
     await new Promise((r) => setTimeout(r, 100));
     guard.answer('T1', false);
     expect((await denied).hookSpecificOutput?.permissionDecision).toBe('deny');
+    // Lo has denegado tú: al acabar su turno no se vuelve a preguntar.
+    expect(run.refused('pip install x')).toBe(true);
+    expect(run.refused('npm i zod')).toBe(false);
+  });
+
+  it('una pregunta a la vez: la segunda se niega y la respuesta es para la primera', async () => {
+    const { cwd, guard, asked } = setup();
+    const url = urlOf((await guard.register('T1', cwd)).settings);
+    const first = call(url, 'Bash', { command: 'npm i zod' });
+    await new Promise((r) => setTimeout(r, 100));
+    const second = await call(url, 'Bash', { command: 'npm i otro' });
+    expect(second.hookSpecificOutput?.permissionDecision).toBe('deny');
+    guard.answer('T1', true);
+    expect((await first).hookSpecificOutput?.permissionDecision).toBe('allow');
+    expect(asked.map((r) => r.command)).toEqual(['npm i zod']);
+  });
+
+  it('una orden que no cabe entera llega marcada como cortada', async () => {
+    const { cwd, guard, asked } = setup();
+    const url = urlOf((await guard.register('T1', cwd)).settings);
+    const pending = call(url, 'Bash', { command: `npm ci${' '.repeat(400)}&& npm i zod` });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked[0]?.command).toMatch(/^npm ci .*…$/);
+    expect(asked[0]?.command.length).toBeLessThanOrEqual(300);
+    guard.answer('T1', false);
+    await pending;
+  });
+
+  it('leer o listar fuera de su carpeta se pregunta, con cualquier herramienta', async () => {
+    const { cwd, guard, asked } = setup();
+    const url = urlOf((await guard.register('T1', cwd)).settings);
+    for (const [tool, input] of [
+      ['Bash', { command: 'cat /etc/hosts' }],
+      ['Glob', { pattern: '/etc/*' }],
+      ['Read', { file_path: '/etc/hosts' }],
+    ] as const) {
+      const pending = call(url, tool, input);
+      await new Promise((r) => setTimeout(r, 50));
+      guard.answer('T1', false);
+      expect((await pending).hookSpecificOutput?.permissionDecision, tool).toBe('deny');
+    }
+    expect(asked).toHaveLength(3);
+    expect(asked[0]?.what).toContain('Leer fuera de su carpeta');
   });
 
   it('con otra instrucción, se le niega y se le dice qué hacer en su lugar', async () => {
@@ -125,6 +168,8 @@ describe('el guardia de Claude Code', () => {
     const run = await guard.register('T1', cwd);
     const answer = await call(urlOf(run.settings), 'Bash', { command: 'brew install jq' });
     expect(answer.hookSpecificOutput?.permissionDecision).toBe('deny');
+    // Nadie contestó: al acabar se puede volver a pedir.
+    expect(run.refused('brew install jq')).toBe(false);
   });
 
   it('sin la clave de la tarea no contesta', async () => {

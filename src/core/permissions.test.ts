@@ -267,16 +267,19 @@ describe('permisos de los alumnos reales', () => {
 });
 
 describe('niveles de permiso y reglas en el aula', () => {
-  const finish = (command: string): Action => ({
+  const finish = (command: string, trustedInstall?: boolean): Action => ({
     type: 'realFinished',
     now: T0,
     taskId: 'T1',
-    result: { ...asks, permission: { tool: 'Bash', command, reason: '', what: '' } },
+    result: {
+      ...asks,
+      permission: { tool: 'Bash', command, reason: '', what: '', trustedInstall },
+    },
   });
   const allow: Action = { type: 'answerPermission', now: T0, taskId: 'T1', allow: true };
 
   it('en Smart, instalar lo que ya pide el proyecto se aprueba solo y sigue su sesión', () => {
-    const state = run(realTask(), finish('npm ci'));
+    const state = run(realTask(), finish('npm ci', true));
     expect(state.tasks[0]).toMatchObject({
       status: 'en_marcha',
       permission: { command: 'npm ci', state: 'aprobado' },
@@ -285,6 +288,11 @@ describe('niveles de permiso y reglas en el aula', () => {
     });
     expect(state.log.at(-1)?.text).toContain('Se aprueba solo');
     expect(state.log.at(-1)?.text).toContain('nivel Smart');
+  });
+
+  it('si la app no ha podido comprobar las dependencias, te lo pregunta', () => {
+    const state = run(realTask(), finish('npm ci'));
+    expect(state.tasks[0]?.permission?.state).toBe('pendiente');
   });
 
   it('en Estricto, lo mismo te lo pregunta', () => {

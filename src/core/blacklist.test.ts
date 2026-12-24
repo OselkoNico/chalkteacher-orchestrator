@@ -229,7 +229,7 @@ describe('carpetas de tareas dentro de los datos de Chalkteacher', () => {
   it('su propia carpeta se lee y se edita', () => {
     expect(judgeRead(`${cwd}/README.md`, context).kind).toBe('libre');
     expect(judgePath(`${cwd}/README.md`, context).kind).toBe('libre');
-    expect(judgeCommand(`shasum -a 256 ${cwd}/README.md`, context).kind).toBe('libre');
+    expect(judgeCommand(`shasum -a 256 '${cwd}/README.md'`, context).kind).toBe('libre');
   });
 
   it('lo demás de los datos de Chalkteacher y los secretos de su carpeta siguen prohibidos', () => {
@@ -289,5 +289,134 @@ describe('skills del proyecto', () => {
     expect(judgePath(`${cwd}/.claude/settings.json`, teacher).kind).toBe('prohibido');
     expect(kind('rm -r .claude/skills', { skillWriter: true })).toBe('prohibido');
     expect(judgePath('/Users/osel/.claude/skills/x/SKILL.md', teacher).kind).toBe('prohibido');
+  });
+});
+
+describe('lecturas: solo dentro de su carpeta', () => {
+  const auto = (command: string) => readOnlyCommand(command, { cwd, home: '/Users/osel' });
+
+  it.each([
+    'cat ~/notas.txt',
+    'cat /Users/osel/otro/a.ts',
+    'cat ../T2/a.ts',
+    'head -n 5 /etc/hosts',
+    'cat < /etc/hosts',
+    'grep -rn hola ~',
+    'grep -e hola /Users/osel',
+    'rg hola ../..',
+    'rg --files /Users/osel',
+    'find /Users/osel -name x',
+    'ls -la ~/otro',
+    'cut -d / -f 1 /etc/hosts',
+    'cd / && cat a.ts',
+    'cd && ls',
+    'jq . /Users/osel/a.json',
+    'diff a.ts --to-file=/Users/osel/a.ts',
+    'git diff /Users/osel/a.ts a.ts',
+    'if true; then cat ~/notas.txt; fi',
+  ])('pregunta: %s', (command) => {
+    expect(judgeCommand(command, { cwd, home: '/Users/osel' })).toMatchObject({
+      kind: 'preguntar',
+    });
+    expect(auto(command)).toBe(false);
+  });
+
+  it.each([
+    'cat "$ARCHIVO"',
+    'cat .e*',
+    'cat {.env,a}',
+    'cat .n?mrc',
+    "echo $'a\\'' ; touch b ; echo ''",
+    'cat $(ls)',
+    './cat a.ts',
+    'ls | xargs cat',
+    'env cat a.ts',
+    'X=1 cat a.ts',
+    'PAGER=otro git log',
+    'GIT_PAGER=otro git log',
+    'export GIT_PAGER=otro; git log',
+    'sort -oa.txt b.txt',
+    'sort --compress-program=x a.txt',
+    'uniq a.txt b.txt',
+    'tree -o a.txt',
+    'file -C -m magic',
+    'find . -fls a.txt',
+    'rg --pre x hola',
+    'rg --hostname-bin x hola',
+    'git grep -Ox hola',
+    'git grep --open-files-in-pager=x hola',
+    'git diff --no-index a b',
+    'git diff --ext-diff',
+    'git log --output=a.txt',
+    'git blame --contents a.txt b.txt',
+    'echo hola >& a.txt',
+    'echo hola <> a.txt',
+    'date -s 10:00',
+  ])('no se aprueba sola: %s', (command) => {
+    expect(auto(command)).toBe(false);
+  });
+
+  it.each([
+    'cat src/a.ts',
+    `cat ${cwd}/src/a.ts`,
+    'cat src/../package.json',
+    'cat .github/workflows/*.yml .eslintrc.*',
+    'head -n 20 src/a.ts | grep -v "^//" | sort -u | uniq -c',
+    'grep -rn -A 3 "precio: \\$" src --include=*.ts',
+    'grep -rnE "^/api/v[0-9]+$" .',
+    'rg -n "useState<.*>" src -g "*.tsx" -t ts',
+    'rg --files src',
+    'find . -name "*.ts" -not -path "./node_modules/*"',
+    'cut -d / -f 1 rutas.txt',
+    'jq ".scripts | keys" package.json',
+    'ls -la 2>&1 | wc -l',
+    'LC_ALL=C sort a.txt',
+    'GIT_PAGER=cat git log --oneline -5',
+    'git --no-pager log --format="%h %s" -n 5',
+    'git diff main...HEAD -- src/a.ts',
+    'git grep -n "hola$" src',
+    'git show HEAD:src/a.ts',
+    'date +%F',
+  ])('se aprueba sola: %s', (command) => {
+    expect(auto(command)).toBe(true);
+  });
+
+  it('los secretos lo son también con otras mayúsculas', () => {
+    for (const command of ['cat .ENV', 'cat ~/.SSH/config', 'cat .Npmrc'])
+      expect(kind(command), command).toBe('prohibido');
+    expect(kind('cat .env.example')).toBe('libre');
+  });
+});
+
+describe('lo que va envuelto en otra cosa', () => {
+  it.each([
+    'if true; then git push; fi',
+    'while true; do git push; done',
+    '! git push',
+    'function f { git push; }',
+    'env -u FOO git push',
+    'env -S "git push"',
+    'nice -n 10 git push',
+    'xargs -n 1 git push',
+    'timeout -s KILL 10 git push',
+    'git --namespace x push',
+    "$'git' push",
+    "echo $'a\\'' ; git push ; echo ''",
+    'git fetch --upload-pack=x origin',
+    'echo hola >& ~/a.txt',
+  ])('nunca: %s', (command) => {
+    expect(kind(command)).toBe('prohibido');
+  });
+
+  it('cambiar el entorno de git o de los programas pregunta; lo inofensivo no', () => {
+    for (const command of ['PATH=./bin:$PATH ls', 'GIT_DIR=../x git status', 'HOME=/x npm test'])
+      expect(kind(command), command).toBe('preguntar');
+    for (const command of [
+      'CI=1 npm test',
+      'NODE_ENV=test npm test',
+      'GIT_PAGER=cat git diff',
+      'GIT_TERMINAL_PROMPT=0 git status',
+    ])
+      expect(kind(command), command).toBe('libre');
   });
 });
