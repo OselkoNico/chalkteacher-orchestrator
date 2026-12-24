@@ -159,7 +159,7 @@ export interface BrowserBridge {
 export interface DesktopBridge {
   loadClassroom(): Promise<unknown>;
   onNoticeClick(listener: (item: { repo: string; key: string }) => void): () => void;
-  saveClassroom(state: ClassroomState, alerts?: string[]): Promise<void>;
+  saveClassroom(state: ClassroomState, alerts?: AlertRequest): Promise<void>;
   /** Carpeta del repositorio donde trabajan los alumnos reales. */
   getRepo(): Promise<string | null>;
   /**

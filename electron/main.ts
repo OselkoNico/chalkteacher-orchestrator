@@ -17,7 +17,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { activeNotices } from '../src/core/notices';
+import { AlertRequestSchema, createAlerts } from '../src/core/alerts';
 import { opinion } from './agents/opinion';
 import { periodRows, completionPeriod } from '../src/core/coordination';
 import { integrate, Operation } from './integration';
@@ -477,26 +477,44 @@ function registerIpc(
       return closeUnreadable(error);
     }
   });
-  handle(IPC.save, (input, alerts) => {
+  const alertsFor = createAlerts();
+  const openAlerts = new Set<Notification>();
+  /** Lo guardado antes, para comparar. Si no se puede leer, no se avisa de nada. */
+  const savedClassroom = () => {
+    try {
+      return classroom.load();
+    } catch {
+      return null;
+    }
+  };
+  handle(IPC.save, (input, wanted) => {
     const parsed = ClassroomStateSchema.safeParse(input);
     if (!parsed.success) throw new Error('Estado del aula no válido');
-    const types = z.array(z.string().max(20)).max(5).optional().parse(alerts);
-    const previous = types?.length ? classroom.load() : null;
-    classroom.save(parsed.data);
+    // Unos avisos mal pedidos nunca impiden guardar.
+    const request = AlertRequestSchema.safeParse(wanted);
     const project = repo();
-    if (!types?.length || !previous || !project || !Notification.isSupported()) return;
-    const seen = new Set(activeNotices(previous).map((n) => n.key));
-    for (const n of activeNotices(parsed.data)) {
-      if (!types.includes(n.kind) || seen.has(n.key)) continue;
+    const alerts = project
+      ? alertsFor(project, parsed.data, savedClassroom, request.success ? request.data : null)
+      : [];
+    classroom.save(parsed.data);
+    if (alerts.length === 0 || !project || !Notification.isSupported()) return;
+    for (const { key, title, body } of alerts) {
       try {
-        const notice = new Notification({ title: 'Chalkteacher', body: n.taskId, silent: true });
+        const notice = new Notification({ title, body, silent: true });
+        // Sin guardarlo, puede desaparecer de memoria y pulsarlo no haría nada.
+        openAlerts.add(notice);
+        notice.on('close', () => openAlerts.delete(notice));
         notice.on('click', () => {
+          openAlerts.delete(notice);
           const win = BrowserWindow.getAllWindows()[0];
           win?.show();
           win?.focus();
-          win?.webContents.send(IPC.noticeClick, { repo: project, key: n.key });
+          win?.webContents.send(IPC.noticeClick, { repo: project, key });
         });
-        notice.on('failed', () => console.warn('Notificación no disponible'));
+        notice.on('failed', () => {
+          openAlerts.delete(notice);
+          console.warn('Notificación no disponible');
+        });
         notice.show();
       } catch {
         console.warn('Notificación no disponible');

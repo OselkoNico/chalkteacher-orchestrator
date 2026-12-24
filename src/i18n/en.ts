@@ -1002,6 +1002,13 @@ export const en: Strings = {
       denegado: 'stopped without the permission',
       interrumpida: 'was left halfway when the app closed',
     },
+    alerts: {
+      permiso: 'Asks for permission',
+      revision: 'Delivery ready to review',
+      fallo: "Couldn't finish",
+      denegado: 'Stopped without the permission',
+      interrumpida: 'Left halfway',
+    },
     permissionLevels: { estricto: 'Strict', smart: 'Smart', confiado: 'Trusting' },
     permissionHelp: {
       estricto: 'Asks you about anything risky, even if you have rules.',

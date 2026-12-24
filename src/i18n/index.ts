@@ -20,6 +20,9 @@ export const LANGUAGES: { id: Language; name: string }[] = [
 const STRINGS: Record<Language, Strings> = { es, en };
 const STORAGE_KEY = 'chalk:idioma';
 
+/** Los textos en un idioma concreto: el proceso principal no sabe cuál usa la ventana. */
+export const stringsFor = (id: Language): Strings => STRINGS[id];
+
 /** El idioma guardado en este equipo; castellano si no hay ninguno. */
 function savedLanguage(): Language {
   try {
