@@ -474,14 +474,7 @@ function registerIpc(
     try {
       return classroom.load();
     } catch (error) {
-      // Con la pizarra sin leer no se sigue: un guardado encima la borraría.
-      console.error('No se pudo leer la pizarra', error);
-      dialog.showErrorBox(
-        'No he podido abrir tu pizarra',
-        `No he cambiado nada. Cierro la app para no guardar encima.\n\nTus datos y las copias de los últimos días están en:\n${app.getPath('userData')}`,
-      );
-      app.exit(1);
-      return null;
+      return closeUnreadable(error);
     }
   });
   handle(IPC.save, (input, alerts) => {
@@ -1122,6 +1115,28 @@ function createWindow(): void {
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** Con la pizarra sin leer no se sigue: un guardado encima la borraría. */
+function closeUnreadable(error: unknown): null {
+  console.error('No se pudo leer la pizarra', error);
+  dialog.showErrorBox(
+    'No he podido abrir tu pizarra',
+    `No he cambiado nada. Cierro la app para no guardar encima.\n\nTus datos y las copias de los últimos días están en:\n${app.getPath('userData')}`,
+  );
+  app.exit(1);
+  return null;
+}
+
+function openClassroom(): ClassroomStore | null {
+  try {
+    return openStore(path.join(app.getPath('userData'), 'chalkteacher.db'), {
+      backupDir: path.join(app.getPath('userData'), 'backups'),
+      onSetAside: tellSetAside,
+    });
+  } catch (error) {
+    return closeUnreadable(error);
+  }
+}
+
 /** Cuenta lo que se ha apartado por estar dañado y dónde está la copia de antes. */
 function tellSetAside(pieces: SetAside[], copy: string | null): void {
   const tasks = pieces.map((p) => p.what).filter((what) => /^T\d+$/.test(what));
@@ -1193,10 +1208,8 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     lockDown();
     serveRenderer();
-    const classroom = openStore(path.join(app.getPath('userData'), 'chalkteacher.db'), {
-      backupDir: path.join(app.getPath('userData'), 'backups'),
-      onSetAside: tellSetAside,
-    });
+    const classroom = openClassroom();
+    if (!classroom) return;
     store = classroom;
     // Lo de los alumnos va numerado y en lotes: la ventana no repinta por cada línea.
     const studentFeed = createFeed({ send: (batch) => toWindow(IPC.agentFeed, batch) });
