@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # Electron Forge packages must stay on the same version.
+      electron-forge:
+        patterns:
+          - '@electron-forge/*'
   - package-ecosystem: github-actions
     directory: /
     schedule:
