@@ -1118,6 +1118,8 @@ export const en: Strings = {
     otherClassroom: (project: string) => `You're in the ${project} classroom.`,
     busyClassroom: (ids: string[]) =>
       `You can't leave this classroom yet: ${ids.join(', ')} ${ids.length === 1 ? 'is' : 'are'} running. Once they finish, or if you stop them, you can switch.`,
+    loadFailed:
+      "I couldn't open your blackboard. I haven't changed it and I won't save anything over it. Quit the app and open it again.",
     retired:
       'The teacher has retired. This project has no teacher now: hire another whenever you like.',
     title: (animal: string) => `Teacher ${animal}`,

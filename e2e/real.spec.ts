@@ -1005,3 +1005,12 @@ test('ventana mínima, paleta y versiones de la entrega', async ({ page }) => {
   await expect(chooser).toContainText('T1');
   await expect(chooser).toContainText('Copia local');
 });
+
+test('si la pizarra no se puede leer, lo dice y no guarda una vacía encima', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('modo', 'pizarra-rota'));
+  await mockBridge(page);
+  await page.goto('/');
+  await expect(page.getByText('No he podido abrir tu pizarra')).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => sessionStorage.getItem('guardados'))).toBeNull();
+});

@@ -1,5 +1,7 @@
+import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { dropDemoLeftovers } from '../src/core/legacy';
+import { salvageClassroom, type SetAside } from '../src/core/salvage';
 import { ClassroomStateSchema, type ClassroomState } from '../src/core/types';
 import {
   ChatSessionSchema,
@@ -13,14 +15,28 @@ import {
  * Guarda el aula en SQLite (el módulo node:sqlite que trae Node, sin
  * dependencias nativas). Las tareas van en su propia tabla, una fila por
  * tarea; el resto del aula (IAs, alumnos, registro y contadores) en otra.
- * Todo se valida con Zod al guardar y al leer.
+ * Todo se valida con Zod al guardar y al leer. Lo que no se puede leer se
+ * aparta en la tabla «apartadas», tal como estaba: nunca se borra en silencio.
  */
 
 /** Sube este número y añade una migración si cambia la forma de las tablas. */
 export const SCHEMA_VERSION = 1;
 
+/** Cuántas copias diarias se conservan. */
+export const KEEP_BACKUPS = 7;
+
+export interface StoreOptions {
+  /** Carpeta de las copias: una al día, antes del primer guardado, y otra antes de apartar algo. */
+  backupDir?: string;
+  /** Se ha apartado algo dañado: hay que contarlo. `copy` es la copia de antes, si se pudo hacer. */
+  onSetAside?: (pieces: SetAside[], copy: string | null) => void;
+  now?: () => Date;
+}
+
 export interface ClassroomStore {
   load(): ClassroomState | null;
+  /** El aula de otro proyecto, guardada como ajuste. Aparta lo dañado igual que `load`. */
+  loadSetting(key: string): ClassroomState | null;
   save(state: ClassroomState): void;
   /** Ajustes sueltos de la app, como la carpeta del repositorio. */
   getSetting(key: string): string | null;
@@ -41,7 +57,7 @@ export interface ClassroomStore {
   close(): void;
 }
 
-export function openStore(file: string): ClassroomStore {
+export function openStore(file: string, options: StoreOptions = {}): ClassroomStore {
   const db = new DatabaseSync(file);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -60,6 +76,13 @@ export function openStore(file: string): ClassroomStore {
       actualizada INTEGER NOT NULL,
       datos TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS apartadas (
+      id INTEGER PRIMARY KEY,
+      aula TEXT NOT NULL,
+      que TEXT NOT NULL,
+      fecha INTEGER NOT NULL,
+      datos TEXT NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS conversaciones_proyecto ON conversaciones (proyecto, actualizada);
   `);
   db.prepare(`INSERT OR IGNORE INTO aula (clave, valor) VALUES ('version', ?)`).run(
@@ -74,7 +97,10 @@ export function openStore(file: string): ClassroomStore {
   const readPrefix = db.prepare(
     'SELECT clave, valor FROM aula WHERE substr(clave, 1, length(?)) = ? ORDER BY clave',
   );
-  const readTasks = db.prepare('SELECT datos FROM tareas ORDER BY posicion');
+  const readTasks = db.prepare('SELECT id, datos FROM tareas ORDER BY posicion');
+  const writeAside = db.prepare(
+    'INSERT INTO apartadas (aula, que, fecha, datos) VALUES (?, ?, ?, ?)',
+  );
   const clearTasks = db.prepare('DELETE FROM tareas');
   const writeTask = db.prepare('INSERT INTO tareas (id, posicion, datos) VALUES (?, ?, ?)');
   // El proyecto no cambia al actualizarla: una conversación es de donde empezó.
@@ -105,32 +131,136 @@ export function openStore(file: string): ClassroomStore {
     }
   };
 
+  const now = options.now ?? (() => new Date());
+
+  const transaction = (work: () => void) => {
+    db.exec('BEGIN');
+    try {
+      work();
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+
+  const writeClassroom = ({ tasks, ...rest }: ClassroomState) => {
+    clearTasks.run();
+    tasks.forEach((task, index) => writeTask.run(task.id, index, JSON.stringify(task)));
+    writeValue.run('estado', JSON.stringify(rest));
+  };
+
+  /** Copia la base entera. Si no se puede (sin sitio, sin permiso), la app sigue: null. */
+  const copyTo = (name: string): string | null => {
+    if (!options.backupDir) return null;
+    const target = join(options.backupDir, name);
+    // Primero a un nombre provisional: una copia a medias no parece una buena.
+    const partial = `${target}.tmp`;
+    try {
+      mkdirSync(options.backupDir, { recursive: true });
+      rmSync(partial, { force: true });
+      db.prepare('VACUUM INTO ?').run(partial);
+      renameSync(partial, target);
+      return target;
+    } catch (error) {
+      try {
+        rmSync(partial, { force: true });
+      } catch {
+        // La carpeta no sirve: no hay nada que limpiar.
+      }
+      console.error('No se pudo hacer la copia de la pizarra', error);
+      return null;
+    }
+  };
+
+  let lastBackup = '';
+  /** Una copia al día, antes de cambiar nada. */
+  const dailyBackup = () => {
+    if (!options.backupDir) return;
+    const today = dayOf(now());
+    if (today === lastBackup) return;
+    lastBackup = today;
+    if (!readValue.get('estado')) return; // Aún no hay nada que copiar.
+    try {
+      const copies = () =>
+        readdirSync(options.backupDir ?? '')
+          .filter((name) => DAILY_COPY.test(name))
+          .sort();
+      mkdirSync(options.backupDir, { recursive: true });
+      if (!copies().includes(`chalkteacher-${today}.db`) && !copyTo(`chalkteacher-${today}.db`))
+        return;
+      for (const old of copies().slice(0, -KEEP_BACKUPS)) rmSync(join(options.backupDir, old));
+    } catch (error) {
+      console.error('No se pudieron ordenar las copias de la pizarra', error);
+    }
+  };
+
+  /** Guarda lo dañado tal como estaba y deja el aula sin ello, todo a la vez. */
+  const putAside = (room: string, pieces: SetAside[], rewrite: () => void) => {
+    const at = now();
+    const copy = copyTo(
+      `chalkteacher-${dayOf(at)}-antes-de-apartar-${at.toTimeString().slice(0, 8).replaceAll(':', '')}.db`,
+    );
+    transaction(() => {
+      for (const { what, data } of pieces)
+        writeAside.run(
+          room,
+          what,
+          at.getTime(),
+          typeof data === 'string' ? data : JSON.stringify(data),
+        );
+      rewrite();
+    });
+    options.onSetAside?.(pieces, copy);
+  };
+
   return {
     load() {
       const row = readValue.get('estado');
-      if (!row || typeof row['valor'] !== 'string') return null;
-      const rest: unknown = JSON.parse(row['valor']);
-      if (typeof rest !== 'object' || rest === null) return null;
-      const tasks: unknown[] = readTasks.all().map((t) => JSON.parse(String(t['datos'])));
-      // Un aula de cuando había modo demo se limpia antes de validarla.
-      const state = ClassroomStateSchema.safeParse(dropDemoLeftovers({ ...rest, tasks }));
-      return state.success ? state.data : null;
+      const rows = readTasks.all();
+      if (!row && rows.length === 0) return null;
+      const unreadable: SetAside[] = [];
+      const read = (what: string, text: string): unknown => {
+        try {
+          return JSON.parse(text);
+        } catch {
+          unreadable.push({ what, data: text });
+          return undefined;
+        }
+      };
+      const rest = row ? read('aula', String(row['valor'])) : undefined;
+      if (rest !== undefined && !isRecord(rest)) unreadable.push({ what: 'aula', data: rest });
+      const tasks = rows
+        .map((t) => read(String(t['id']), String(t['datos'])))
+        .filter((t) => t !== undefined);
+      const { state, setAside } = salvageClassroom(
+        { ...(isRecord(rest) ? rest : {}), tasks },
+        unreadable,
+      );
+      if (setAside.length > 0) putAside('actual', setAside, () => writeClassroom(state));
+      return state;
+    },
+
+    loadSetting(key) {
+      const text = this.getSetting(key);
+      if (!text) return null;
+      let saved: unknown;
+      try {
+        saved = JSON.parse(text);
+      } catch {
+        saved = text;
+      }
+      const { state, setAside } = salvageClassroom(saved);
+      if (setAside.length > 0)
+        putAside(key, setAside, () => writeValue.run(`ajuste:${key}`, JSON.stringify(state)));
+      return state;
     },
 
     save(input) {
       // Nunca se guarda nada que no pase el esquema.
       const state = ClassroomStateSchema.parse(input);
-      const { tasks, ...rest } = state;
-      db.exec('BEGIN');
-      try {
-        clearTasks.run();
-        tasks.forEach((task, index) => writeTask.run(task.id, index, JSON.stringify(task)));
-        writeValue.run('estado', JSON.stringify(rest));
-        db.exec('COMMIT');
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
+      dailyBackup();
+      transaction(() => writeClassroom(state));
     },
 
     getSetting(key) {
@@ -184,4 +314,16 @@ export function openStore(file: string): ClassroomStore {
       db.close();
     },
   };
+}
+
+const DAILY_COPY = /^chalkteacher-\d{4}-\d{2}-\d{2}\.db$/;
+
+/** El día en tu hora, como 2026-12-24. */
+function dayOf(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
