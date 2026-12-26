@@ -25,6 +25,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:claude": "CHALK_REAL_CLAUDE=1 vitest run electron/agents/realClaude.test.ts",
     "test:app": "electron-forge package && playwright test -c playwright.app.config.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "postinstall": "node scripts/fix-node-pty.mjs"

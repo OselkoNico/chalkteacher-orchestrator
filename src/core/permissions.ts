@@ -25,6 +25,11 @@ export const PermissionRequestSchema = z.object({
    * del alumno en las dependencias. Sin esto, instalar se pregunta siempre.
    */
   trustedInstall: z.boolean().optional(),
+  /**
+   * Pide ejecutar la orden fuera de su sandbox (con internet y tus permisos).
+   * Ningún nivel ni regla lo aprueba solo: lo decides tú cada vez.
+   */
+  unsandboxed: z.boolean().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 
@@ -186,5 +191,6 @@ export const PERMISSION_RULES = [
 /** Con Claude Code la app pregunta en el momento: puede intentarlo y esperar la respuesta. */
 export const LIVE_PERMISSION_RULES = [
   '- Si necesitas instalar dependencias, ejecuta la orden de instalar tal cual y explica en su descripción, en español y en una frase, para qué lo necesitas: la persona la aprueba o la deniega en ese momento. Si la deniega, no busques rodeos.',
+  '- Tus órdenes de terminal van en un sandbox: solo escriben en esta carpeta y no tienen internet (localhost sí). Si una orden falla solo por eso y de verdad lo necesita, repítela fuera del sandbox y di en su descripción para qué: la persona decide.',
   '- Hay una lista negra (push, commit, sudo, borrar fuera de esta carpeta, credenciales…) que se niega siempre: no la intentes.',
 ];

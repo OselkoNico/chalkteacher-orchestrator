@@ -39,13 +39,23 @@ function urlOf(settings: string): string {
   return parsed.hooks.PreToolUse[0]?.hooks[0]?.url ?? '';
 }
 
-async function call(url: string, tool: string, input: Record<string, unknown>) {
+async function call(
+  url: string,
+  tool: string,
+  input: Record<string, unknown>,
+  event = 'PreToolUse',
+) {
   const res = await fetch(url, {
     method: 'POST',
-    body: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }),
+    body: JSON.stringify({ hook_event_name: event, tool_name: tool, tool_input: input }),
   });
   return (await res.json()) as {
-    hookSpecificOutput?: { permissionDecision: string; permissionDecisionReason: string };
+    hookSpecificOutput?: {
+      permissionDecision: string;
+      permissionDecisionReason: string;
+      updatedInput?: Record<string, unknown>;
+      decision?: { behavior: string };
+    };
   };
 }
 
@@ -110,6 +120,67 @@ describe('el guardia de Claude Code', () => {
     // Lo has denegado tú: al acabar su turno no se vuelve a preguntar.
     expect(run.refused('pip install x')).toBe(true);
     expect(run.refused('npm i zod')).toBe(false);
+  });
+
+  it('el sandbox va encendido, cerrado y sin aprobar nada por su cuenta', async () => {
+    const { cwd, guard } = setup();
+    const { settings } = await guard.register('T1', cwd);
+    const { sandbox } = JSON.parse(settings) as { sandbox: Record<string, unknown> };
+    expect(sandbox).toMatchObject({
+      enabled: true,
+      failIfUnavailable: true,
+      autoAllowBashIfSandboxed: false,
+      // Sin su dirección en la lista, Claude Code no llega al guardia y lo bloquea todo.
+      network: { strictAllowlist: true, allowedDomains: [new URL(urlOf(settings)).host] },
+    });
+  });
+
+  it('salir del sandbox se pregunta, y se confirma solo lo aprobado y una vez', async () => {
+    const { cwd, guard, asked } = setup();
+    const run = await guard.register('T1', cwd);
+    const url = urlOf(run.settings);
+    const input = { command: 'npm test', dangerouslyDisableSandbox: true };
+    expect(await call(url, 'Bash', input, 'PermissionRequest')).toEqual({});
+
+    const pending = call(url, 'Bash', input);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked[0]).toMatchObject({ command: 'npm test', unsandboxed: true });
+    guard.answer('T1', true);
+    expect((await pending).hookSpecificOutput?.updatedInput).toEqual(input);
+    const other = { ...input, command: 'npm run otro' };
+    expect(await call(url, 'Bash', other, 'PermissionRequest')).toEqual({});
+    const confirmed = await call(url, 'Bash', input, 'PermissionRequest');
+    expect(confirmed.hookSpecificOutput?.decision).toEqual({ behavior: 'allow' });
+    expect(await call(url, 'Bash', input, 'PermissionRequest')).toEqual({});
+
+    // La lista negra manda igual, y una consulta se queda dentro sin preguntar.
+    const push = await call(url, 'Bash', { ...input, command: 'git push' });
+    expect(push.hookSpecificOutput?.permissionDecision).toBe('deny');
+    const status = await call(url, 'Bash', { ...input, command: 'git status' });
+    expect(status.hookSpecificOutput?.updatedInput).toMatchObject({
+      dangerouslyDisableSandbox: false,
+    });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('lo aprobado sale del sandbox solo si necesita internet', async () => {
+    const { cwd, guard } = setup();
+    const url = urlOf((await guard.register('T1', cwd)).settings);
+    for (const [command, outside] of [
+      ['npm i zod', true],
+      ['git fetch', true],
+      ['npx vite preview', true],
+      ['python3 -m http.server', false],
+    ] as const) {
+      const pending = call(url, 'Bash', { command });
+      await new Promise((r) => setTimeout(r, 50));
+      guard.answer('T1', true);
+      const answer = (await pending).hookSpecificOutput;
+      expect(answer?.updatedInput, command).toEqual({
+        command,
+        dangerouslyDisableSandbox: outside,
+      });
+    }
   });
 
   it('una pregunta a la vez: la segunda se niega y la respuesta es para la primera', async () => {

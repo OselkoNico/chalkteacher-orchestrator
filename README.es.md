@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/07660b93-f78f-4193-812f-81e7b0667ab6
 **Trabajar**
 
 - **Alumnos en paralelo.** Cada uno usa el CLI oficial de su IA, con tu propia suscripción, en una copia aparte del repositorio y en su propia rama. Puedes verlos en vivo.
-- **Permisos.** Lo peligroso está siempre bloqueado y lo arriesgado te pregunta antes. Hay tres niveles: Estricto, Smart y Confiado.
+- **Permisos.** Las órdenes peligrosas se bloquean y las arriesgadas te preguntan antes. Además, los alumnos ejecutan sus órdenes en un sandbox, sin internet y sin escribir fuera de su carpeta. Hay tres niveles: Estricto, Smart y Confiado.
 - **Primero el plan.** En las tareas delicadas, el alumno propone un plan y espera tu respuesta.
 - **Modelo y esfuerzo por nivel**, para que lo pequeño no gaste el modelo más caro.
 
@@ -73,7 +73,7 @@ La app instalada guarda sus datos en `~/Library/Application Support/Chalkteacher
 4. **Revisa la entrega.** Apruébala, pide cambios o descártala.
 5. **Fusiónala cuando quieras.** Hasta entonces se queda en su propia rama.
 
-> Usa Chalkteacher solo con tus propios repositorios: Claude Code carga los hooks y servidores MCP que traiga el repositorio.
+> Usa Chalkteacher solo con repositorios de los que te fíes: los alumnos de Claude cargan los hooks y servidores MCP que traiga el repositorio, y esos van fuera del sandbox. La app te avisa antes de abrir un proyecto así.
 
 ## Capturas
 
@@ -97,12 +97,13 @@ Las aulas, las conversaciones y las preferencias se guardan en tu Mac. La app nu
 
 Electron, React, TypeScript, Vite y SQLite. El motor que reparte las tareas es código, así que no gasta tokens. Las decisiones de arquitectura están en [`docs/adr/`](docs/adr).
 
-| Comando            | Qué hace                                        |
-| ------------------ | ----------------------------------------------- |
-| `npm run dev`      | Solo la interfaz, en el navegador (sin agentes) |
-| `npm run check`    | Tipos, lint, formato y pruebas unitarias        |
-| `npm run test:e2e` | Pruebas de la interfaz                          |
-| `npm run test:app` | Empaqueta la app y la prueba                    |
+| Comando               | Qué hace                                                    |
+| --------------------- | ----------------------------------------------------------- |
+| `npm run dev`         | Solo la interfaz, en el navegador (sin agentes)             |
+| `npm run check`       | Tipos, lint, formato y pruebas unitarias                    |
+| `npm run test:e2e`    | Pruebas de la interfaz                                      |
+| `npm run test:app`    | Empaqueta la app y la prueba                                |
+| `npm run test:claude` | Prueba el sandbox con tu Claude Code instalado (sin tokens) |
 
 Las pruebas usan agentes de mentira, así que tampoco gastan tokens.
 

@@ -20,6 +20,7 @@ import { createClaudeParser } from './claude';
 import { createCodexParser } from './codex';
 import type { CliParser } from './parser';
 import type { ProviderLimits } from '../../src/core/limits';
+import { projectNotes } from './projectNotes';
 import { runCli, type RunOptions } from './runner';
 
 /**
@@ -57,6 +58,10 @@ export function teacherClaudeArgs(
     '--permission-mode',
     'dontAsk',
     '--strict-mcp-config',
+    // Sin los ajustes del repositorio: uno ajeno podría traer hooks, que Claude
+    // Code ejecuta sin preguntar. Su CLAUDE.md se lo da la app (projectNotes.ts).
+    '--setting-sources',
+    'user',
     '--disable-slash-commands',
     '--system-prompt',
     systemPrompt,
@@ -124,6 +129,8 @@ export function createTeacher(deps: TeacherDeps) {
       teacherSystemPrompt(animalName(config.animal), deps.memory?.(repo), {
         personality: config.personality,
         skills: (await deps.skills?.(repo).catch(() => [])) ?? [],
+        // Codex lee él mismo su AGENTS.md.
+        notes: config.provider === 'claude' ? await projectNotes(repo) : '',
       });
 
     if (config.provider === 'claude') {

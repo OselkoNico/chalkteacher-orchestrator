@@ -15,6 +15,8 @@ describe('profesor real en el proceso principal', () => {
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
     expect(args[args.indexOf('--effort') + 1]).toBe('medium');
     expect(args).toContain('--strict-mcp-config');
+    // Sin los ajustes del repositorio: sus hooks no se ejecutan.
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('user');
     expect(args).toContain('--json-schema');
     expect(args).not.toContain('--bare');
   });
