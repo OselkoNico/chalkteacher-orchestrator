@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test';
  * - profe: «ninguno» (el proyecto aún no tiene profesor).
  * - repo: «ninguno» (todavía no hay proyecto elegido).
  * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
+ * - diff: «largo», «cortado» o «falla» (lo que devuelve git al revisar).
  * - yo: «si» (el profesor decide hacer la tarea él mismo).
  */
 export async function mockBridge(page: Page) {
@@ -29,6 +30,9 @@ export async function mockBridge(page: Page) {
     (window as unknown as { __calls: unknown[] }).__calls = calls;
     // Lo que se le pregunta al profesor va aparte de lo que se manda a los alumnos.
     const teacher: unknown[] = [];
+    // Y los diffs que pide la revisión, para contar que no se piden dos veces.
+    const patches: unknown[] = [];
+    (window as unknown as { __patches: unknown[] }).__patches = patches;
     const conversations = new Map<string, { id: string; updatedAt: number; lines: unknown[] }>();
     (window as unknown as { __teacher: unknown[] }).__teacher = teacher;
     const dictation = () => {
@@ -73,8 +77,9 @@ export async function mockBridge(page: Page) {
                 ? JSON.parse(sessionStorage.getItem('aula') ?? 'null')
                 : null,
             ),
-      saveClassroom: (state: unknown) => {
+      saveClassroom: (state: unknown, alerts?: unknown) => {
         sessionStorage.setItem('guardados', '1');
+        if (alerts) sessionStorage.setItem('avisos', JSON.stringify(alerts));
         if (['lento', 'recorrido'].includes(localStorage.getItem('modo') ?? ''))
           sessionStorage.setItem('aula', JSON.stringify(state));
         return Promise.resolve();
@@ -350,8 +355,19 @@ export async function mockBridge(page: Page) {
         return Promise.resolve();
       },
       stopAgent: () => Promise.resolve(),
-      taskPatch: () =>
-        Promise.resolve(
+      // «diff»: «largo» (cientos de líneas), «cortado» o «falla» (solo la primera vez).
+      taskPatch: (taskId: string, options?: { index: number; base: string; sha: string }) => {
+        patches.push({ taskId, ...options });
+        const mode = localStorage.getItem('diff');
+        if (mode === 'falla' && patches.length === 1)
+          return Promise.reject(new Error('git no responde'));
+        const more =
+          mode === 'largo'
+            ? Array.from({ length: 300 }, (_, i) => `+const paso${i} = ${i};`)
+            : mode === 'cortado'
+              ? ['(cortado: demasiado largo)']
+              : [];
+        return Promise.resolve(
           [
             'diff --git a/src/login.ts b/src/login.ts',
             '--- a/src/login.ts',
@@ -360,8 +376,10 @@ export async function mockBridge(page: Page) {
             ' const form = document.forms[0];',
             '-form.onsubmit = go;',
             '+ if (event.key === "Enter") entrar();',
+            ...more,
           ].join('\n'),
-        ),
+        );
+      },
       restoreCheckpoint: (taskId: string, branch: string, sha: string) => {
         calls.push({ restore: taskId, branch, sha });
         return Promise.resolve({

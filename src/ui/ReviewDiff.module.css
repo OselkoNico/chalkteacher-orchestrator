@@ -168,9 +168,9 @@ button.number:focus-visible {
   }
 }
 
+/* A pantalla completa llena el alto que deja la entrega (el contenedor «entrega»). */
 :global([data-reviewing]) .lines {
-  max-height: calc(100vh / var(--scale, 1) - 320px);
-  min-height: 140px;
+  max-height: max(140px, calc(100cqh - 190px));
   padding-block: 12px;
   border: 1px solid var(--linea-2);
   background: var(--barra);

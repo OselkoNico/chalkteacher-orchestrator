@@ -187,6 +187,76 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
   }
 });
 
+test('un aviso de escritorio dice qué pasa y en qué tarea, y al pulsarlo lleva a ella', async () => {
+  const { DEFAULT_TEACHER } = await import('../src/core/teacherBrain');
+  const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
+  const project = mkdtempSync(join(tmpdir(), 'chalkteacher-repo-'));
+  const store = openStore(join(dataDir, 'chalkteacher.db'));
+  store.setSetting('repo', project);
+  store.setSetting('profesor:' + project, JSON.stringify(DEFAULT_TEACHER));
+  store.setSetting('pref:notify:interrumpida', '1');
+  let state = createClassroom();
+  for (const title of ['Entrega de ayer', 'Cambiar el saludo'])
+    state = reducer(state, {
+      type: 'createTask',
+      now: 1,
+      input: {
+        title,
+        providerId: 'codex',
+        assignedAgentId: null,
+        dependsOn: [],
+        zone: title,
+        start: 'idea',
+        scheduledAt: null,
+      },
+    });
+  // T1 ya esperaba tu revisión; T2 estaba en marcha y al abrir se queda a medias.
+  Object.assign(state.tasks[0] ?? {}, { status: 'en_revision', attempts: 1 });
+  Object.assign(state.tasks[1] ?? {}, {
+    status: 'en_marcha',
+    attempts: 1,
+    agentId: 'codex-1',
+    sessionId: 'sesion-1',
+  });
+  Object.assign(state.agents.find((a) => a.id === 'codex-1') ?? {}, { currentTaskId: 'T2' });
+  store.save(state);
+  store.close();
+  const app = await electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  try {
+    // Aquí no hay centro de notificaciones: se apunta el aviso en vez de enseñarlo.
+    await app.evaluate(({ Notification }) => {
+      const shown: Electron.Notification[] = [];
+      (globalThis as unknown as { __shown: Electron.Notification[] }).__shown = shown;
+      Notification.isSupported = () => true;
+      Notification.prototype.show = function () {
+        shown.push(this);
+      };
+    });
+    const page = await app.firstWindow();
+    const shown = () =>
+      app.evaluate(() =>
+        (globalThis as unknown as { __shown: Electron.Notification[] }).__shown.map((n) => [
+          n.title,
+          n.body,
+        ]),
+      );
+    // Solo lo nuevo: la entrega que ya estaba pendiente no vuelve a avisar.
+    await expect.poll(shown).toEqual([['Se quedó a medias', 'T2 · Cambiar el saludo']]);
+
+    await page.getByRole('button', { name: /Baúl de ideas/ }).click();
+    await expect(page.getByTestId('interrumpida-T2')).toHaveCount(0);
+    await app.evaluate(() => {
+      const [notice] = (globalThis as unknown as { __shown: NodeJS.EventEmitter[] }).__shown;
+      notice?.emit('click');
+    });
+    await expect(page.getByTestId('interrumpida-T2').first()).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test('la terminal real (node-pty) funciona en la app empaquetada', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
   const project = mkdtempSync(join(tmpdir(), 'chalkteacher-repo-'));
@@ -514,7 +584,6 @@ test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación s
       .getByRole('button', { name: /Recovery/ })
       .press('Enter');
     const review = page.getByTestId('revision-T1');
-    await review.getByRole('button', { name: 'Ver cambios' }).press('Enter');
     await expect(page.getByTestId('diff-revision')).toContainText('+pending');
     await review.getByRole('button', { name: 'Aprobar y confirmar' }).press('Enter');
     await expect(review).toHaveCount(0);

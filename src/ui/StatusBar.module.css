@@ -83,3 +83,12 @@
     display: none;
   }
 }
+/* La ventana más estrecha: del café queda la taza; su texto sigue para lectores de pantalla. */
+@media (max-width: 800px) {
+  .coffee {
+    gap: 0;
+  }
+  .coffee > span {
+    font-size: 0;
+  }
+}

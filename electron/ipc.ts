@@ -19,6 +19,7 @@ import type {
   TeacherModels,
   TeacherResult,
 } from '../src/core/teacherBrain';
+import type { AlertRequest } from '../src/core/alerts';
 import type { ClassroomState, FileChange } from '../src/core/types';
 import type { Snapshot } from '../src/core/review';
 import type { LevelTable } from '../src/core/levels';
@@ -159,7 +160,7 @@ export interface BrowserBridge {
 export interface DesktopBridge {
   loadClassroom(): Promise<unknown>;
   onNoticeClick(listener: (item: { repo: string; key: string }) => void): () => void;
-  saveClassroom(state: ClassroomState, alerts?: string[]): Promise<void>;
+  saveClassroom(state: ClassroomState, alerts?: AlertRequest): Promise<void>;
   /** Carpeta del repositorio donde trabajan los alumnos reales. */
   getRepo(): Promise<string | null>;
   /**

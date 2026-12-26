@@ -555,7 +555,7 @@ function StudentRow({
     <li data-testid={`alumno-${agent.id}`}>
       <button
         type="button"
-        className={styles.student}
+        className={`${styles.student} ia`}
         style={{ '--ia': provider?.color ?? agent.color } as CSSProperties}
         aria-current={current ? 'page' : undefined}
         aria-label={s.seat(seat, studentName(agent))}

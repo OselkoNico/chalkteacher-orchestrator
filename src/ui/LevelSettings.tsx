@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   EFFORT_WORDS,
   LEVEL_WORDS,
@@ -38,7 +38,10 @@ export function LevelSettings({ levels, onChange, providers, clis, models }: Pro
       {providers.map(({ id, provider }) => (
         <div key={id} className={styles.card} data-testid={`niveles-${id}`}>
           <strong>
-            <i className={styles.dot} style={{ background: provider?.color }} />
+            <i
+              className={`${styles.dot} ia`}
+              style={{ '--ia': provider?.color } as CSSProperties}
+            />
             {provider?.name ?? id}
           </strong>
           <table className={styles.table}>

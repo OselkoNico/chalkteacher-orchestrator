@@ -118,8 +118,11 @@
   box-shadow: var(--brillo);
 }
 
-.mini {
+.mini,
+.owl {
+  --tiza: #f1efe3;
   --tiza-amarilla: #f4e07a;
+  --tinta-amarilla: #1b1a0e;
 }
 .mini-head {
   display: flex;
@@ -245,8 +248,12 @@
   border: 1px solid currentcolor;
   border-radius: 4px;
   font: 500 10px var(--letra-mono);
-  color: var(--ia);
+  color: var(--ia-tinta);
   opacity: 0.85;
+}
+
+:global(:root.light) .provider {
+  opacity: 1;
 }
 
 .detail {
@@ -418,7 +425,9 @@
 }
 
 .tray {
+  --tiza: #f1efe3;
   --tiza-amarilla: #f4e07a;
+  --tiza-azul: #9fd3f2;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -435,6 +444,11 @@
 
 .tray:hover {
   background: linear-gradient(170deg, rgb(36 66 50 / 90%), rgb(21 36 28 / 90%));
+}
+
+/* Sobre una barra clara el verde translúcido se quedaría gris: aquí va entero. */
+:global(:root.light) .tray:not([aria-current='page']) {
+  background: linear-gradient(170deg, #1d3227, #152219);
 }
 
 .tray[aria-current='page'] {

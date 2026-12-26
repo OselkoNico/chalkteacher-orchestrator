@@ -67,7 +67,7 @@ test('desktop · English views, keyboard and small window', async ({ page }) => 
   await expect(review).toBeVisible();
   await snap('aula');
   await review.getByText('Full review').click();
-  await review.getByText('Show changes').click();
+  // A pantalla completa el diff ya está ahí, sin pedirlo.
   await expect(page.getByTestId('diff-revision')).toBeVisible();
   await snap('revision');
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -135,7 +135,7 @@ test('dos aulas con T1, plantilla y dependencia sin lanzar la segunda tarea', as
   await inbox.getByRole('button', { name: /Login de prueba/ }).press('Enter');
   await page.setViewportSize({ width: 960, height: 600 });
   const review = page.getByTestId('revision-T1');
-  await review.getByRole('button', { name: 'Ver cambios' }).press('Enter');
+  // «Pendientes» abre la revisión completa, que ya trae el diff.
   await review.getByRole('button', { name: 'Comentar src/login.ts:2', exact: true }).press('Enter');
   await review.getByPlaceholder('Qué hay que cambiar aquí').fill('Usa ENTER');
   await review.getByRole('button', { name: 'Añadir' }).press('Enter');
@@ -325,8 +325,11 @@ test('cadena T1 a T3 por teclado y gestos con movimiento reducido', async ({ pag
   const graph = page.getByRole('navigation', { name: 'Cadena de tareas' });
   await graph.getByRole('button', { name: /T2 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T2');
+  // El foco pasa solo a la lista: hasta entonces, la tecla siguiente caería en ella.
+  await expect(graph.getByRole('combobox')).toBeFocused();
   await graph.getByRole('button', { name: /T3 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T3');
+  await expect(graph.getByRole('combobox')).toBeFocused();
   await graph.getByRole('button', { name: /T2 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T2');
 });

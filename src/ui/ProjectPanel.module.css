@@ -240,7 +240,7 @@
 }
 
 .approve:hover {
-  background: #f8e994;
+  background: var(--tiza-amarilla-viva);
 }
 
 .more {
@@ -408,6 +408,10 @@
   color: var(--tiza-amarilla);
 }
 
+:global(:root.light) .pendingMark {
+  opacity: 1;
+}
+
 /* La fase del alumno (explorando, implementando, comprobando). */
 .phase {
   margin: 0;
@@ -570,38 +574,11 @@
 :global([data-reviewing]) .review-head {
   font-size: 18px;
 }
-:global([data-reviewing]) .actions {
-  position: sticky;
-  bottom: 0;
-  background: var(--superficie);
-  padding-block: 8px;
-}
 .change .path {
   text-align: left;
   overflow-wrap: anywhere;
   white-space: normal;
 }
-@media (min-width: 1050px) {
-  :global([data-reviewing]) .review details .task:has([data-patch]) {
-    display: grid;
-    grid-template-columns: minmax(240px, 27%) minmax(0, 1fr);
-    column-gap: 24px;
-    align-items: start;
-  }
-  :global([data-reviewing]) .task > * {
-    grid-column: 1;
-    min-width: 0;
-  }
-  :global([data-reviewing]) .task > [data-patch] {
-    grid-column: 2;
-    grid-row: 1 / span 12;
-  }
-  :global([data-reviewing]) .task > [data-index-files] {
-    max-height: 30vh;
-    overflow: auto;
-  }
-}
-
 .review {
   border-color: var(--linea-2);
   padding: 14px;
@@ -624,12 +601,30 @@
 .review .task {
   gap: 10px;
 }
-.review .task > p {
+.info,
+.changesPane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.changesPane:empty {
+  display: none;
+}
+.loading {
+  color: var(--texto-suave);
+}
+.decide {
+  display: grid;
+  gap: 8px;
+}
+.review .info > p,
+.changesPane > p {
   margin: 0;
   font-size: 13px;
 }
-.review .task > .usage,
-.review .task > .branch {
+.review .info > .usage,
+.review .info > .branch {
   font-size: 12px;
   color: var(--texto-suave);
 }
@@ -700,8 +695,63 @@
 :global([data-reviewing]) .review .task {
   margin-top: 16px;
 }
-:global([data-reviewing]) .review .task > p {
+:global([data-reviewing]) .review .info > p,
+:global([data-reviewing]) .changesPane > p {
   font-size: 14px;
+}
+
+/*
+ * Revisión completa: la entrega ocupa todo el alto. Lo de dentro se desplaza y
+ * los botones de decidir se quedan abajo, siempre a la vista.
+ */
+.body:has(> [data-full]) {
+  overflow: hidden;
+  padding-block: 0;
+}
+.body > [data-full] {
+  flex: 1;
+  min-height: 0;
+}
+[data-full] .review {
+  height: 100%;
+  margin: 0;
+  gap: 0;
+}
+[data-full] .review > details {
+  container: entrega / size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+[data-full] .review .task {
+  margin-block: 16px;
+}
+/* Con la caja de «Pedir cambios» abierta, nunca se come más de media ventana. */
+[data-full] .decide {
+  flex: none;
+  max-height: 60%;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+[data-full] .review .actions {
+  padding-bottom: 0;
+}
+/* Solo un informe: es lo que hay que leer, con un ancho cómodo. */
+[data-full] .task:not([data-with-diff]) {
+  max-width: 820px;
+}
+/* Archivos a la izquierda y diff a la derecha; sin sitio, una sola columna. */
+@container entrega (min-width: 900px) {
+  [data-full] .task[data-with-diff] {
+    display: grid;
+    grid-template-columns: minmax(240px, 27%) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+  [data-full] .changesPane {
+    position: sticky;
+    top: 0;
+  }
 }
 
 .splitToggle {

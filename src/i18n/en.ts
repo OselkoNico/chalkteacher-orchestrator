@@ -900,6 +900,7 @@ export const en: Strings = {
     approveAndCommit: 'Approve and commit',
     showChanges: 'Show changes',
     hideChanges: 'Hide changes',
+    loadingChanges: 'Loading the changes…',
     requestChanges: 'Request changes',
     discardHint: 'Move to trash',
     discard: 'Discard',
@@ -1000,6 +1001,13 @@ export const en: Strings = {
       fallo: "couldn't finish",
       denegado: 'stopped without the permission',
       interrumpida: 'was left halfway when the app closed',
+    },
+    alerts: {
+      permiso: 'Asks for permission',
+      revision: 'Delivery ready to review',
+      fallo: "Couldn't finish",
+      denegado: 'Stopped without the permission',
+      interrumpida: 'Left halfway',
     },
     permissionLevels: { estricto: 'Strict', smart: 'Smart', confiado: 'Trusting' },
     permissionHelp: {

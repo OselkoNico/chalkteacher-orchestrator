@@ -273,10 +273,15 @@ export function ProjectPanel({
                   ))}
                 </section>
               )}
-              <section aria-label={s.toReview} data-testid="panel-revision">
+              <section
+                aria-label={s.toReview}
+                data-testid="panel-revision"
+                data-full={expanded ? '' : undefined}
+              >
                 {review.length === 0 && <p className={styles.empty}>{s.nothingToReview}</p>}
                 {review.map((task) => (
                   <ReviewItem
+                    expanded={task.id === expanded}
                     onExpand={onExpand}
                     key={
                       task.id + (currentCheckpoint(task.checkpoints, task.restoredTo)?.tree ?? '')

@@ -898,6 +898,7 @@ export const es = {
     approveAndCommit: 'Aprobar y confirmar',
     showChanges: 'Ver cambios',
     hideChanges: 'Ocultar cambios',
+    loadingChanges: 'Cargando los cambios…',
     requestChanges: 'Pedir cambios',
     discardHint: 'Mover a la papelera',
     discard: 'Descartar',
@@ -1000,6 +1001,13 @@ export const es = {
       fallo: 'no pudo terminar',
       denegado: 'se paró sin el permiso',
       interrumpida: 'se quedó a medias al cerrar la app',
+    },
+    alerts: {
+      permiso: 'Pide permiso',
+      revision: 'Entrega lista para revisar',
+      fallo: 'No pudo terminar',
+      denegado: 'Se paró sin el permiso',
+      interrumpida: 'Se quedó a medias',
     },
     permissionLevels: { estricto: 'Estricto', smart: 'Smart', confiado: 'Confiado' },
     permissionHelp: {

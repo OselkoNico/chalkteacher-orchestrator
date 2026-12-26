@@ -39,7 +39,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--color);
+  background: var(--ia-tinta);
 }
 
 .mini {
@@ -66,6 +66,13 @@
   .mini {
     width: 110px;
     height: 5px;
+  }
+}
+
+/* Sin sitio, basta el porcentaje: así la barra de estado no se sale de la ventana. */
+@media (width <= 800px) {
+  .mini {
+    display: none;
   }
 }
 
@@ -124,7 +131,7 @@
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: var(--color);
+  background: var(--ia-tinta);
 }
 
 .line em {

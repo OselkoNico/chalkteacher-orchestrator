@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Avatar } from './Avatar';
 import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '../core/live';
 import { Markdown } from './Markdown';
@@ -221,8 +221,8 @@ function RealSession({
               task.interruption !== 'esperando' && (
                 <div className={styles.working} data-testid="trabajando">
                   <span
-                    className={styles.pulse}
-                    style={{ background: agent.color }}
+                    className={`${styles.pulse} ia`}
+                    style={{ '--ia': agent.color } as CSSProperties}
                     aria-hidden="true"
                   />
                   {s.workingOn(task.id)}

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Improvements
+
+- **Full review opens with the diff.** The changes load on their own, with the files on the left, and the buttons to approve, request changes or discard stay in view.
+- **Desktop alerts that tell you something.** They say what happened and in which task, and permission requests and deliveries now alert you by default. If you had turned one off, it stays off; you can change them in Settings.
+
+### Fixes
+
+- **Readable light theme.** Code in reports, permission requests, interrupted tasks and AI labels no longer fade into the background.
+
 ## 1.0.1 (2026-12-24)
 
 ### License

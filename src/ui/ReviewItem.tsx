@@ -15,11 +15,21 @@ import { ReviewDiff } from './ReviewDiff';
 import { t } from '../i18n';
 import styles from './ProjectPanel.module.css';
 const s = t.projectPanel;
+type Base = 'original' | 'previous' | 'current';
+
+/** Qué diff se está viendo: el archivo (-1, la entrega entera) y contra qué se compara. */
+interface View {
+  index: number;
+  base: Base;
+}
+
 /**
  * Una entrega para revisar, con el botón de aprobar siempre a mano. Si la hizo
- * un alumno real, enseña su resumen, sus tokens y sus cambios de verdad.
+ * un alumno real, enseña su resumen, sus tokens y sus cambios de verdad. A
+ * pantalla completa (`expanded`) el diff se carga solo.
  */
 export function ReviewItem({
+  expanded = false,
   onExpand,
   task,
   state,
@@ -36,6 +46,7 @@ export function ReviewItem({
   onDiscard?: ((taskId: string) => void) | undefined;
   review?: ReviewHandlers | undefined;
   real: RealAgents;
+  expanded?: boolean;
   onExpand: (id: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -51,21 +62,39 @@ export function ReviewItem({
   const provider = state.providers.find((p) => p.id === task.providerId);
   const onlyReport = task.changes.length === 0;
   const guardFiles = touchesGuard(task.changes.map((c) => c.path));
-  const [patch, setPatch] = useState<string | null>(null);
   const point = currentCheckpoint(task.checkpoints, task.restoredTo);
   const [split, setSplit] = useState(false);
-  const [failure, setFailure] = useState('');
   const [checking, setChecking] = useState(false);
   const [opinionError, setOpinionError] = useState('');
-  const [base, setBase] = useState<'original' | 'previous' | 'current'>('original');
-  const [index, setIndex] = useState(-1);
+  const autoLoad = expanded && !onlyReport;
+  // Cada petición es un objeto nuevo: repetirla (tras un fallo) es ponerla otra vez.
+  const [view, setView] = useState<View | null>(() =>
+    autoLoad ? { index: -1, base: 'original' } : null,
+  );
+  const [loaded, setLoaded] = useState<{ view: View; patch?: string; failure?: string } | null>(
+    null,
+  );
+  const patch = loaded?.view === view ? (loaded?.patch ?? null) : null;
+  const failure = loaded?.view === view ? (loaded?.failure ?? '') : '';
+  const index = view?.index ?? -1;
+  const base = view?.base ?? 'original';
+  // A pantalla completa se abre con la entrega entera; al volver al panel
+  // estrecho, el diff se pliega si estaba plegado.
+  const [wasAuto, setWasAuto] = useState(autoLoad);
+  const [foldOnClose, setFoldOnClose] = useState(autoLoad);
+  if (autoLoad !== wasAuto) {
+    setWasAuto(autoLoad);
+    if (autoLoad) {
+      setFoldOnClose(view === null);
+      if (view === null || view.index !== -1) setView({ index: -1, base });
+    } else if (foldOnClose) setView(null);
+  }
   const [marks, setMarks] = useState<string[]>(
     () =>
       JSON.parse(
         pref('review:' + real.repo + ':' + task.id + ':' + point?.tree) ?? '[]',
       ) as string[],
   );
-  const sequence = useRef(0);
   const [cut, setCut] = useState(false);
   const [offset, setOffset] = useState(0);
   const [catalog, setCatalog] = useState<{
@@ -104,32 +133,33 @@ export function ReviewItem({
     cut ||
     !!failure ||
     !!indexError;
-  const load = (i: number, b: typeof base) => {
-    const request = ++sequence.current;
-    setFailure('');
-    setIndex(i);
-    setBase(b);
-    setPatch(null);
-    void real
-      .patch(
-        task.id,
-        point && real.repo ? { project: real.repo, sha: point.sha, index: i, base: b } : undefined,
-      )
-      .then((diff) => {
-        if (request === sequence.current) {
-          setPatch(diff);
-          if (diff.includes('(cortado:')) setCut(true);
-        }
-      })
-      .catch((e) => {
-        if (request === sequence.current) setFailure(String(e));
-      });
-  };
+  const load = (i: number, b: Base) => setView({ index: i, base: b });
+  const { patch: readPatch, repo } = real;
+  const requested = useRef<View | null>(null);
+  const wanted = useRef<View | null>(null);
+  useEffect(() => {
+    wanted.current = view;
+    // La misma petición no sale dos veces, aunque el efecto se repita.
+    if (!view || requested.current === view) return;
+    requested.current = view;
+    readPatch(task.id, sha && repo ? { project: repo, sha, ...view } : undefined).then(
+      (diff) => {
+        if (wanted.current !== view) return;
+        setLoaded({ view, patch: diff });
+        if (diff.includes('(cortado:')) setCut(true);
+      },
+      (e: unknown) => {
+        if (wanted.current === view) setLoaded({ view, failure: String(e) });
+      },
+    );
+  }, [view, readPatch, repo, sha, task.id]);
   const [restoring, setRestoring] = useState(false);
   const comments = task.reviewComments;
   const error = real.taskErrors[task.id];
   // Con cambios en archivos, si probó o no es lo primero que conviene saber.
   const checks = !onlyReport || task.checks.length > 0 ? checksSummary(task.checks) : null;
+
+  const report = task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />;
 
   return (
     <div className={styles.review} data-testid={`revision-${task.id}`}>
@@ -139,303 +169,322 @@ export function ReviewItem({
           {task.title}
           <span className={styles.tag}>{s.inReview}</span>
         </summary>
-        <div className={styles.task}>
-          {agent && (
-            <p className={styles.usage}>
-              {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
-            </p>
-          )}
-          {task.teacher && (
-            <p className={styles.usage}>
-              {task.teacher.name} ·{' '}
-              {agentLabel(
-                task,
-                provider?.name,
-                real.clis,
-                task.model ?? task.teacher.model,
-                null,
-                taskEffort(task),
-              )}
-            </p>
-          )}
-          <button className={styles.expand} onClick={() => onExpand(task.id)}>
-            {t.fullReview}
-          </button>
-          {task.doneWhen && <p>{s.doneWhen(task.doneWhen)}</p>}
-          {onlyReport && <p className={styles.description}>{s.onlyReport}</p>}
-          {checks && (
-            <p
-              className={styles.checks}
-              data-tone={checks.tone}
-              data-testid={`pruebas-${task.id}`}
-              title={s.checksHint}
-            >
-              {checks.text}
-            </p>
-          )}
-          {task.summary && <Markdown text={task.summary} onOpenFile={real.openFile} />}
-          {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
-          {task.denied && <p className={styles.description}>{s.deniedCheck(task.denied)}</p>}
-          {guardFiles.length > 0 && (
-            <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
-              {s.touchesGuard(guardFiles.join(', '))}
-            </p>
-          )}
-          {indexError && (
-            <button role="alert" onClick={() => retry(attempt + 1)}>
-              {indexError} · {t.loadFailed}
-            </button>
-          )}
-          {total > 100 && (
-            <div className="reviewTools">
-              <button disabled={!offset} onClick={() => setOffset(offset - 100)}>
-                ←
-              </button>
-              {offset + 1}–{Math.min(total, offset + 100)} / {total}
-              <button disabled={offset + 100 >= total} onClick={() => setOffset(offset + 100)}>
-                →
-              </button>
-            </div>
-          )}
-          <ul className={styles.diff} data-index-files="">
-            {files.map((change, i) => (
-              <li key={change.path} className={styles.change}>
-                <button
-                  className={styles.path}
-                  aria-pressed={i + offset === index}
-                  onClick={() => load(i + offset, base)}
-                >
-                  {change.path}
-                </button>
-                {point && (
-                  <input
-                    type="checkbox"
-                    aria-label={t.reviewed + ' ' + change.path}
-                    checked={marks.includes(change.path)}
-                    onChange={() => {
-                      const next = marks.includes(change.path)
-                        ? marks.filter((x) => x !== change.path)
-                        : [...marks, change.path];
-                      setMarks(next);
-                      setPref(
-                        'review:' + real.repo + ':' + task.id + ':' + point.tree,
-                        JSON.stringify(next),
-                      );
-                    }}
-                  />
+        <div className={styles.task} data-with-diff={!onlyReport || undefined}>
+          <div className={styles.info}>
+            {agent && (
+              <p className={styles.usage}>
+                {agentLabel(agent, provider?.name, real.clis, task.model, null, taskEffort(task))}
+              </p>
+            )}
+            {task.teacher && (
+              <p className={styles.usage}>
+                {task.teacher.name} ·{' '}
+                {agentLabel(
+                  task,
+                  provider?.name,
+                  real.clis,
+                  task.model ?? task.teacher.model,
+                  null,
+                  taskEffort(task),
                 )}
-                <span className={styles.plus}>+{change.added}</span>
-                <span className={styles.minus}>−{change.removed}</span>
-              </li>
-            ))}
-          </ul>
-          {task.usage && (
-            <p className={styles.usage}>
-              {s.tokens(
-                formatTokens(task.usage.inputTokens + task.usage.cachedTokens),
-                formatTokens(task.usage.cachedTokens),
-                formatTokens(task.usage.outputTokens),
-              )}
-              {task.usage.costUsd !== null && s.estimatedCost(task.usage.costUsd.toFixed(2))}
-            </p>
-          )}
-          {task.checkpoints.length > 1 && (
-            <Checkpoints
-              list={task.checkpoints}
-              current={currentCheckpoint(task.checkpoints, task.restoredTo)}
-              busy={restoring}
-              onRestore={
-                review
-                  ? (sha) => {
-                      setRestoring(true);
-                      void review.restore(task.id, sha).finally(() => setRestoring(false));
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {failure && (
-            <button role="alert" onClick={() => load(index, base)}>
-              {failure} · {t.loadFailed}
+              </p>
+            )}
+            <button className={styles.expand} onClick={() => onExpand(task.id)}>
+              {t.fullReview}
             </button>
-          )}
-          {point && (
-            <div className="reviewTools">
-              {marks.length}/{total} {t.reviewed}
-              <select
-                aria-label={t.original}
-                value={base}
-                onChange={(e) => load(index, e.target.value as typeof base)}
+            {task.doneWhen && <p>{s.doneWhen(task.doneWhen)}</p>}
+            {onlyReport && <p className={styles.description}>{s.onlyReport}</p>}
+            {checks && (
+              <p
+                className={styles.checks}
+                data-tone={checks.tone}
+                data-testid={`pruebas-${task.id}`}
+                title={s.checksHint}
               >
-                <option value="original">{t.original}</option>
-                <option value="current">{t.currentBase}</option>
-                {task.checkpoints[0] !== point && <option value="previous">{t.previous}</option>}
-              </select>
-              <button onClick={() => load(-1, base)}>{t.allChanges}</button>
-              <button className={styles.splitToggle} onClick={() => setSplit(!split)}>
-                {split ? t.unified : t.twoSides}
+                {checks.text}
+              </p>
+            )}
+            {!autoLoad && report}
+            {!onlyReport && task.branch && <p className={styles.branch}>{task.branch}</p>}
+            {task.denied && <p className={styles.description}>{s.deniedCheck(task.denied)}</p>}
+            {guardFiles.length > 0 && (
+              <p className={styles.guard} role="alert" data-testid={`toca-lista-negra-${task.id}`}>
+                {s.touchesGuard(guardFiles.join(', '))}
+              </p>
+            )}
+            {indexError && (
+              <button role="alert" onClick={() => retry(attempt + 1)}>
+                {indexError} · {t.loadFailed}
               </button>
-            </div>
-          )}
-          {point && review && (
-            <details className="tools">
-              <summary>
-                {t.opinion} · {task.providerId === 'codex' ? 'Claude' : 'Codex'}
-              </summary>
-              <p>{t.usesQuota}</p>
-              <button
-                onClick={() => {
-                  setOpinionError('');
-                  setChecking(true);
-                  void review
-                    .opinion(task.id, point.sha, checking)
-                    .catch((e) => setOpinionError(String(e)))
-                    .finally(() => setChecking(false));
-                }}
-              >
-                {checking ? t.cancelAction : t.opinion}
-              </button>
-              {opinionError && <p role="alert">{opinionError}</p>}
-              {task.opinion && (
-                <>
-                  <p>
-                    {task.opinion.sha !== point.sha && t.obsolete} · {task.opinion.provider} ·{' '}
-                    {task.opinion.sha.slice(0, 8)} ·{' '}
-                    {task.opinion.usage
-                      ? task.opinion.usage.inputTokens + task.opinion.usage.outputTokens
-                      : '?'}{' '}
-                    tokens
-                  </p>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{task.opinion.text}</p>
-                </>
-              )}
-            </details>
-          )}
-          {partial && <p role="alert">{t.partialDiff}</p>}
-          {patch !== null && (
-            <ReviewDiff
-              split={split}
-              key={base + index}
-              patch={patch}
-              comments={
-                base === 'original' ? comments.filter((c) => !c.sha || c.sha === point?.sha) : []
-              }
-              onAdd={
-                base === 'original' && review && doer
-                  ? (c) => review.addComment(task.id, point ? { ...c, sha: point.sha } : c)
-                  : undefined
-              }
-              onRemove={review ? (id) => review.removeComment(task.id, id) : undefined}
-            />
-          )}
-        </div>
-      </details>
-      {error && <p className={styles.error}>{error}</p>}
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.approve}
-          onClick={() => {
-            if (
-              (!comments.length || window.confirm(t.unresolved)) &&
-              (!partial || window.confirm(t.partialDiff))
-            )
-              onApprove(task.id);
-          }}
-        >
-          {onlyReport ? s.approve : s.approveAndCommit}
-        </button>
-        {!onlyReport && (
-          <button
-            type="button"
-            className={styles.more}
-            onClick={() => {
-              if (patch !== null) setPatch(null);
-              else load(-1, 'original');
-            }}
-          >
-            {patch === null ? s.showChanges : s.hideChanges}
-          </button>
-        )}
-        {onRequestChanges && doer && (
-          <button
-            type="button"
-            className={styles.more}
-            aria-expanded={asking}
-            onClick={() => setAsking((a) => !a)}
-          >
-            {comments.length > 0 ? s.requestChangesCount(comments.length) : s.requestChanges}
-          </button>
-        )}
-        {onDiscard && (
-          <button
-            type="button"
-            className={styles.more}
-            title={s.discardHint}
-            onClick={() => onDiscard(task.id)}
-          >
-            {s.discard}
-          </button>
-        )}
-      </div>
-      {/* Vuelve al mismo alumno, que sigue en su carpeta y su sesión con lo que le pidas. */}
-      {asking && onRequestChanges && doer && (
-        <form
-          className={styles.changes}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!feedback.trim() && comments.length === 0) return;
-            onRequestChanges(task.id, feedback.trim());
-            sessionStorage.removeItem(draftKey);
-            setFeedback('');
-            setAsking(false);
-          }}
-        >
-          {comments.length > 0 && (
-            <div className={styles.commentList} data-testid={`comentarios-${task.id}`}>
-              <p>{s.commentsTitle(comments.length)}</p>
-              <ul>
-                {comments.map((c) => (
-                  <li key={c.id}>
-                    {c.sha && c.sha !== point?.sha && t.obsolete} <code>{commentPlace(c)}</code>{' '}
-                    {c.text}
-                    {review && (
-                      <button
-                        type="button"
-                        aria-label={s.removeComment}
-                        title={s.removeComment}
-                        onClick={() => review.removeComment(task.id, c.id)}
-                      >
-                        ×
-                      </button>
+            )}
+            {total > 100 && (
+              <div className="reviewTools">
+                <button disabled={!offset} onClick={() => setOffset(offset - 100)}>
+                  ←
+                </button>
+                {offset + 1}–{Math.min(total, offset + 100)} / {total}
+                <button disabled={offset + 100 >= total} onClick={() => setOffset(offset + 100)}>
+                  →
+                </button>
+              </div>
+            )}
+            {files.length > 0 && (
+              <ul className={styles.diff} data-index-files="">
+                {files.map((change, i) => (
+                  <li key={change.path} className={styles.change}>
+                    <button
+                      className={styles.path}
+                      aria-pressed={i + offset === index}
+                      onClick={() => load(i + offset, base)}
+                    >
+                      {change.path}
+                    </button>
+                    {point && (
+                      <input
+                        type="checkbox"
+                        aria-label={t.reviewed + ' ' + change.path}
+                        checked={marks.includes(change.path)}
+                        onChange={() => {
+                          const next = marks.includes(change.path)
+                            ? marks.filter((x) => x !== change.path)
+                            : [...marks, change.path];
+                          setMarks(next);
+                          setPref(
+                            'review:' + real.repo + ':' + task.id + ':' + point.tree,
+                            JSON.stringify(next),
+                          );
+                        }}
+                      />
                     )}
+                    <span className={styles.plus}>+{change.added}</span>
+                    <span className={styles.minus}>−{change.removed}</span>
                   </li>
                 ))}
               </ul>
+            )}
+            {task.usage && (
+              <p className={styles.usage}>
+                {s.tokens(
+                  formatTokens(task.usage.inputTokens + task.usage.cachedTokens),
+                  formatTokens(task.usage.cachedTokens),
+                  formatTokens(task.usage.outputTokens),
+                )}
+                {task.usage.costUsd !== null && s.estimatedCost(task.usage.costUsd.toFixed(2))}
+              </p>
+            )}
+            {task.checkpoints.length > 1 && (
+              <Checkpoints
+                list={task.checkpoints}
+                current={currentCheckpoint(task.checkpoints, task.restoredTo)}
+                busy={restoring}
+                onRestore={
+                  review
+                    ? (sha) => {
+                        setRestoring(true);
+                        void review.restore(task.id, sha).finally(() => setRestoring(false));
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {point && !onlyReport && (
+              <div className="reviewTools">
+                {marks.length}/{total} {t.reviewed}
+                <select
+                  aria-label={t.original}
+                  value={base}
+                  onChange={(e) => load(index, e.target.value as typeof base)}
+                >
+                  <option value="original">{t.original}</option>
+                  <option value="current">{t.currentBase}</option>
+                  {task.checkpoints[0] !== point && <option value="previous">{t.previous}</option>}
+                </select>
+                <button onClick={() => load(-1, base)}>{t.allChanges}</button>
+                <button className={styles.splitToggle} onClick={() => setSplit(!split)}>
+                  {split ? t.unified : t.twoSides}
+                </button>
+              </div>
+            )}
+            {/* A pantalla completa, los archivos van antes: un informe largo no los esconde. */}
+            {autoLoad && report}
+            {point && review && (
+              <details className="tools">
+                <summary>
+                  {t.opinion} · {task.providerId === 'codex' ? 'Claude' : 'Codex'}
+                </summary>
+                <p>{t.usesQuota}</p>
+                <button
+                  onClick={() => {
+                    setOpinionError('');
+                    setChecking(true);
+                    void review
+                      .opinion(task.id, point.sha, checking)
+                      .catch((e) => setOpinionError(String(e)))
+                      .finally(() => setChecking(false));
+                  }}
+                >
+                  {checking ? t.cancelAction : t.opinion}
+                </button>
+                {opinionError && <p role="alert">{opinionError}</p>}
+                {task.opinion && (
+                  <>
+                    <p>
+                      {task.opinion.sha !== point.sha && t.obsolete} · {task.opinion.provider} ·{' '}
+                      {task.opinion.sha.slice(0, 8)} ·{' '}
+                      {task.opinion.usage
+                        ? task.opinion.usage.inputTokens + task.opinion.usage.outputTokens
+                        : '?'}{' '}
+                      tokens
+                    </p>
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{task.opinion.text}</p>
+                  </>
+                )}
+              </details>
+            )}
+          </div>
+          {!onlyReport && (
+            <div className={styles.changesPane} data-testid={`cambios-${task.id}`}>
+              {failure && (
+                <button role="alert" onClick={() => load(index, base)}>
+                  {failure} · {t.loadFailed}
+                </button>
+              )}
+              {partial && <p role="alert">{t.partialDiff}</p>}
+              {view && patch === null && !failure && (
+                <p className={styles.loading} role="status">
+                  {s.loadingChanges}
+                </p>
+              )}
+              {patch !== null && (
+                <ReviewDiff
+                  split={split}
+                  key={base + index}
+                  patch={patch}
+                  comments={
+                    base === 'original'
+                      ? comments.filter((c) => !c.sha || c.sha === point?.sha)
+                      : []
+                  }
+                  onAdd={
+                    base === 'original' && review && doer
+                      ? (c) => review.addComment(task.id, point ? { ...c, sha: point.sha } : c)
+                      : undefined
+                  }
+                  onRemove={review ? (id) => review.removeComment(task.id, id) : undefined}
+                />
+              )}
             </div>
           )}
-          <textarea
-            value={feedback}
-            maxLength={2000}
-            rows={3}
-            placeholder={
-              comments.length > 0 ? s.feedbackOptional : s.feedbackPlaceholder(doer.name)
-            }
-            aria-label={s.feedbackLabel(doer.name)}
-            onChange={(event) => {
-              setFeedback(event.target.value);
-              sessionStorage.setItem(draftKey, event.target.value);
-            }}
-          />
+        </div>
+      </details>
+      <div className={styles.decide}>
+        {error && <p className={styles.error}>{error}</p>}
+        <div className={styles.actions}>
           <button
-            type="submit"
+            type="button"
             className={styles.approve}
-            disabled={!feedback.trim() && comments.length === 0}
+            onClick={() => {
+              if (
+                (!comments.length || window.confirm(t.unresolved)) &&
+                (!partial || window.confirm(t.partialDiff))
+              )
+                onApprove(task.id);
+            }}
           >
-            {s.sendBack(doer.name)}
+            {onlyReport ? s.approve : s.approveAndCommit}
           </button>
-        </form>
-      )}
+          {!onlyReport && !expanded && (
+            <button
+              type="button"
+              className={styles.more}
+              onClick={() => {
+                if (patch !== null) setView(null);
+                else load(-1, 'original');
+              }}
+            >
+              {patch === null ? s.showChanges : s.hideChanges}
+            </button>
+          )}
+          {onRequestChanges && doer && (
+            <button
+              type="button"
+              className={styles.more}
+              aria-expanded={asking}
+              onClick={() => setAsking((a) => !a)}
+            >
+              {comments.length > 0 ? s.requestChangesCount(comments.length) : s.requestChanges}
+            </button>
+          )}
+          {onDiscard && (
+            <button
+              type="button"
+              className={styles.more}
+              title={s.discardHint}
+              onClick={() => onDiscard(task.id)}
+            >
+              {s.discard}
+            </button>
+          )}
+        </div>
+        {/* Vuelve al mismo alumno, que sigue en su carpeta y su sesión con lo que le pidas. */}
+        {asking && onRequestChanges && doer && (
+          <form
+            className={styles.changes}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!feedback.trim() && comments.length === 0) return;
+              onRequestChanges(task.id, feedback.trim());
+              sessionStorage.removeItem(draftKey);
+              setFeedback('');
+              setAsking(false);
+            }}
+          >
+            {comments.length > 0 && (
+              <div className={styles.commentList} data-testid={`comentarios-${task.id}`}>
+                <p>{s.commentsTitle(comments.length)}</p>
+                <ul>
+                  {comments.map((c) => (
+                    <li key={c.id}>
+                      {c.sha && c.sha !== point?.sha && t.obsolete} <code>{commentPlace(c)}</code>{' '}
+                      {c.text}
+                      {review && (
+                        <button
+                          type="button"
+                          aria-label={s.removeComment}
+                          title={s.removeComment}
+                          onClick={() => review.removeComment(task.id, c.id)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <textarea
+              value={feedback}
+              maxLength={2000}
+              rows={3}
+              placeholder={
+                comments.length > 0 ? s.feedbackOptional : s.feedbackPlaceholder(doer.name)
+              }
+              aria-label={s.feedbackLabel(doer.name)}
+              onChange={(event) => {
+                setFeedback(event.target.value);
+                sessionStorage.setItem(draftKey, event.target.value);
+              }}
+            />
+            <button
+              type="submit"
+              className={styles.approve}
+              disabled={!feedback.trim() && comments.length === 0}
+            >
+              {s.sendBack(doer.name)}
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

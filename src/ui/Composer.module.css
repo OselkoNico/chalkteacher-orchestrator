@@ -63,7 +63,7 @@
 }
 
 .send:hover {
-  background: #f8e994;
+  background: var(--tiza-amarilla-viva);
 }
 
 .send svg {
@@ -102,7 +102,7 @@
 
 /* Grabando con Whisper: el micro se pone rojo y late. */
 .mic[data-phase='recording'] {
-  color: #ffb4a8;
+  color: var(--tinta-grabando);
   border-color: #ff8a7a;
   background: rgb(255 138 122 / 14%);
   animation: latido 1.2s ease-in-out infinite;

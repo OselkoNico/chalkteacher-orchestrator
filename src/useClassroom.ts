@@ -1,5 +1,5 @@
-import { desktopEvents, quietSettings, quietAt } from './core/quiet';
-import { pref, prefStore } from './prefs';
+import { desktopEventOn, desktopEvents, quietSettings, quietAt } from './core/quiet';
+import { prefStore } from './prefs';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
@@ -30,8 +30,9 @@ import {
 } from './core/slashReplies';
 import { SkillListSchema } from './core/skills';
 import type { TeacherConfig } from './core/teacherBrain';
+import type { AlertRequest } from './core/alerts';
 import { activeNotices, isPending, type Notice } from './core/notices';
-import { t } from './i18n';
+import { language, t } from './i18n';
 import { busyTasks, ClassroomInfoSchema, projectName, type ClassroomInfo } from './core/classrooms';
 import type { RepoChoice } from '../electron/ipc';
 import {
@@ -156,14 +157,14 @@ export function useClassroom() {
         saveTimer.current = null;
       }
       void bridge
-        .saveClassroom(state, notificationTypes())
+        .saveClassroom(state, alertRequest())
         .catch((error: unknown) => console.error(error));
       return;
     }
     if (saveTimer.current !== null) return;
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
-      bridge.saveClassroom(latest.current, notificationTypes()).catch((error: unknown) => {
+      bridge.saveClassroom(latest.current, alertRequest()).catch((error: unknown) => {
         console.error('No se pudo guardar el aula', error);
       });
     }, SAVE_DELAY_MS);
@@ -803,9 +804,13 @@ export function useClassroom() {
   };
 }
 
-function notificationTypes() {
-  if (quietAt(quietSettings(prefStore), new Date().getHours())) return [];
-  return desktopEvents.filter((x) => pref('notify:' + x) === '1');
+/** Los avisos de escritorio que quieres ahora mismo (ninguno en horas de silencio). */
+function alertRequest(): AlertRequest {
+  const quiet = quietAt(quietSettings(prefStore), new Date().getHours());
+  return {
+    language,
+    kinds: quiet ? [] : desktopEvents.filter((x) => desktopEventOn(prefStore, x)),
+  };
 }
 function canLeaveFiles() {
   return !document.querySelector('[data-dirty=true]') || window.confirm(t.dirtyWarning);

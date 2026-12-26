@@ -84,13 +84,13 @@ export function LimitChips({ snapshot, now, providers }: Props) {
           <span key={id} className={styles.chipBox}>
             <button
               type="button"
-              className={styles.chip}
+              className={`${styles.chip} ia`}
               data-level={worst}
               data-testid={`limite-${id}`}
               aria-expanded={open === id}
               title={s.chipHint(name)}
               onClick={() => setOpen(open === id ? null : id)}
-              style={{ '--color': provider?.color ?? 'var(--tiza)' } as CSSProperties}
+              style={{ '--ia': provider?.color ?? 'var(--tiza)' } as CSSProperties}
             >
               <i className={styles.dot} aria-hidden="true" />
               {name} {s.fiveHourShort}{' '}
@@ -161,10 +161,11 @@ export function LimitLine({
       <span className={styles.name}>{label}</span>
       <span className={styles.bar}>
         <i
+          className="ia"
           style={
             {
               width: `${Math.min(100, window.usedPercent)}%`,
-              '--color': color ?? 'var(--tiza)',
+              '--ia': color ?? 'var(--tiza)',
             } as CSSProperties
           }
         />
