@@ -152,6 +152,14 @@ describe('autoDecision por nivel', () => {
     ).toBeNull();
   });
 
+  it('salir del sandbox se pregunta siempre, y no propone regla', () => {
+    const leaving = { ...bash('npm test'), unsandboxed: true };
+    const rules = [{ key: 'orden:npm test', label: '', createdAt: 0 }];
+    expect(autoDecision(at('confiado', { rules }), bash('npm test'))).not.toBeNull();
+    expect(autoDecision(at('confiado', { rules }), leaving)).toBeNull();
+    expect(noteApproval(at('smart'), leaving)).toEqual(at('smart'));
+  });
+
   it('nada de la lista negra se aprueba nunca, ni en Confiado ni con reglas', () => {
     const rules = [{ key: 'orden:git push', label: 'x', createdAt: 0 }];
     expect(autoDecision(at('confiado', { rules }), bash('git push'))).toBeNull();
