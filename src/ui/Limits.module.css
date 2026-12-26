@@ -69,6 +69,13 @@
   }
 }
 
+/* Sin sitio, basta el porcentaje: así la barra de estado no se sale de la ventana. */
+@media (width <= 800px) {
+  .mini {
+    display: none;
+  }
+}
+
 .popover {
   position: absolute;
   bottom: calc(100% + 8px);

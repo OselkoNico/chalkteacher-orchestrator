@@ -325,8 +325,11 @@ test('cadena T1 a T3 por teclado y gestos con movimiento reducido', async ({ pag
   const graph = page.getByRole('navigation', { name: 'Cadena de tareas' });
   await graph.getByRole('button', { name: /T2 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T2');
+  // El foco pasa solo a la lista: hasta entonces, la tecla siguiente caería en ella.
+  await expect(graph.getByRole('combobox')).toBeFocused();
   await graph.getByRole('button', { name: /T3 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T3');
+  await expect(graph.getByRole('combobox')).toBeFocused();
   await graph.getByRole('button', { name: /T2 ·/ }).press('Enter');
   await expect(graph.getByRole('combobox')).toHaveValue('T2');
 });
