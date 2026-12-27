@@ -14,7 +14,7 @@ Date: 18 Dec 2026
 
 - Merge, publish, draft PR, CI and branch cleanup are independent buttons, each enabled only after the step it depends on. Each one shows what it will do, where and with which commit, asks for confirmation, and checks the checkout again right before running.
 - Your Git hooks run as usual on merge and publish. If the delivery changes the folder `core.hooksPath` points to (such as `.husky`), they are skipped that time and the confirmation says so, so code written by a student never runs as your hook.
-- Publishing never forces and only pushes the task branch. GitHub actions need a single GitHub `origin` without credentials in the URL and a signed-in `gh`.
+- Publishing never forces and only pushes the task branch. GitHub actions need a single GitHub `origin` (an SSH alias such as `github.com-personal` counts) without credentials in the URL and a signed-in `gh`.
 - The draft PR description is built by the app, without a model: the student's final summary and the tests recorded from their commands, in the app's language. If you went back to an earlier checkpoint, those describe another version, so it lists the changed files instead. It never includes your literal request to the teacher, local folders are removed and `@names` are written as code so nobody is notified. The confirmation shows the start of the text. An existing PR is never rewritten.
 - The app remembers, per repository, task and approved commit, when each operation ran and a short result (state, PR URL, CI outcome). They are observations that can go stale; inspect again before acting. Raw CLI output and credentials are not stored.
 

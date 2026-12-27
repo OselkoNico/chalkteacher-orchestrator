@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { promisify } from 'node:util';
 import { z } from 'zod';
+import { githubRemoteRepo } from '../src/core/github';
 import { BranchSchema } from '../src/core/live';
 import { prBody, prPreview } from '../src/core/pullRequest';
 import type { Task } from '../src/core/types';
@@ -87,9 +88,7 @@ export async function integrate(
   if (current !== base || dirty || source !== commit || merged !== (operation === 'clean'))
     throw new Error('Revisa la rama, el estado de integración y los cambios locales.');
   const external = ['push', 'pr', 'ci'].includes(operation);
-  const github = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(
-    remote,
-  )?.[1];
+  const github = githubRemoteRepo(remote);
   if (external && !github)
     throw new Error('Se requiere un único destino origin de GitHub sin credenciales en la URL.');
   if (uncertain || simulation === 'conflict')

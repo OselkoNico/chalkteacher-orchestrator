@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterRepos, parseGithubSource } from './github';
+import { filterRepos, githubRemoteRepo, parseGithubSource } from './github';
 
 describe('conectar un repositorio de GitHub', () => {
   it('acepta dueño/nombre, https y SSH (también con alias)', () => {
@@ -36,6 +36,37 @@ describe('conectar un repositorio de GitHub', () => {
     ]) {
       expect(parseGithubSource(bad), bad).toBeNull();
     }
+  });
+});
+
+describe('el remoto donde se publica', () => {
+  it('saca dueño/nombre de https y de SSH, también con alias', () => {
+    for (const remote of [
+      'https://github.com/acme/app.git',
+      'https://github.com/acme/app',
+      'git@github.com:acme/app.git',
+      'git@github.com-personal:acme/app.git',
+    ])
+      expect(githubRemoteRepo(remote), remote).toBe('acme/app');
+    expect(githubRemoteRepo('git@github.com-work:acme/my.app')).toBe('acme/my.app');
+  });
+
+  it('rechaza otros servidores, credenciales, rutas locales y varios destinos', () => {
+    for (const bad of [
+      '',
+      'acme/app',
+      'https://token@github.com/acme/app.git',
+      'https://github.com-personal/acme/app.git',
+      'https://github.com/acme/app/tree/main',
+      'git@github.com.evil.com:acme/app.git',
+      'git@github.company:acme/app.git',
+      'git@github.com-:acme/app.git',
+      'git@evil.com:acme/app.git',
+      'git@github.com:-x/app.git',
+      'git@github.com:acme/..',
+      'git@github.com:acme/app.git\ngit@github.com:acme/otro.git',
+    ])
+      expect(githubRemoteRepo(bad), bad).toBeNull();
   });
 });
 
