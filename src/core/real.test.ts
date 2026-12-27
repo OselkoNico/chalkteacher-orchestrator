@@ -7,7 +7,7 @@ import type { ClassroomState } from './types';
 const T0 = 1_000_000;
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 /** Aula vacía con Capibara (Codex) como alumna real y una tarea para ella. */

@@ -437,6 +437,8 @@ export const en: Strings = {
     firstFree: 'First one free',
     level: (level: string) => `level ${level}`,
     willStart: (wait: string) => `Will start ${wait}`,
+    startAnyway: 'Start now',
+    startAnywayHint: 'Starts without waiting for the limit to reset. It may stop halfway.',
     waitingFor: (reason: string) => `Waiting: ${reason}`,
     permissionDenied: 'Permission denied',
     failed: (failure: string) => `Failed: ${failure}`,
@@ -805,7 +807,7 @@ export const en: Strings = {
     kicker: "You're the school principal",
     limits: 'Usage limits',
     limitsNote:
-      'They come from what each CLI already stores or reports on your computer. Reading them calls no model, and with no data it says "no data" instead of making up a number. Warns at 80 % and 95 %.',
+      'They come from what each CLI already stores or reports on your computer. Reading them calls no model, and with no data it says "no data" instead of making up a number. Warns at 80 % and 95 %. From 95 %, new tasks for that AI wait until it resets.',
     onlyDesktop: 'Only in the desktop app.',
     usage: 'Student usage',
     usageNote:
@@ -1050,6 +1052,8 @@ export const en: Strings = {
       resolved: 'resolved',
     },
     noResetTime: 'no reset time',
+    limitReached: (ai: string, reset: string | null) =>
+      `${ai} has reached 95\u00a0% of its limit; ${reset ? `it resets ${reset}` : 'reset time unknown'}`,
     resetToday: (time: string) => `at ${time}`,
     resetTomorrow: (time: string) => `tomorrow at ${time}`,
     resetOn: (day: string, time: string) => `on ${day} at ${time}`,

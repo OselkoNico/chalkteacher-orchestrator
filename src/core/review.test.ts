@@ -98,7 +98,7 @@ describe('puntos de control', () => {
 const T0 = 1_000_000;
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 function delivered(tree: string, files = [{ path: 'src/login.ts', added: 2, removed: 1 }]): Action {

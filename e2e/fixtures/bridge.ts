@@ -13,6 +13,7 @@ import type { Page } from '@playwright/test';
  * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
  * - diff: «largo», «cortado» o «falla» (lo que devuelve git al revisar).
  * - falla-git: el error con el que falla «Publicar» en una entrega aprobada.
+ * - limite: Claude al 96 % de sus 5 horas, que se reinician dentro de estos segundos.
  * - yo: «si» (el profesor decide hacer la tarea él mismo).
  */
 export async function mockBridge(page: Page) {
@@ -24,6 +25,7 @@ export async function mockBridge(page: Page) {
     const toFeed = (item: Record<string, unknown>) =>
       feed.forEach((l) => l({ run: 'prueba', items: [{ seq: ++seq, ...item }] }));
     const calls: unknown[] = [];
+    const opened = Date.now();
     /** Lo que cambia en el ordenador de mentira: versión de Codex, el puerto y el reposo. */
     const system = { codex: '0.174.0', portStopped: false, awake: false };
     const awakeListeners: ((state: unknown) => void)[] = [];
@@ -541,7 +543,12 @@ export async function mockBridge(page: Page) {
       getLimits: () =>
         Promise.resolve({
           claude: {
-            fiveHour: { usedPercent: 86, resetsAt: Date.now() + 2 * 3600_000 },
+            fiveHour: localStorage.getItem('limite')
+              ? {
+                  usedPercent: 96,
+                  resetsAt: opened + Number(localStorage.getItem('limite')) * 1000,
+                }
+              : { usedPercent: 86, resetsAt: Date.now() + 2 * 3600_000 },
             weekly: { usedPercent: 14, resetsAt: Date.now() + 3 * 86_400_000 },
             seenAt: Date.now() - 5 * 60_000,
           },

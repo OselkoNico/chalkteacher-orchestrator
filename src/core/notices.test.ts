@@ -10,7 +10,7 @@ import type { ClassroomState } from './types';
 const T0 = 1_000_000;
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 /** Capibara (Codex) real con la tarea T1 en marcha. */

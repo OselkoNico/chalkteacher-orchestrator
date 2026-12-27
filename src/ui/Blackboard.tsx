@@ -1,7 +1,7 @@
 import { Integration } from './Integration';
 import { taskPhase, PHASE_LABELS } from '../core/delivery';
 import { canWait } from '../core/coordination';
-import { boardStatus } from '../core/engine';
+import { boardStatus, heldByLimit } from '../core/engine';
 import { useState } from 'react';
 import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
@@ -464,6 +464,17 @@ function TaskCard({
         <>
           {task.waitingReason && (
             <p className={styles.waiting}>{s.waitingFor(task.waitingReason)}</p>
+          )}
+          {heldByLimit(state, task, classroom.limits.snapshot, classroom.limits.now) && (
+            <div className={styles.cardActions}>
+              <button
+                type="button"
+                title={s.startAnywayHint}
+                onClick={() => classroom.ignoreLimit(task.id)}
+              >
+                {s.startAnyway}
+              </button>
+            </div>
           )}
           {task.failure && task.denied && task.status === 'idea' ? (
             <>

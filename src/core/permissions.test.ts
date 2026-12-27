@@ -7,7 +7,8 @@ import { extractPermission, neverAllowed } from './permissions';
 import { ClassroomStateSchema, type ClassroomState } from './types';
 
 const T0 = 1_000_000;
-const run = (state: ClassroomState, ...actions: Action[]) => actions.reduce(reducer, state);
+const run = (state: ClassroomState, ...actions: Action[]) =>
+  actions.reduce((s, action) => reducer(s, action), state);
 
 function realTask(): ClassroomState {
   return run(createClassroom(), {
