@@ -15,6 +15,7 @@ import {
 import type { PermissionRequest } from '../../src/core/permissions';
 import { UNSANDBOXED } from './claude';
 import { withInstallCheck } from './install';
+import { relative } from './parser';
 import { askTexts, currentLanguage, liveTexts } from '../language';
 import { reasonText } from '../../src/core/reasons';
 
@@ -332,7 +333,7 @@ export function hookSettings(url: string): string {
 
 /** Lo que quiere hacer, dicho en claro, para la petición de permiso. */
 function whatFor(call: Call, reason: string, cwd: string): string {
-  const short = call.target.startsWith(`${cwd}/`) ? call.target.slice(cwd.length + 1) : call.target;
+  const short = relative(call.target, cwd);
   const shown = reasonText(reason, currentLanguage());
   if (call.tool === 'Bash') return describeCommand(call.target, contextFor(cwd), currentLanguage());
   if (call.tool === 'WebFetch') return askTexts().readPage(short.slice(0, 120));

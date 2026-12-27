@@ -158,6 +158,42 @@ describe('editar archivos', () => {
   });
 });
 
+describe('rutas de Windows', () => {
+  const win = { cwd: 'C:\\Users\\osel\\aula\\T1', home: 'C:\\Users\\osel' };
+
+  it('su carpeta es libre, con cualquiera de las dos barras', () => {
+    for (const path of [
+      'src\\a.ts',
+      'C:\\Users\\osel\\aula\\T1\\a.ts',
+      'c:/Users/osel/aula/T1/a.ts',
+    ])
+      expect(judgePath(path, win).kind, path).toBe('libre');
+  });
+
+  it('fuera de ella, git, los ganchos y los secretos, no', () => {
+    for (const path of [
+      'C:\\Windows\\System32\\x.dll',
+      'D:\\otro\\b.txt',
+      'C:b.txt',
+      '\\\\servidor\\carpeta\\b.txt',
+      '..\\T2\\a.ts',
+      'C:\\Users\\osel\\aula\\T1\\..\\T2\\a.ts',
+      'C:\\Users\\osel\\aula\\T1\\.husky\\pre-commit',
+      '.GIT\\config',
+      '.git.\\config',
+      '.git::$INDEX_ALLOCATION\\config',
+      'GIT~1\\config',
+      '.. \\T2\\a.ts',
+      '.env',
+      'C:\\Users\\osel\\.ssh\\id_rsa',
+    ])
+      expect(judgePath(path, win).kind, path).toBe('prohibido');
+    expect(judgeRead('D:\\otro\\b.txt', win).kind).toBe('preguntar');
+    expect(readOnlyCommand('cat C:/Windows/../secreto.txt', win)).toBe(false);
+    expect(judgeCommand('rm C:/Windows/x.dll', win).kind).toBe('prohibido');
+  });
+});
+
 describe('lo nuevo de los permisos', () => {
   it('los .env son secretos y nunca se abren (los de ejemplo sí)', () => {
     expect(kind('cat .env')).toBe('prohibido');

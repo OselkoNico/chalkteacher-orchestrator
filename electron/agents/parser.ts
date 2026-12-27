@@ -49,8 +49,11 @@ export function count(value: unknown): number {
 
 /** Quita la carpeta de trabajo del principio para que las rutas se lean mejor. */
 export function relative(path: string, cwd: string): string {
-  const prefix = cwd.endsWith('/') ? cwd : `${cwd}/`;
-  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
+  // En Windows, con «/»: así las da git, y se comparan con las suyas.
+  const same = (p: string) => (/^[A-Za-z]:\\/.test(cwd) ? p.replace(/\\/g, '/') : p);
+  const base = same(cwd);
+  const prefix = base.endsWith('/') ? base : `${base}/`;
+  return same(path).startsWith(prefix) ? same(path).slice(prefix.length) : path;
 }
 
 export function tool(tool: ToolKind, target: string, detail = ''): LiveEvent {

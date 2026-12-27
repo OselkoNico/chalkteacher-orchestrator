@@ -19,6 +19,11 @@ export interface TerminalDeps {
   shell?: string;
 }
 
+/** Tu shell: la de inicio en el Mac y Linux; PowerShell, que siempre está, en Windows. */
+export function defaultShell(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? 'powershell.exe' : (process.env['SHELL'] ?? '/bin/zsh');
+}
+
 interface Session {
   pty: IPty;
   cwd: string;
@@ -27,7 +32,7 @@ interface Session {
 
 export function createTerminals(deps: TerminalDeps) {
   const sessions = new Map<string, Session>();
-  const shell = deps.shell ?? process.env['SHELL'] ?? '/bin/zsh';
+  const shell = deps.shell ?? defaultShell();
 
   return {
     /**
@@ -43,7 +48,7 @@ export function createTerminals(deps: TerminalDeps) {
       }
       if (current) this.close(id);
       if (!existsSync(cwd)) throw new Error(texts().errors.terminalFolder(cwd));
-      const pty = spawn(shell, ['-l'], {
+      const pty = spawn(shell, process.platform === 'win32' ? [] : ['-l'], {
         name: 'xterm-256color',
         cols,
         rows,

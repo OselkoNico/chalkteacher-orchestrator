@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'electron/**/*.test.ts'],
     environment: 'node',
+    // Las que usan git de verdad pasan de 5 s en Windows o con el ordenador cargado.
+    testTimeout: 20_000,
   },
 });

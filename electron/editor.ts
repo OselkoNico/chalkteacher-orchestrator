@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, extname, isAbsolute, join } from 'node:path';
+import { extname, isAbsolute, posix } from 'node:path';
 import { promisify } from 'node:util';
 
 /**
@@ -61,18 +61,18 @@ export function detectEditors({
 }: DetectOptions = {}): string[] {
   if (platform === 'darwin') {
     const found = EDITORS.filter((editor) =>
-      ['/Applications', join(home, 'Applications')].some((dir) =>
-        exists(join(dir, `${editor.app}.app`)),
+      ['/Applications', posix.join(home, 'Applications')].some((dir) =>
+        exists(posix.join(dir, `${editor.app}.app`)),
       ),
     ).map((editor) => editor.app);
     return [...found, TEXT_EDITOR];
   }
   if (platform === 'win32') return [];
-  const dirs = path.split(delimiter).filter(Boolean);
+  const dirs = path.split(posix.delimiter).filter(Boolean);
   return EDITORS.filter(
     (editor, index) =>
       EDITORS.findIndex((other) => other.command === editor.command) === index &&
-      dirs.some((dir) => exists(join(dir, editor.command))),
+      dirs.some((dir) => exists(posix.join(dir, editor.command))),
   ).map((editor) => editor.app);
 }
 

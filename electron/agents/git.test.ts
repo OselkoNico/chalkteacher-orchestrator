@@ -34,6 +34,8 @@ async function taskFolder() {
   const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
   dirs.push(repo, root);
   git(repo, 'init', '-q', '-b', 'main');
+  // Los finales de línea, tal cual: Git para Windows los cambia de serie.
+  git(repo, 'config', 'core.autocrlf', 'false');
   // La fusión desde la app usa tu identidad de Git, como en tu Mac.
   git(repo, 'config', 'user.name', 'Prueba');
   git(repo, 'config', 'user.email', 'prueba@example.com');
@@ -52,6 +54,8 @@ describe('ganchos', () => {
     const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
     dirs.push(repo, root);
     git(repo, 'init', '-q', '-b', 'main');
+    // Los finales de línea, tal cual: Git para Windows los cambia de serie.
+    git(repo, 'config', 'core.autocrlf', 'false');
     git(repo, 'config', 'user.name', 'Prueba');
     git(repo, 'config', 'user.email', 'prueba@example.com');
     const mark = join(root, 'ejecutado');

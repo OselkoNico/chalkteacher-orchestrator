@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LegalDocSchema, legalFile } from './legal';
 
@@ -9,16 +10,16 @@ describe('legalFile', () => {
 
   it('reads the files shipped inside the installed app', () => {
     expect(legalFile('thirdParty', { ...where, isPackaged: true })).toBe(
-      '/Applications/Chalkteacher.app/Contents/Resources/legal/THIRD_PARTY_LICENSES.txt',
+      join(where.resourcesPath, 'legal', 'THIRD_PARTY_LICENSES.txt'),
     );
   });
 
   it('reads build/legal in the dev build', () => {
     expect(legalFile('license', { ...where, isPackaged: false })).toBe(
-      '/repo/build/legal/LICENSE.txt',
+      join('/repo', 'build', 'legal', 'LICENSE.txt'),
     );
     expect(legalFile('chromium', { ...where, isPackaged: false })).toBe(
-      '/repo/build/legal/LICENSES.chromium.html',
+      join('/repo', 'build', 'legal', 'LICENSES.chromium.html'),
     );
   });
 
