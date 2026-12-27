@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/abb01a61-755c-46df-8e3c-97c52e261ea1
 - **Built-in browser.** Open your app on localhost, point at something and ask for the change.
 - **File editor, terminal and open ports**, without leaving the app.
 - **Voice dictation** with local Whisper: the audio doesn't leave your Mac.
-- **Usage.** The 5-hour and weekly limits of each AI, and the tokens of each task.
+- **Usage.** The 5-hour and weekly limits of each AI, and the tokens of each task. At 95 % of a limit, that AI's new tasks wait until it resets, unless you start them.
 - **Interface in English and Spanish**, light and dark themes, and shortcuts you can change (`⌘K` finds everything).
 
 ## Install

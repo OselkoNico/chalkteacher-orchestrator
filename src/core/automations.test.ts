@@ -71,7 +71,7 @@ describe('horarios cron', () => {
 const T0 = at(2026, 12, 15, 17, 0);
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 const template = {

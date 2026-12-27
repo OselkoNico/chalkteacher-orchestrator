@@ -36,8 +36,11 @@ export const NO_LIMITS: LimitsSnapshot = { codex: null, claude: null };
 /** Lo que hay que enseñar de una ventana: aviso al 80 % y al 95 %. */
 export type LimitLevel = 'ok' | 'aviso' | 'alto';
 
+/** Desde aquí una IA no empieza tareas nuevas: lo que queda es para acabar lo que está en marcha. */
+export const LIMIT_STOP = 95;
+
 export function limitLevel(percent: number): LimitLevel {
-  if (percent >= 95) return 'alto';
+  if (percent >= LIMIT_STOP) return 'alto';
   if (percent >= 80) return 'aviso';
   return 'ok';
 }
@@ -50,6 +53,33 @@ export function currentWindow(window: LimitWindow | null, now: number): LimitWin
   if (!window) return null;
   if (window.resetsAt !== null && window.resetsAt <= now) return null;
   return window;
+}
+
+const HOUR_MS = 3600_000;
+
+/**
+ * Si una IA ha llegado al tope en alguna de sus ventanas, hasta cuándo no
+ * empieza tareas nuevas (la última en reiniciarse; null: el CLI no dio la
+ * hora). null: puede empezar. Sin dato nunca se frena, y un dato sin hora de
+ * reinicio caduca a lo que dura su ventana, para no frenarla para siempre.
+ */
+export function limitPause(
+  limits: ProviderLimits | null,
+  now: number,
+): { resetsAt: number | null } | null {
+  if (!limits) return null;
+  const full = [
+    { window: limits.fiveHour, length: 5 * HOUR_MS },
+    { window: limits.weekly, length: 7 * 24 * HOUR_MS },
+  ].flatMap(({ window, length }) => {
+    const current = currentWindow(window, now);
+    if (!current || current.usedPercent < LIMIT_STOP) return [];
+    if (current.resetsAt === null && limits.seenAt + length <= now) return [];
+    return [current.resetsAt];
+  });
+  if (full.length === 0) return null;
+  const known = full.filter((at) => at !== null);
+  return { resetsAt: known.length === full.length ? Math.max(...known) : null };
 }
 
 /** Se queda con lo más reciente de cada ventana (cada CLI puede contar solo una). */

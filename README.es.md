@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/07660b93-f78f-4193-812f-81e7b0667ab6
 - **Navegador integrado.** Abre tu app en localhost, señala algo y pide el cambio.
 - **Editor de archivos, terminal y puertos abiertos**, sin salir de la app.
 - **Dictado por voz** con Whisper local: el audio no sale de tu Mac.
-- **Consumo.** Los límites de 5 horas y semanales de cada IA, y los tokens de cada tarea.
+- **Consumo.** Los límites de 5 horas y semanales de cada IA, y los tokens de cada tarea. Al 95 % de un límite, las tareas nuevas de esa IA esperan a que se reinicie, salvo que las empieces tú.
 - **Interfaz en castellano e inglés**, tema claro y oscuro, y atajos que puedes cambiar (`⌘K` lo busca todo).
 
 ## Instalar

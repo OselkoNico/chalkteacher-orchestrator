@@ -24,7 +24,7 @@ const pulpo: TeacherDoer = {
 };
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 function ownTask(title: string, zone: string, teacher: TeacherDoer | null = pulpo): Action {

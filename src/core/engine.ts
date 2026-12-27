@@ -48,11 +48,14 @@ import { t } from '../i18n';
  */
 
 import { canWait } from './coordination';
+import { formatReset, limitPause, NO_LIMITS, type LimitsSnapshot } from './limits';
 export type Action =
   | { type: 'wait'; taskId: string; dependency: string; now: number }
   | { type: 'teacherUsage'; now: number; agent: string; usage: Usage; id: string }
   | { type: 'opinion'; taskId: string; now: number; report: unknown }
   | { type: 'tick'; now: number }
+  /** Que empiece aunque su IA esté al límite de uso. */
+  | { type: 'ignoreLimit'; taskId: string; now: number }
   | { type: 'priority'; taskId: string; now: number; value: number }
   | { type: 'reschedule'; automationId: string; now: number; cron: string; template?: unknown }
   | { type: 'createTask'; now: number; input: unknown }
@@ -119,7 +122,12 @@ export type Action =
 /** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
 export const MAX_LOG_ENTRIES = 200;
 
-export function reducer(state: ClassroomState, action: Action): ClassroomState {
+/** `limits`: lo que se sabe ahora de los límites de cada IA. No se guarda con el aula. */
+export function reducer(
+  state: ClassroomState,
+  action: Action,
+  limits: LimitsSnapshot = NO_LIMITS,
+): ClassroomState {
   // Trabajamos sobre una copia: el estado de entrada nunca se modifica.
   const draft = structuredClone(state);
 
@@ -162,6 +170,13 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
     case 'wait': {
       const task = draft.tasks.find((x) => x.id === action.taskId);
       if (task && canWait(draft, task, action.dependency)) task.dependsOn.push(action.dependency);
+      break;
+    }
+    case 'ignoreLimit': {
+      const task = draft.tasks.find((x) => x.id === action.taskId);
+      if (!task || !heldByLimit(draft, task, limits, action.now)) break;
+      task.ignoreLimit = true;
+      addLog(draft, action.now, 'info', `${task.id} empieza aunque su IA esté al límite.`);
       break;
     }
     case 'priority': {
@@ -323,7 +338,7 @@ export function reducer(state: ClassroomState, action: Action): ClassroomState {
   }
 
   // Después de cualquier cambio, la app revisa la pizarra y reparte.
-  dispatch(draft, action.now);
+  dispatch(draft, action.now, limits);
   return draft;
 }
 
@@ -543,7 +558,11 @@ export function unfinishedDependencies(state: ClassroomState, task: Task): strin
  * arrancar, si espera (y por qué) o qué alumno la coge. Un solo sitio decide
  * quién trabaja, así una tarea nunca se adjudica dos veces.
  */
-export function dispatch(draft: ClassroomState, now: number): void {
+export function dispatch(
+  draft: ClassroomState,
+  now: number,
+  limits: LimitsSnapshot = NO_LIMITS,
+): void {
   const pending = draft.tasks
     .filter((t) => t.status === 'lista' || t.status === 'bloqueada')
     .sort(
@@ -554,7 +573,7 @@ export function dispatch(draft: ClassroomState, now: number): void {
     );
 
   for (const task of pending) {
-    const reason = waitingReasonFor(draft, task);
+    const reason = waitingReasonFor(draft, task) ?? limitReason(draft, task, limits, now);
     if (reason !== null) {
       if (task.status !== 'bloqueada' || task.waitingReason !== reason) {
         addLog(draft, now, 'espera', `${task.id} espera: ${reason}. Nadie se despierta.`);
@@ -591,6 +610,36 @@ function waitingReasonFor(state: ClassroomState, task: Task): string | null {
   if (sameZone) return `la zona «${task.zone}» la está usando ${sameZone.id}`;
 
   return null;
+}
+
+/** Por qué no empieza si su IA está al límite de uso, o null si puede. */
+function limitReason(
+  state: ClassroomState,
+  task: Task,
+  limits: LimitsSnapshot,
+  now: number,
+): string | null {
+  if (task.ignoreLimit || !isRealProvider(task.providerId)) return null;
+  const pause = limitPause(limits[task.providerId], now);
+  if (!pause) return null;
+  return t.core.limitReached(
+    providerName(state, task.providerId),
+    pause.resetsAt === null ? null : formatReset(pause.resetsAt, now),
+  );
+}
+
+/** Si lo único que frena a esta tarea es el límite de su IA: entonces puedes empezarla igual. */
+export function heldByLimit(
+  state: ClassroomState,
+  task: Task,
+  limits: LimitsSnapshot,
+  now: number,
+): boolean {
+  return (
+    task.status === 'bloqueada' &&
+    waitingReasonFor(state, task) === null &&
+    limitReason(state, task, limits, now) !== null
+  );
 }
 
 /** El profesor ya está haciendo una tarea suya. */
@@ -630,6 +679,7 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent | null, now: 
   task.startedAt = task.lastActivityAt = now;
   task.consecutiveFailures = 0;
   task.status = 'en_marcha';
+  delete task.ignoreLimit;
   task.agentId = agent?.id ?? TEACHER_SEAT;
   task.branch = `tarea/${task.id.toLowerCase()}-${slugify(task.title).slice(0, 30)}`;
   task.failure = null;

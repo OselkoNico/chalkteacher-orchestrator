@@ -442,6 +442,8 @@ export const es = {
     firstFree: 'El primero libre',
     level: (level: string) => `nivel ${level}`,
     willStart: (wait: string) => `Se activará ${wait}`,
+    startAnyway: 'Empezar ya',
+    startAnywayHint: 'Empieza sin esperar a que se reinicie el límite. Puede quedarse a medias.',
     waitingFor: (reason: string) => `Espera: ${reason}`,
     permissionDenied: 'Permiso denegado',
     failed: (failure: string) => `Falló: ${failure}`,
@@ -805,7 +807,7 @@ export const es = {
     kicker: 'Eres el director de la escuela',
     limits: 'Límites de uso',
     limitsNote:
-      'Salen de lo que cada CLI ya guarda o cuenta en tu ordenador. Leerlos no llama a ningún modelo, y si no hay dato pone «sin dato» en vez de inventar un número. Avisa al 80 % y al 95 %.',
+      'Salen de lo que cada CLI ya guarda o cuenta en tu ordenador. Leerlos no llama a ningún modelo, y si no hay dato pone «sin dato» en vez de inventar un número. Avisa al 80 % y al 95 %. Desde el 95 %, las tareas nuevas de esa IA esperan a que se reinicie.',
     onlyDesktop: 'Solo en la app de escritorio.',
     usage: 'Consumo de los alumnos',
     usageNote:
@@ -1051,6 +1053,8 @@ export const es = {
       resolved: 'resuelto',
     },
     noResetTime: 'sin hora de reinicio',
+    limitReached: (ai: string, reset: string | null) =>
+      `${ai} ha llegado al 95\u00a0% de su límite; ${reset ? `se reinicia ${reset}` : 'no se sabe cuándo se reinicia'}`,
     resetToday: (time: string) => `a las ${time}`,
     resetTomorrow: (time: string) => `mañana a las ${time}`,
     resetOn: (day: string, time: string) => `el ${day} a las ${time}`,

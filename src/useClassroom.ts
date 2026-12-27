@@ -13,6 +13,7 @@ import { useRealAgents } from './useRealAgents';
 import { emptyClassroom, isLocalCommand, teacherTitle, transferBlocker } from './core/teacherBrain';
 import { useTeacher, type TeacherLine } from './useTeacher';
 import { useLimits } from './useLimits';
+import { LimitsSnapshotSchema, NO_LIMITS, type LimitsSnapshot } from './core/limits';
 import {
   parseEffort as parseEffortWord,
   parseSlash,
@@ -73,11 +74,20 @@ export const SAVE_DELAY_MS = 400;
 
 type HookAction =
   | Parameters<typeof reducer>[1]
-  | { type: 'load'; now: number; state: ClassroomState; alive?: ReadonlySet<string> };
+  | { type: 'load'; now: number; state: ClassroomState; alive?: ReadonlySet<string> }
+  | { type: 'limits'; limits: LimitsSnapshot };
 
-function hookReducer(state: ClassroomState, action: HookAction): ClassroomState {
-  if (action.type === 'load') return interruptRealTasks(action.state, action.now, action.alive);
-  return reducer(state, action);
+/** El aula y los límites de ahora, que no se guardan con ella: el motor los mira al repartir. */
+interface Hook {
+  state: ClassroomState;
+  limits: LimitsSnapshot;
+}
+
+function hookReducer({ state, limits }: Hook, action: HookAction): Hook {
+  if (action.type === 'limits') return { state, limits: action.limits };
+  if (action.type === 'load')
+    return { state: interruptRealTasks(action.state, action.now, action.alive), limits };
+  return { state: reducer(state, action, limits), limits };
 }
 
 function welcome(now: number): ChatMessage[] {
@@ -96,10 +106,17 @@ function welcome(now: number): ChatMessage[] {
  * acciones del profesor y su chat a los componentes.
  */
 export function useClassroom() {
-  const [state, send] = useReducer(hookReducer, undefined, createClassroom);
+  const [{ state }, send] = useReducer(hookReducer, undefined, () => ({
+    state: createClassroom(),
+    limits: NO_LIMITS,
+  }));
   const [paused, setPaused] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
-  const limits = useLimits();
+  const takeLimits = useCallback(
+    (found: LimitsSnapshot) => send({ type: 'limits', limits: found }),
+    [],
+  );
+  const limits = useLimits(takeLimits);
 
   // El aula se recupera de SQLite al abrir y se guarda tras cada cambio. Sin la
   // app de escritorio no hay puente: la ventana solo enseña cómo abrirla.
@@ -109,8 +126,15 @@ export function useClassroom() {
   useEffect(() => {
     const bridge = desktopBridge();
     if (!bridge) return;
-    Promise.all([bridge.loadClassroom(), bridge.agentSnapshot().catch(() => null)])
-      .then(([saved, rawSnapshot]) => {
+    // Los límites, antes de repartir nada: si no, al abrir se colaría una tarea.
+    Promise.all([
+      bridge.loadClassroom(),
+      bridge.agentSnapshot().catch(() => null),
+      bridge.getLimits().catch(() => null),
+    ])
+      .then(([saved, rawSnapshot, rawLimits]) => {
+        const known = LimitsSnapshotSchema.safeParse(rawLimits);
+        if (known.success) send({ type: 'limits', limits: known.data });
         const found = FeedSnapshotSchema.safeParse(rawSnapshot);
         const current = found.success
           ? { ...found.data, items: feedItems(found.data.items) }
@@ -516,6 +540,11 @@ export function useClassroom() {
     (taskId: string) => send({ type: 'resumeInterrupted', now: Date.now(), taskId }),
     [],
   );
+  /** Que empiece ya, aunque su IA esté al límite de uso. */
+  const ignoreLimit = useCallback(
+    (taskId: string) => send({ type: 'ignoreLimit', now: Date.now(), taskId }),
+    [],
+  );
   /** No reanudarla: vuelve a ideas con su carpeta. */
   const abandonInterrupted = useCallback(
     (taskId: string) => send({ type: 'abandonInterrupted', now: Date.now(), taskId }),
@@ -772,6 +801,7 @@ export function useClassroom() {
     retryWith,
     resumeInterrupted,
     abandonInterrupted,
+    ignoreLimit,
     requestChanges,
     secondOpinion: async (taskId: string, sha: string, cancel: boolean) => {
       if (!real.repo || (!cancel && paused)) throw new Error(t.topBar.pausedChip);

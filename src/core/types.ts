@@ -143,6 +143,8 @@ export const TaskSchema = z.object({
   priority: z.number().int().min(-10000).max(10000).optional(),
   progress: z.number().min(0).max(100),
   branch: z.string().nullable(),
+  /** Le dijiste que empezara aunque su IA esté al límite. Vale para una vez. */
+  ignoreLimit: z.boolean().optional(),
   /** Por qué está bloqueada, en palabras para la persona. */
   waitingReason: z.string().nullable(),
   createdAt: z.number(),

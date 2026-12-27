@@ -13,9 +13,10 @@ export interface LimitsView {
 /**
  * Los límites de 5 horas y semanales que cuenta el proceso principal. Llegan
  * cuando cambian; aquí solo se validan y se pasa el reloj para que una
- * ventana que ya se reinició deje de enseñar un número viejo.
+ * ventana que ya se reinició deje de enseñar un número viejo. `onChange` (que
+ * no cambie entre repintados) se los pasa al motor, que los mira al repartir.
  */
-export function useLimits(): LimitsView {
+export function useLimits(onChange: (snapshot: LimitsSnapshot) => void): LimitsView {
   const bridge = desktopBridge();
   const [snapshot, setSnapshot] = useState<LimitsSnapshot>(NO_LIMITS);
   const [now, setNow] = useState(() => Date.now());
@@ -25,7 +26,9 @@ export function useLimits(): LimitsView {
     let alive = true;
     const take = (raw: unknown) => {
       const parsed = LimitsSnapshotSchema.safeParse(raw);
-      if (alive && parsed.success) setSnapshot(parsed.data);
+      if (!alive || !parsed.success) return;
+      setSnapshot(parsed.data);
+      onChange(parsed.data);
     };
     const stop = bridge.onLimits(take);
     bridge.getLimits().then(take, () => undefined);
@@ -33,7 +36,7 @@ export function useLimits(): LimitsView {
       alive = false;
       stop();
     };
-  }, [bridge]);
+  }, [bridge, onChange]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);

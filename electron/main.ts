@@ -109,6 +109,8 @@ let agents: AgentManager | null = null;
 let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
+/** Lo que espera como mucho el fin de una tarea a que se lean los límites. */
+const LIMITS_WAIT_MS = 2000;
 let feed: Feed | null = null;
 let terminals: Terminals | null = null;
 let browser: BuiltInBrowser | null = null;
@@ -1283,9 +1285,11 @@ if (!app.requestSingleInstanceLock()) {
       },
       onDone: (taskId: string, result: RunResult) => {
         updateDock();
-        studentFeed.done(taskId, result);
-        // Codex apunta sus límites en su sesión al acabar cada turno.
-        void limits?.refresh();
+        // Codex apunta sus límites en su sesión al acabar cada turno: se leen antes de
+        // dar el turno por acabado, para que el reparto no empiece otra tarea sin saberlo.
+        const read = limits?.refresh() ?? Promise.resolve();
+        const enough = new Promise((resolve) => setTimeout(resolve, LIMITS_WAIT_MS));
+        void Promise.race([read, enough]).finally(() => studentFeed.done(taskId, result));
       },
       model: configuredModel,
       // Lo entregado sin aprobar sigue marcado: otro alumno no lo pisa sin avisar.

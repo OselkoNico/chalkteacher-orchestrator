@@ -21,7 +21,7 @@ function newTask(overrides: Partial<NewTaskInput> = {}): NewTaskInput {
 }
 
 function run(state: ClassroomState, ...actions: Action[]): ClassroomState {
-  return actions.reduce(reducer, state);
+  return actions.reduce((s, action) => reducer(s, action), state);
 }
 
 function ticks(state: ClassroomState, count: number, from = T0): ClassroomState {
