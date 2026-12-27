@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
  * - profe: «ninguno» (el proyecto aún no tiene profesor).
  * - repo: «ninguno» (todavía no hay proyecto elegido).
  * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
- * - diff: «largo», «cortado» o «falla» (lo que devuelve git al revisar).
+ * - diff: «largo», «falla» o la marca de diff cortado (lo que devuelve git al revisar).
  * - falla-git: el error con el que falla «Publicar» en una entrega aprobada.
  * - limite: Claude al 96 % de sus 5 horas, que se reinician dentro de estos segundos.
  * - sin-sesion: el CLI («codex» o «claude») que no tiene la sesión iniciada.
@@ -361,7 +361,7 @@ export async function mockBridge(page: Page) {
         return Promise.resolve();
       },
       stopAgent: () => Promise.resolve(),
-      // «diff»: «largo» (cientos de líneas), «cortado» o «falla» (solo la primera vez).
+      // «diff»: «largo» (cientos de líneas), «falla» (solo la primera vez) o cómo acaba uno cortado.
       taskPatch: (taskId: string, options?: { index: number; base: string; sha: string }) => {
         patches.push({ taskId, ...options });
         const mode = localStorage.getItem('diff');
@@ -370,8 +370,8 @@ export async function mockBridge(page: Page) {
         const more =
           mode === 'largo'
             ? Array.from({ length: 300 }, (_, i) => `+const paso${i} = ${i};`)
-            : mode === 'cortado'
-              ? ['(cortado: demasiado largo)']
+            : mode?.startsWith('… (')
+              ? [mode]
               : [];
         return Promise.resolve(
           [

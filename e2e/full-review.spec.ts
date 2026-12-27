@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockBridge } from './fixtures/bridge';
 import { busyRoom, openRoom } from './fixtures/room';
+import { stringsFor } from '../src/i18n';
 
 const patches = (page: Page) =>
   page.evaluate(() => (window as unknown as { __patches: { taskId: string }[] }).__patches);
@@ -150,7 +151,10 @@ test.describe('revisión completa', () => {
     await review.getByRole('button', { name: 'Revisión completa' }).click();
     const retry = review.getByRole('alert').filter({ hasText: 'git no responde' });
     await expect(retry).toBeVisible();
-    await page.evaluate(() => localStorage.setItem('diff', 'cortado'));
+    await page.evaluate(
+      (mark) => localStorage.setItem('diff', mark),
+      stringsFor('es').system.git.diffCut,
+    );
     await retry.click();
     await expect(page.getByTestId('diff-revision')).toBeVisible();
     await expect(retry).toHaveCount(0);
@@ -164,5 +168,13 @@ test.describe('revisión completa', () => {
     await review.getByRole('button', { name: 'Aprobar y confirmar' }).click();
     expect(asked).toEqual([expect.stringMatching(/^Vista parcial/)]);
     await expect(review).toBeVisible();
+  });
+
+  test('con la app en inglés, un diff cortado también avisa antes de aprobar', async ({ page }) => {
+    await open(page, { 'chalk:idioma': 'en', diff: stringsFor('en').system.git.diffCut });
+    const review = page.getByTestId('revision-T1');
+    await review.getByRole('button', { name: 'Full review' }).click();
+    await expect(page.getByTestId('diff-revision')).toBeVisible();
+    await expect(review.getByText(/^Partial view/)).toBeVisible();
   });
 });
