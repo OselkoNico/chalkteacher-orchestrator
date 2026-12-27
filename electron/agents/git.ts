@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, normalize, relative, resolve } from 'node:path';
 import { run } from '../command';
 import type { FileChange } from '../../src/core/types';
 import type { Snapshot } from '../../src/core/review';
@@ -28,7 +28,9 @@ async function git(cwd: string, args: string[], maxBuffer = 10 * 1024 * 1024): P
 /** La raíz del repositorio que contiene esa carpeta, o null si no es un repositorio. */
 export async function repoRoot(dir: string): Promise<string | null> {
   try {
-    return (await git(dir, ['rev-parse', '--show-toplevel'])).trim() || null;
+    const root = (await git(dir, ['rev-parse', '--show-toplevel'])).trim();
+    // En Windows git contesta con «/»: se deja como las demás rutas de la app.
+    return root ? normalize(root) : null;
   } catch {
     return null;
   }
