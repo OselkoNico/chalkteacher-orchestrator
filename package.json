@@ -16,7 +16,7 @@
     "app": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
-    "dist": "electron-forge package && node scripts/make-dmg.mjs",
+    "dist": "electron-forge package && node scripts/make-installer.mjs",
     "licenses": "node scripts/legal.mjs",
     "typecheck": "tsc -b",
     "lint": "eslint .",

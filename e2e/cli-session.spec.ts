@@ -54,3 +54,20 @@ test('un alumno cuyo CLI no tiene sesión lo dice en su barra', async ({ page })
   await page.getByRole('button', { name: 'Pupitre 2: Capibara' }).click();
   await expect(page.getByTestId('cli-alumno')).toContainText('Ejecuta «codex login»');
 });
+
+test('en Linux sin sandbox: se avisa y se dice cómo instalarlo', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sandbox', 'missing'));
+  await mockBridge(page);
+  await page.goto('/');
+  await page.getByTestId('sin-sandbox').click();
+  await expect(page.getByTestId('sandbox-claude')).toContainText(
+    'sudo apt install bubblewrap socat',
+  );
+  await page.screenshot({ path: 'test-results/sin-sandbox.png' });
+
+  await page.evaluate(() => {
+    localStorage.setItem('sandbox', 'blocked');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByTestId('sandbox-claude')).toContainText('AppArmor');
+});

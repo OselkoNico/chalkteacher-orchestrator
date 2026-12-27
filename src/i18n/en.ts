@@ -202,8 +202,10 @@ export const en: Strings = {
     stopDictationHint: 'Stop recording and transcribe (Esc discards the recording)',
     recording: (time: string) => `Recording ${time} · click the mic to finish, Esc to discard`,
     transcribing: (time: string) => `Transcribing on your computer… ${time}`,
-    micDenied:
-      'No microphone permission. Allow Chalkteacher in System Settings › Privacy & Security › Microphone.',
+    micDenied: (mac) =>
+      mac
+        ? 'No microphone permission. Allow Chalkteacher in System Settings › Privacy & Security › Microphone.'
+        : "I can't use the microphone. Check that one is connected and that your system lets the app use it.",
     heardNothing: "I didn't hear anything. Try again, a bit closer to the mic.",
     transcribeFailed: {
       audio: () => "The recording couldn't be read. Try again.",
@@ -218,7 +220,8 @@ export const en: Strings = {
     note: "What the mic button uses when you write to the teacher or a student. Local Whisper records your voice and transcribes it on your computer: it never leaves it, spends no tokens, and the recording is deleted as soon as there's text.",
     whisper: 'Local Whisper (recommended)',
     whisperNote: 'Records and transcribes inside the app with whisper.cpp.',
-    whisperNotReady: 'Set it up with the two steps below. Meanwhile, the mic uses Mac dictation.',
+    whisperNotReady: (mac) =>
+      `Set it up with the two steps below.${mac ? ' Meanwhile, the mic uses Mac dictation.' : ''}`,
     mac: 'Mac dictation',
     macNote: 'The macOS one (press Fn twice). The app never sees the audio.',
     stepCli: 'Install whisper.cpp',
@@ -226,6 +229,8 @@ export const en: Strings = {
     install: 'Install with Homebrew',
     installing: 'Installing with Homebrew… this can take a few minutes.',
     installManual: 'Install Homebrew (brew.sh) and come back, or run "brew install whisper-cpp".',
+    installManualLinux:
+      "Install whisper.cpp with your system's package manager, or Homebrew (brew.sh) and come back. The whisper-cli command has to work in your terminal.",
     stepModel: 'Download a model (only once)',
     modelHint: {
       'large-v3-turbo-q5_0': 'the best for your computer',
@@ -331,6 +336,8 @@ export const en: Strings = {
     students: (n: number) => `${n} students`,
     signedOut: (cli: string) => `${cli} signed out`,
     signedOutHint: 'Click to see how to sign in.',
+    noSandbox: 'Claude has no sandbox',
+    noSandboxHint: "Claude students can't work. Click to see how to fix it.",
   },
 
   topBar: {
@@ -861,6 +868,14 @@ export const en: Strings = {
     signedUnknown: 'sign-in not checked',
     signInWith: (cli: string) => `${cli} is signed out. Run this in your terminal:`,
     signInAfter: 'I check again when you come back to this window. Until then, its new tasks wait.',
+    sandbox: {
+      missing:
+        'Claude students work in a sandbox that needs the programs bubblewrap and socat here. On Debian or Ubuntu:',
+      blocked:
+        "The Claude students' sandbox is installed, but your system won't let it start (on Ubuntu it's usually AppArmor). How to allow it:",
+    },
+    sandboxAfter:
+      "I check again when you come back to this window. Until then, Claude students can't start tasks; the others can.",
     latest: (v: string) => `latest ${v}`,
     upToDate: 'up to date',
     checking: 'checking…',
@@ -1576,6 +1591,12 @@ export const en: Strings = {
       badAnswer: "The teacher answered in a format I don't understand. Try again.",
       prepareBranch: (branch, reason) => `Couldn't prepare the branch ${branch}: ${reason}`,
       readChanges: "Couldn't read the task's changes.",
+      sandbox: {
+        missing:
+          "The Claude students' sandbox is missing: install bubblewrap and socat, then resume the task. It's in Settings › Installed CLIs.",
+        blocked:
+          "Your system won't let the Claude students' sandbox start. Settings › Installed CLIs says how to allow it; then resume the task.",
+      },
     },
   },
   animals: {

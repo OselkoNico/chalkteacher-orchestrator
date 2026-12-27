@@ -96,7 +96,7 @@ export function Composer({
     };
     try {
       if (!(await bridge.microphoneAccess())) {
-        setProblem(t.composer.micDenied);
+        setProblem(t.composer.micDenied(isMac()));
         return;
       }
       recording.current = await startRecording((level) => {
@@ -108,7 +108,7 @@ export function Composer({
       setSeconds(0);
       setPhase('recording');
     } catch {
-      setProblem(t.composer.micDenied);
+      setProblem(t.composer.micDenied(isMac()));
     }
   }
 
@@ -140,7 +140,7 @@ export function Composer({
         return next.text;
       });
     } catch {
-      setProblem(t.composer.micDenied);
+      setProblem(t.composer.micDenied(isMac()));
     } finally {
       setPhase('idle');
     }

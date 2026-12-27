@@ -66,6 +66,7 @@ import { detectEditors, editorPlan, isMedia, openInEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
+import { sandboxState } from './agents/sandbox';
 import { quitWarning } from './quit';
 import { animalText, LanguageSchema, loadLanguage, setLanguage, texts } from './language';
 import { createFeed, type Feed } from './agents/feed';
@@ -1279,6 +1280,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     agents = createAgentManager({
       guard,
+      sandbox: () => sandboxState(),
       worktreeRoot: path.join(app.getPath('userData'), 'worktrees'),
       repo: () => classroom.getSetting('repo'),
       onEvent: (taskId: string, event: LiveEvent) => {

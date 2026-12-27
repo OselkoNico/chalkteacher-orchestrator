@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { OpenPort } from '../src/core/system';
+import { procListeners, procParents } from './procPorts';
 
 /**
  * Los puertos que escuchan los programas de los alumnos y de tu terminal. Se
- * pregunta al sistema (lsof y ps, sin red ni modelos) y cada puerto se
+ * pregunta al sistema (lsof y ps, o /proc en Linux; sin red ni modelos) y cada puerto se
  * atribuye a quien lo abrió subiendo por los procesos padre.
  */
 
@@ -74,6 +75,11 @@ export async function openPorts(roots: ReadonlyMap<number, string | null>): Prom
   if (process.platform === 'win32' || roots.size === 0) return [];
   let listeners: Listener[];
   let parents: Map<number, number>;
+  if (process.platform === 'linux') {
+    parents = await procParents();
+    const ours = [...parents.keys()].filter((pid) => ownerOf(pid, parents, roots) !== undefined);
+    return attribute(await procListeners(ours), parents, roots);
+  }
   try {
     const [lsof, ps] = await Promise.all([
       run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-FpcPn'], { timeout: 5000 }),
@@ -91,6 +97,15 @@ export async function openPorts(roots: ReadonlyMap<number, string | null>): Prom
         .stdout,
     );
   }
+  return attribute(listeners, parents, roots);
+}
+
+/** Cada puerto, con quien lo abrió; los de otros programas no se cuentan. */
+function attribute(
+  listeners: readonly Listener[],
+  parents: ReadonlyMap<number, number>,
+  roots: ReadonlyMap<number, string | null>,
+): OpenPort[] {
   const ports: OpenPort[] = [];
   for (const listener of listeners) {
     const owner = ownerOf(listener.pid, parents, roots);

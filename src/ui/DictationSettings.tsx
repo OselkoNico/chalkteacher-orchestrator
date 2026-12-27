@@ -44,7 +44,7 @@ export function DictationSettings() {
           />
           <span>
             <strong>{s.whisper}</strong>
-            <small>{ready ? s.whisperNote : s.whisperNotReady}</small>
+            <small>{ready ? s.whisperNote : s.whisperNotReady(status.macAvailable)}</small>
           </span>
         </label>
         {status.macAvailable && (
@@ -75,7 +75,7 @@ export function DictationSettings() {
                   {s.install}
                 </button>
               ) : (
-                <small>{s.installManual}</small>
+                <small>{status.macAvailable ? s.installManual : s.installManualLinux}</small>
               )}
             </span>
           </li>

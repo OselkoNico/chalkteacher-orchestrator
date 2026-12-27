@@ -208,7 +208,18 @@ export const CliInfoSchema = z.object({
   /** Si tiene la sesión iniciada, según el propio CLI. null: no se sabe, y no se avisa. */
   signedIn: z.boolean().nullable().default(null),
 });
-export const CliStatusSchema = z.object({ codex: CliInfoSchema, claude: CliInfoSchema });
+/**
+ * El sandbox de los alumnos Claude: listo, sin instalar (en Linux, bubblewrap y
+ * socat) o instalado pero el sistema no lo deja arrancar (AppArmor).
+ */
+export const SandboxStateSchema = z.enum(['ok', 'missing', 'blocked']);
+export type SandboxState = z.infer<typeof SandboxStateSchema>;
+
+export const CliStatusSchema = z.object({
+  codex: CliInfoSchema,
+  claude: CliInfoSchema,
+  sandbox: SandboxStateSchema.optional(),
+});
 export type CliStatus = z.infer<typeof CliStatusSchema>;
 
 /** Con qué orden se inicia sesión en cada CLI, para copiarla en tu terminal. */
@@ -216,6 +227,17 @@ export const SIGN_IN_COMMAND: Record<RealProvider, string> = {
   codex: 'codex login',
   claude: 'claude auth login',
 };
+
+/** Con qué orden se instala lo que pide el sandbox en Debian y Ubuntu. */
+export const SANDBOX_INSTALL = 'sudo apt install bubblewrap socat';
+/** La guía de Claude Code para dejar que bubblewrap arranque con AppArmor. */
+export const SANDBOX_GUIDE = 'https://code.claude.com/docs/en/sandbox-troubleshooting';
+
+/** Qué le pasa al sandbox de los alumnos Claude, si hay Claude Code y algo falla. */
+export function sandboxProblem(clis: CliStatus | null): 'missing' | 'blocked' | null {
+  if (!clis?.claude.version || !clis.sandbox || clis.sandbox === 'ok') return null;
+  return clis.sandbox;
+}
 
 /** Los CLI que están instalados pero dicen que no tienen sesión. */
 export function signedOutClis(clis: CliStatus | null): RealProvider[] {

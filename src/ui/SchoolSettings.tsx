@@ -8,6 +8,9 @@ import {
   formatTokens,
   REAL_PROVIDERS,
   SIGN_IN_COMMAND,
+  SANDBOX_GUIDE,
+  SANDBOX_INSTALL,
+  sandboxProblem,
   signedOutClis,
   type CliStatus,
 } from '../core/live';
@@ -79,6 +82,7 @@ export function SchoolSettings({
   })).filter((row) => row.provider);
 
   // Cambiar de idioma recarga la ventana: mejor no hacerlo con alumnos trabajando.
+  const problem = sandboxProblem(clis);
   const busy = state.tasks.some((task) => task.status === 'en_marcha');
 
   return (
@@ -379,6 +383,13 @@ export function SchoolSettings({
                   {s.signInWith(CLI_NAMES[id])} <code>{SIGN_IN_COMMAND[id]}</code>. {s.signInAfter}
                 </p>
               ))}
+              {problem && (
+                <p className={styles.note} data-testid="sandbox-claude">
+                  {s.sandbox[problem]}{' '}
+                  <code>{problem === 'missing' ? SANDBOX_INSTALL : SANDBOX_GUIDE}</code>.{' '}
+                  {s.sandboxAfter}
+                </p>
+              )}
               {(['codex', 'claude'] as const).map((id) => {
                 const result = updates.results[id];
                 if (!result) return null;

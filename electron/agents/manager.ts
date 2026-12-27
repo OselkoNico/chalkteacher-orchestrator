@@ -9,6 +9,7 @@ import {
   type LiveEvent,
   type RealProvider,
   type RunResult,
+  type SandboxState,
   type StartAgentRequest,
 } from '../../src/core/live';
 import { claudeArgs, createClaudeParser } from './claude';
@@ -81,6 +82,8 @@ export interface ManagerDeps {
   timeoutMs?: number;
   /** Modelo de tu configuración del CLI; el propio CLI puede corregirlo al arrancar. */
   model?: (provider: RealProvider) => Promise<string | null>;
+  /** Si el sandbox de los alumnos Claude puede arrancar; si no, no se empieza. */
+  sandbox?: () => Promise<SandboxState>;
   /** El guardia de Claude Code (hook con la lista negra y los permisos en vivo). */
   guard?: Guard;
   /** Cuánto espera el vigilante a que el guardia haya negado algo antes de parar a Claude. */
@@ -141,6 +144,10 @@ export function createAgentManager(deps: ManagerDeps) {
       sessionId: null,
       permission: null,
     });
+    if (request.providerId === 'claude') {
+      const sandbox = (await deps.sandbox?.()) ?? 'ok';
+      if (sandbox !== 'ok') return fail(texts().cli.sandbox[sandbox]);
+    }
     try {
       const notes = await prepareWorktree(repo, request.branch, dir, request.baseBranches);
       for (const { base, joined } of notes) {

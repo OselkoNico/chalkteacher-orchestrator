@@ -160,6 +160,7 @@ export async function mockBridge(page: Page) {
         Promise.resolve({
           codex: { version: system.codex, model: 'gpt-6.2-sol', signedIn: signedIn('codex') },
           claude: { version: '2.1.337', model: null, signedIn: signedIn('claude') },
+          sandbox: localStorage.getItem('sandbox') ?? 'ok',
         }),
       about: () => Promise.resolve({ version: '1.0.0', electron: '45.6.1' }),
       openLegal: () => Promise.resolve(true),

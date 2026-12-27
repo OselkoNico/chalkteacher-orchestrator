@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { CliStatus, RealProvider } from '../../src/core/live';
 import type { ModelOption, TeacherModels } from '../../src/core/teacherBrain';
 import { cliEnv } from './runner';
+import { sandboxState } from './sandbox';
 
 const run = promisify(execFile);
 
@@ -136,17 +137,20 @@ async function signedIn(provider: RealProvider): Promise<boolean | null> {
 }
 
 export async function cliStatus(): Promise<CliStatus> {
-  const [codex, claude, codexModel, claudeModel, codexSession, claudeSession] = await Promise.all([
-    version(CLI_COMMAND.codex),
-    version(CLI_COMMAND.claude),
-    configuredModel('codex'),
-    configuredModel('claude'),
-    signedIn('codex'),
-    signedIn('claude'),
-  ]);
+  const [codex, claude, codexModel, claudeModel, codexSession, claudeSession, sandbox] =
+    await Promise.all([
+      version(CLI_COMMAND.codex),
+      version(CLI_COMMAND.claude),
+      configuredModel('codex'),
+      configuredModel('claude'),
+      signedIn('codex'),
+      signedIn('claude'),
+      sandboxState(),
+    ]);
   return {
     codex: { version: codex, model: codexModel, signedIn: codexSession },
     claude: { version: claude, model: claudeModel, signedIn: claudeSession },
+    sandbox,
   };
 }
 
