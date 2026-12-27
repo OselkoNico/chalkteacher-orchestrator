@@ -441,6 +441,8 @@ export const en: Strings = {
     level: (level: string) => `level ${level}`,
     willStart: (wait: string) => `Will start ${wait}`,
     startAnyway: 'Start now',
+    startSignedOutHint:
+      'Starts without waiting for you to sign in. If it really is signed out, it will fail.',
     startAnywayHint: 'Starts without waiting for the limit to reset. It may stop halfway.',
     waitingFor: (reason: string) => `Waiting: ${reason}`,
     permissionDenied: 'Permission denied',
@@ -836,7 +838,7 @@ export const en: Strings = {
     signedOut: 'signed out',
     signedUnknown: 'sign-in not checked',
     signInWith: (cli: string) => `${cli} is signed out. Run this in your terminal:`,
-    signInAfter: 'I check again when you come back to this window.',
+    signInAfter: 'I check again when you come back to this window. Until then, its new tasks wait.',
     latest: (v: string) => `latest ${v}`,
     upToDate: 'up to date',
     checking: 'checking…',
@@ -1062,6 +1064,7 @@ export const en: Strings = {
       resolved: 'resolved',
     },
     noResetTime: 'no reset time',
+    signedOut: (ai: string) => `${ai} is signed out`,
     limitReached: (ai: string, reset: string | null) =>
       `${ai} has reached 95\u00a0% of its limit; ${reset ? `it resets ${reset}` : 'reset time unknown'}`,
     resetToday: (time: string) => `at ${time}`,

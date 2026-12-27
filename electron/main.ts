@@ -109,6 +109,8 @@ let agents: AgentManager | null = null;
 let guard: Guard | null = null;
 let teacher: ReturnType<typeof createTeacher> | null = null;
 let limits: Limits | null = null;
+/** El PATH de tu terminal: hasta tenerlo, parecería que faltan los CLI. */
+let pathReady: Promise<void> = Promise.resolve();
 /** Lo que espera como mucho el fin de una tarea a que se lean los límites. */
 const LIMITS_WAIT_MS = 2000;
 let feed: Feed | null = null;
@@ -836,7 +838,10 @@ function registerIpc(
     classroom.setSetting('niveles', JSON.stringify(LevelTableSchema.parse(input)));
   });
 
-  handle(IPC.clis, () => cliStatus());
+  handle(IPC.clis, async () => {
+    await pathReady;
+    return cliStatus();
+  });
   handle(IPC.aboutGet, () => ({ version: app.getVersion(), electron: process.versions.electron }));
   handle(IPC.legalOpen, async (input) => {
     const file = legalFile(LegalDocSchema.parse(input), {
@@ -1288,8 +1293,14 @@ if (!app.requestSingleInstanceLock()) {
         // Codex apunta sus límites en su sesión al acabar cada turno: se leen antes de
         // dar el turno por acabado, para que el reparto no empiece otra tarea sin saberlo.
         const read = limits?.refresh() ?? Promise.resolve();
+        // Un fallo puede ser una sesión caducada: igual, antes de que empiece la siguiente.
+        const checked = result.ok
+          ? null
+          : cliStatus().then((status) => toWindow(IPC.clisChanged, status));
         const enough = new Promise((resolve) => setTimeout(resolve, LIMITS_WAIT_MS));
-        void Promise.race([read, enough]).finally(() => studentFeed.done(taskId, result));
+        void Promise.race([Promise.allSettled([read, checked]), enough]).finally(() =>
+          studentFeed.done(taskId, result),
+        );
       },
       model: configuredModel,
       // Lo entregado sin aprobar sigue marcado: otro alumno no lo pisa sin avisar.
@@ -1320,7 +1331,7 @@ if (!app.requestSingleInstanceLock()) {
     registerTerminals(() => classroom.getSetting('repo'));
     registerBrowser();
     limits.start();
-    void adoptLoginShellPath();
+    pathReady = adoptLoginShellPath();
     createWindow();
 
     app.on('activate', () => {

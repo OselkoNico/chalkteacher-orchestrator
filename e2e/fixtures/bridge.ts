@@ -561,6 +561,7 @@ export async function mockBridge(page: Page) {
           },
         }),
       onLimits: () => () => undefined,
+      onClis: () => () => undefined,
       askTeacher: (request: { prompt: string; sessionId: string | null }) => {
         teacher.push(request);
         return new Promise((resolve) =>

@@ -106,6 +106,8 @@ export function useRealAgents(
   loaded: boolean,
   /** Lo que el proceso principal tenía al cargar la ventana (null: nada o sin app). */
   snapshot: FeedSnapshot | null,
+  /** Cada vez que se sabe algo de los CLI (que no cambie entre repintados). */
+  onClis: (clis: CliStatus | null) => void,
 ) {
   const bridge = desktopBridge();
   const [repo, setRepo] = useState<string | null>(null);
@@ -121,6 +123,8 @@ export function useRealAgents(
   const [filesVersion, setFilesVersion] = useState(0);
   const repoFiles = repo && fileList?.repo === repo ? fileList : null;
   const [clis, setClis] = useState<CliStatus | null>(null);
+  /** Si ya han respondido una vez (o no hay app a la que preguntar). */
+  const [clisKnown, setClisKnown] = useState(() => bridge === undefined);
   const [live, setLive] = useState<Record<string, LiveEntry[]>>({});
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -159,17 +163,33 @@ export function useRealAgents(
 
   /** Cada consulta lleva un número: si dos se cruzan, vale la última. */
   const clisAsked = useRef(0);
+  const takeClis = useCallback(
+    (raw: unknown) => {
+      const status = CliStatusSchema.safeParse(raw).data ?? null;
+      setClis(status);
+      setClisKnown(true);
+      onClis(status);
+    },
+    [onClis],
+  );
   /** Vuelve a mirar los CLI: su versión y si tienen la sesión iniciada. */
   const refreshClis = useCallback(() => {
     const mine = ++clisAsked.current;
-    const take = (status: CliStatus | null) => {
-      if (mine === clisAsked.current) setClis(status);
+    const take = (raw: unknown) => {
+      if (mine === clisAsked.current) takeClis(raw);
     };
-    bridge?.cliStatus().then(
-      (raw) => take(CliStatusSchema.safeParse(raw).data ?? null),
-      () => take(null),
-    );
-  }, [bridge]);
+    bridge?.cliStatus().then(take, () => take(null));
+  }, [bridge, takeClis]);
+
+  // Si falla un alumno, el proceso principal lo mira antes de contarlo y avisa por aquí.
+  useEffect(
+    () =>
+      bridge?.onClis((raw) => {
+        clisAsked.current += 1;
+        takeClis(raw);
+      }),
+    [bridge, takeClis],
+  );
 
   // Al abrir y al volver a la ventana: quizá vienes de iniciar sesión en tu terminal.
   useEffect(() => {
@@ -207,8 +227,6 @@ export function useRealAgents(
         void bridge?.answerAgent(item.taskId, true).catch(() => undefined);
       }
       send({ type: 'realFeed', now: Date.now(), run: batch.run, items: fresh, approved });
-      // Un fallo puede ser una sesión caducada: se vuelve a preguntar al CLI.
-      if (fresh.some((i) => i.type === 'fin' && !i.result.ok)) refreshClis();
       const events = fresh.flatMap((i) => (i.type === 'evento' ? [i] : []));
       if (events.length === 0) return;
       setLive((all) => {
@@ -225,7 +243,7 @@ export function useRealAgents(
         return next;
       });
     },
-    [bridge, send, refreshClis],
+    [bridge, send],
   );
 
   useEffect(() => {
@@ -571,6 +589,7 @@ export function useRealAgents(
     readFile,
     writeFile,
     clis,
+    clisKnown,
     refreshClis,
     live,
     taskErrors,
