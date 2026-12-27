@@ -167,7 +167,7 @@ export function changesPrompt(feedback: string): string {
     'La persona ha revisado tu entrega y pide cambios:',
     feedback,
     'Hazlos en esta misma carpeta, sobre lo que ya hiciste. Las mismas reglas que antes.',
-    'Al acabar, resume en dos o tres frases qué has cambiado.',
+    'Al acabar, resume en dos o tres frases la entrega entera (no solo estos cambios) y por qué.',
   ].join('\n');
 }
 

@@ -525,7 +525,7 @@ function registerIpc(
   });
 
   let integrating = false;
-  handle(IPC.integrate, async (project, input, commit, operation) => {
+  handle(IPC.integrate, async (project, input, commit, operation, language) => {
     const id = TaskIdSchema.parse(input);
     const source = () =>
       classroom
@@ -555,6 +555,8 @@ function registerIpc(
             })
           ).response === 1,
         valid,
+        undefined,
+        z.enum(['es', 'en']).parse(language),
       );
     } finally {
       integrating = false;

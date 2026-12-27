@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -245,6 +245,17 @@ it('conflicts leave the local checkout intact', async () => {
   expect(git(repo, 'status', '--porcelain')).toBe('');
   expect(readFileSync(join(repo, 'saludo.ts'), 'utf8')).toBe('local');
 });
+/** Lo que el alumno dejó dicho de su entrega. */
+const REPORT: Pick<
+  import('../../src/core/types').Task,
+  'summary' | 'checks' | 'changes' | 'checkpoints' | 'restoredTo'
+> = {
+  summary: 'Listo.',
+  checks: [{ command: 'npm test', runs: 1, ok: true }],
+  changes: [],
+  checkpoints: [],
+  restoredTo: null,
+};
 it('publishes the pinned ref to an isolated local remote and reuses a simulated PR', async () => {
   const { repo, dir, branch } = await taskFolder();
   const { integrate } = await import('../integration');
@@ -255,6 +266,7 @@ it('publishes the pinned ref to an isolated local remote and reuses a simulated 
     id: 'T1',
     status: 'terminada',
     branch,
+    ...REPORT,
     approval: { commit, base: 'main' },
   } as import('../../src/core/types').Task;
   const remote = mkdtempSync(join(tmpdir(), 'chalk-bare-'));
@@ -285,6 +297,51 @@ it('publishes the pinned ref to an isolated local remote and reuses a simulated 
   expect((await run('pr')).text).toBe('existing PR');
   expect((await run('ci')).text).toBe('CI ok');
   await expect(run('pr', false)).rejects.toThrow('gh:');
+});
+
+it('opens the PR with the summary and the tests, and shows them first', async () => {
+  const { repo, dir, branch } = await taskFolder();
+  const { integrate } = await import('../integration');
+  writeFileSync(join(dir, 'saludo.ts'), 'change');
+  git(dir, 'commit', '-qam', 'delivery');
+  const commit = git(dir, 'rev-parse', 'HEAD').trim();
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/example/sample.git');
+  const task = {
+    id: 'T1',
+    title: 'Saludo',
+    status: 'terminada',
+    branch,
+    ...REPORT,
+    summary: `Changed the greeting in ${repo}/saludo.ts, see ${homedir()}/notes.`,
+    approval: { commit, base: 'main' },
+  } as import('../../src/core/types').Task;
+  const open = async (accept: boolean) => {
+    let shown = '';
+    let created: string[] | null = null;
+    await integrate(
+      repo,
+      task,
+      'pr',
+      (details) => {
+        shown = details;
+        return Promise.resolve(accept);
+      },
+      () => true,
+      (bin, ...args) => {
+        if (bin === 'git') return Promise.resolve(commit + '\trefs/heads/' + branch);
+        if (args[1] === 'create') created = args;
+        return Promise.resolve('');
+      },
+      'en',
+    );
+    return { shown, created: created as string[] | null };
+  };
+  expect((await open(false)).created).toBeNull();
+  const { shown, created } = await open(true);
+  const body = created?.[created.indexOf('--body') + 1] ?? '';
+  expect(body).toContain('## Summary\n\nChanged the greeting in saludo.ts, see ~/notes.');
+  expect(body).toContain('- ✅ `npm test`: passed');
+  expect(shown).toContain(body);
 });
 
 it('treats equivalent squash changes as uncertain without modifying the checkout', async () => {

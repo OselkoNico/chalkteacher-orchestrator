@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { BranchSchema } from '../src/core/live';
+import { prBody, prPreview } from '../src/core/pullRequest';
 import type { Task } from '../src/core/types';
+import { stringsFor, type Language } from '../src/i18n';
 const run = promisify(execFile);
 export const Operation = z.enum(['inspect', 'merge', 'push', 'pr', 'ci', 'clean']);
 export type IntegrationOperation = z.infer<typeof Operation>;
@@ -13,6 +16,7 @@ export async function integrate(
   confirm: (details: string) => Promise<boolean>,
   valid: () => boolean,
   transport?: (bin: string, ...args: string[]) => Promise<string>,
+  language: Language = 'es',
 ) {
   const { approval, branch } = task;
   if (
@@ -94,6 +98,15 @@ export async function integrate(
   // entonces se ejecutaría código suyo al fusionar o publicar, y se saltan.
   const hooks = await hooksTouched((...args) => execute('git', ...args), head, commit);
   const own = (...args: string[]) => (hooks.touched ? git(...args) : execute('git', ...args));
+  const words = stringsFor(language).pullRequest;
+  const body =
+    operation === 'pr'
+      ? prBody(task, words, [
+          [repo + '/', ''],
+          [repo, '.'],
+          [homedir(), '~'],
+        ])
+      : '';
   const details = [
     DESCRIPTION[operation](task.id, task.title, branch, base),
     '',
@@ -112,6 +125,8 @@ export async function integrate(
               : '',
         ]
       : []),
+    // Va a GitHub: se enseña antes, como todo lo demás.
+    ...(body ? ['', words.preview + ':', '', prPreview(body, words)] : []),
   ]
     .filter((line, i, all) => line !== '' || all[i - 1] !== '')
     .join('\n');
@@ -192,7 +207,7 @@ export async function integrate(
           '--title',
           task.title,
           '--body',
-          task.id,
+          body,
         )),
     };
   }
