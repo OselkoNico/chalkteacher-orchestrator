@@ -35,6 +35,15 @@ test.describe('tema claro', () => {
     await expectReadable(asking);
   });
 
+  test('la bienvenida se lee', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('repo', 'ninguno');
+      localStorage.setItem('sin-sesion', 'codex');
+    });
+    await openLight(page);
+    await expectReadable(page.getByTestId('sin-profesor'));
+  });
+
   test('un permiso en «Pendientes» se lee', async ({ page }) => {
     await openLight(page);
     await page.getByRole('button', { name: /Pendientes ·/ }).click();

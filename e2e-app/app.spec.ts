@@ -43,7 +43,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
     const choose = page.getByRole('button', { name: 'Abrir proyecto local' });
     await choose.click();
     await expect(choose).toBeVisible();
-    await expect(page.getByTestId('sin-profesor')).toContainText('codex');
+    await expect(page.getByTestId('sin-profesor')).toContainText('Codex');
     // La ventana no tiene Node ni nada más que el puente.
     expect(await page.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe(
       'undefined',

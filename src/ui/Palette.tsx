@@ -176,11 +176,23 @@ export function Palette({
       launch('files');
       reset(String((event as CustomEvent).detail ?? ''));
     };
+    // Desde la ficha de la pizarra: la bandeja, con ese permiso a la vista.
+    const inbox = (event: Event) => {
+      launch('attention');
+      const id = String((event as CustomEvent).detail ?? '');
+      requestAnimationFrame(() => {
+        const ask = dialog()?.querySelector<HTMLElement>(`[data-ask="${id}"]`);
+        ask?.scrollIntoView({ block: 'nearest' });
+        ask?.querySelector('button')?.focus();
+      });
+    };
+    window.addEventListener('chalk:inbox', inbox);
     window.addEventListener('chalk:find', find);
     window.addEventListener('keydown', handle);
     return () => {
       window.removeEventListener('keydown', handle);
       window.removeEventListener('chalk:find', find);
+      window.removeEventListener('chalk:inbox', inbox);
     };
   });
   const rooms = c.classrooms.filter((x) => !x.current);
@@ -531,7 +543,7 @@ export function Palette({
         )}
         {items.slice(0, count).map((x, i) =>
           x.ask ? (
-            <div className="ask" key={x.ask.id}>
+            <div className="ask" key={x.ask.id} data-ask={x.ask.task.id}>
               <button onClick={() => choose(x)}>{x.label}</button>
               <PermissionBox task={x.ask.task} onAnswer={answer} />
             </div>

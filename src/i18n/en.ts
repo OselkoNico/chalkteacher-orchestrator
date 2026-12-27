@@ -29,8 +29,6 @@ export const en: Strings = {
   unified: 'Unified',
   loadFailed: 'Could not load. Retry',
   openLocal: 'Open local project',
-  missingCli: 'Install the CLI and restart',
-  signedOutCli: (command: string) => `signed out: run "${command}" in your terminal`,
   commands: 'Find actions, tasks and classrooms',
   searchFile: 'Find file',
   generalSettings: 'General',
@@ -241,6 +239,28 @@ export const en: Strings = {
     language: 'Language you dictate in',
     languages: { auto: 'Detect automatically', es: 'Spanish', en: 'English' },
     failed: (why: string) => `Something failed: ${why}`,
+  },
+
+  welcome: {
+    label: 'Getting started',
+    title: 'Set up your classroom in three steps',
+    lead: 'Choose a project, hire its teacher and tell them what you want to do.',
+    done: 'Done',
+    checkClis: 'Check your AIs',
+    checking: 'checking…',
+    ready: 'ready',
+    installed: 'installed',
+    signedOut: 'signed out: run in your terminal',
+    missing: 'not installed',
+    oneIsEnough: 'Either one is enough to start.',
+    needOne:
+      "You need at least one, installed and signed in. If you just installed it and it doesn't show up, restart the app.",
+    checkAgain: 'Check again',
+    pickProject: 'Choose a project',
+    pickProjectNote: 'A folder on your Mac that uses Git, or a GitHub repository.',
+    yourRooms: 'Or go back to one of your classrooms',
+    hire: 'Hire its teacher',
+    hireNote: 'Once you choose the project, you pick which animal teaches it and which AI it uses.',
   },
 
   greeting: {
@@ -528,6 +548,7 @@ export const en: Strings = {
 
   permission: {
     asking: 'Asks for permission',
+    answer: 'Answer →',
     approved: 'Permission approved',
     use: (tool: string) => `Use ${tool}`,
     what: 'What for:',

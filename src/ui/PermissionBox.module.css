@@ -101,3 +101,17 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* En la ficha de la pizarra: una línea a tiza y su botón. */
+.brief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 14px;
+  color: var(--tiza-rosa);
+}
+
+.brief span {
+  overflow-wrap: anywhere;
+}

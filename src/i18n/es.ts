@@ -32,8 +32,6 @@ export const es = {
   unified: 'Unificado',
   loadFailed: 'Error al cargar. Reintentar',
   openLocal: 'Abrir proyecto local',
-  missingCli: 'Instala el CLI y reinicia',
-  signedOutCli: (command: string) => `sin sesión: ejecuta «${command}» en tu terminal`,
   commands: 'Buscar acciones, tareas y aulas',
   searchFile: 'Buscar archivo',
   generalSettings: 'General',
@@ -248,6 +246,28 @@ export const es = {
     language: 'Idioma de lo que dictas',
     languages: { auto: 'Detectar solo', es: 'Español', en: 'Inglés' },
     failed: (why: string) => `Algo falló: ${why}`,
+  },
+
+  welcome: {
+    label: 'Primeros pasos',
+    title: 'Prepara tu clase en tres pasos',
+    lead: 'Eliges un proyecto, contratas a su profesor y le cuentas qué quieres hacer.',
+    done: 'Hecho',
+    checkClis: 'Comprueba tus IA',
+    checking: 'comprobando…',
+    ready: 'lista',
+    installed: 'instalada',
+    signedOut: 'sin sesión: ejecuta en tu terminal',
+    missing: 'no instalada',
+    oneIsEnough: 'Con una de las dos ya puedes empezar.',
+    needOne:
+      'Necesitas al menos una, instalada y con la sesión iniciada. Si acabas de instalarla y no sale, reinicia la app.',
+    checkAgain: 'Comprobar de nuevo',
+    pickProject: 'Elige un proyecto',
+    pickProjectNote: 'Una carpeta de tu Mac con Git, o un repositorio de GitHub.',
+    yourRooms: 'O vuelve a una de tus aulas',
+    hire: 'Contrata a su profesor',
+    hireNote: 'Al elegir el proyecto, escoges qué animal le da clase y con qué IA piensa.',
   },
 
   greeting: {
@@ -532,6 +552,7 @@ export const es = {
 
   permission: {
     asking: 'Pide permiso',
+    answer: 'Responder →',
     approved: 'Permiso aprobado',
     use: (tool: string) => `Usar ${tool}`,
     what: 'Para qué:',

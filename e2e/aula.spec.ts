@@ -45,7 +45,36 @@ test.describe('aula', () => {
     await expect(page.getByTestId('sin-profesor')).toContainText('Elige un proyecto');
     await expect(page.getByLabel('Mensaje para el profesor')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Abrir proyecto local' })).toBeVisible();
-    await expect(page.getByTestId('sin-profesor')).toContainText('codex');
+    // Tres pasos: con un CLI listo, toca elegir proyecto.
+    await expect(page.getByTestId('bienvenida-codex')).toContainText('lista');
+    await expect(page.getByTestId('paso-1')).toHaveAttribute('data-state', 'hecho');
+    await expect(page.getByTestId('paso-2')).toHaveAttribute('data-state', 'ahora');
+    await expect(page.getByTestId('paso-3')).toHaveAttribute('data-state', 'luego');
+  });
+
+  test('en la bienvenida, un CLI sin sesión dice cómo iniciarla', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('repo', 'ninguno');
+      localStorage.setItem('sin-sesion', 'codex');
+    });
+    await mockBridge(page);
+    await page.goto('/');
+    const codex = page.getByTestId('bienvenida-codex');
+    await expect(codex).toContainText('codex login');
+    // Con el otro basta: el primer paso sigue hecho.
+    await expect(page.getByTestId('paso-1')).toHaveAttribute('data-state', 'hecho');
+    await page.evaluate(() => localStorage.removeItem('sin-sesion'));
+    await page.getByRole('button', { name: 'Comprobar de nuevo' }).click();
+    await expect(codex).toContainText('lista');
+  });
+
+  test('al contratar al primer profesor se ve que es el último paso', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('profe', 'ninguno'));
+    await mockBridge(page);
+    await page.goto('/');
+    await expect(page.getByTestId('pasos').locator('[aria-current=step]')).toContainText(
+      'Contrata a su profesor',
+    );
   });
 
   test('al pulsar un alumno se ve con qué CLI trabaja, en solo lectura', async ({ page }) => {

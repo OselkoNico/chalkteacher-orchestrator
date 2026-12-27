@@ -33,6 +33,18 @@
   background: var(--superficie);
 }
 
+/* Un permiso: una línea y su botón; se responde entero en Revisar. */
+.brief {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brief .actions {
+  flex: none;
+}
+
 .row + .row,
 .rowFolded + .row,
 .row + .rowFolded {

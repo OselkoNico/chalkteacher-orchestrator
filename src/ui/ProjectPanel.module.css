@@ -329,6 +329,12 @@
   margin-bottom: 10px;
 }
 
+.asking[data-resaltada] {
+  border-radius: var(--radio);
+  outline: 2px solid var(--tiza-amarilla);
+  outline-offset: 4px;
+}
+
 .asking-head {
   margin: 0;
   font-size: 12.5px;

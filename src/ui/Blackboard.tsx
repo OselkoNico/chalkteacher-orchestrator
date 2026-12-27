@@ -8,7 +8,7 @@ import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '..
 import type { Classroom } from '../useClassroom';
 import { agentLabel, formatTokens, signedOutClis, taskEffort } from '../core/live';
 import { InterruptedBox } from './InterruptedBox';
-import { PermissionBox } from './PermissionBox';
+import { PermissionLine } from './PermissionBox';
 import { waitLabel } from '../core/teacherBrain';
 import styles from './Blackboard.module.css';
 import { t } from '../i18n';
@@ -31,6 +31,11 @@ const timeFormat = new Intl.DateTimeFormat(t.locale, {
 
 /** Las columnas de cada IA. Ideas y Programadas van aparte, debajo, para que las fichas respiren. */
 const BOARD_STATUSES = TASK_STATUSES.filter((s) => s !== 'idea' && s !== 'programada');
+
+/** En la pizarra no hay panel: el permiso se responde en «Pendientes», sin salir de ella. */
+function openInbox(taskId: string) {
+  window.dispatchEvent(new CustomEvent('chalk:inbox', { detail: taskId }));
+}
 
 /** La pizarra: una sección por IA con lo que está en curso, y debajo el baúl de ideas y las programadas. */
 export function Blackboard({
@@ -459,7 +464,7 @@ function TaskCard({
           compact
         />
       ) : task.permission?.state === 'pendiente' ? (
-        <PermissionBox task={task} onAnswer={classroom.answerPermission} compact />
+        <PermissionLine task={task} onOpen={openInbox} />
       ) : (
         <>
           {task.waitingReason && (

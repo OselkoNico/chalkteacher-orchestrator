@@ -129,23 +129,29 @@ test('un alumno real se para a pedir permiso; al aprobar sigue su misma sesión'
   await mockBridge(page);
   await loginTask(page);
 
-  // La petición sale en el panel, en su sesión, en su ficha y como tarjeta en el chat del profesor.
+  // La petición sale entera en el panel y en su sesión; en el chat del profesor, en una línea.
   const panel = page.getByTestId('panel-permisos');
   await expect(panel).toContainText('npm install zod');
   await expect(page.getByTestId('pupitres').locator('[data-phase=permiso]')).toBeVisible();
   const card = page.getByTestId('chat').getByTestId('aviso-T1');
   await expect(card).toContainText('pide permiso');
-  await expect(card).toContainText('npm install zod');
+  await expect(card).not.toContainText('npm install zod');
+  await expect(card.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Pupitre 2: Capibara' }).click();
   await expect(page.getByTestId('transcripcion')).toContainText('Pide permisoUsar Bash');
   await expect(page.getByTestId('pupitres')).toContainText('Esperando');
   // Desde la sesión del alumno, el profesor avisa de que tiene algo pendiente.
   await expect(page.getByTestId('avisos-profesor')).toHaveText('1');
 
-  // Se responde desde la tarjeta del chat, con los mismos botones que en Revisar.
+  // La línea del chat lleva al permiso en Revisar, aunque el panel esté escondido o en otra pestaña.
   await page.getByRole('button', { name: /Profesor Búho/ }).click();
-  await expect(card.getByRole('button', { name: 'Otra instrucción' })).toBeVisible();
-  await card.getByRole('button', { name: 'Aprobar' }).click();
+  await page.getByRole('tab', { name: 'Proyecto' }).click();
+  await page.getByRole('button', { name: 'Ocultar proyecto' }).click();
+  await expect(panel).toBeHidden();
+  await card.getByRole('button', { name: 'Responder →' }).click();
+  await expect(panel.locator('[data-permiso=T1]')).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Otra instrucción' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Aprobar' }).click();
   await expect
     .poll(async () =>
       page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length),
@@ -797,8 +803,10 @@ test('puerta de decisión: propone su plan, lo ves en el chat y al seguir lo hac
 
   const card = page.getByTestId('chat').getByTestId('aviso-T1');
   await expect(card).toContainText('propone su plan');
-  await expect(card).toContainText('Escuchar Enter en el formulario de login');
-  await card.getByRole('button', { name: 'Seguir' }).click();
+  await card.getByRole('button', { name: 'Responder →' }).click();
+  const plan = page.getByTestId('puerta-T1');
+  await expect(plan).toContainText('Escuchar Enter en el formulario de login');
+  await plan.getByRole('button', { name: 'Seguir' }).click();
   await expect.poll(async () => (await calls()).length).toBe(2);
   expect((await calls())[1]).toMatchObject({
     taskId: 'T1',

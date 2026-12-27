@@ -1,5 +1,5 @@
 import { useCallback, useRef, useEffect, useState, type CSSProperties } from 'react';
-import { GithubPicker } from './ui/GithubPicker';
+import { Welcome, WelcomeSteps } from './ui/Welcome';
 import { Trash } from './ui/Trash';
 import { Avatar } from './ui/Avatar';
 import styles from './App.module.css';
@@ -22,7 +22,7 @@ import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
 import { desktopBridge } from './desktop';
-import { agentLabel, lastModel, SIGN_IN_COMMAND, signedOutClis, taskEffort } from './core/live';
+import { agentLabel, lastModel, signedOutClis, taskEffort } from './core/live';
 import {
   fichaPlan,
   fichaWho,
@@ -69,7 +69,6 @@ function Classroom() {
   const classroom = useClassroom();
   const { state } = classroom;
   useEffect(() => applyAppearance(classroom.real.repo ?? ''), [classroom.real.repo]);
-  const [cloning, setCloning] = useState(false);
   const review = {
     opinion: classroom.secondOpinion,
     addComment: classroom.addReviewComment,
@@ -137,6 +136,12 @@ function Classroom() {
     if (!reviewing && document.activeElement instanceof HTMLElement)
       returnFocus.current = document.activeElement;
     setExpanded(taskId);
+    setFocus({ taskId, at: Date.now() });
+  }
+  /** Un permiso se responde entero en Revisar: desde el chat se llega con un clic. */
+  function showPermission(taskId: string) {
+    setExpanded(null);
+    setShowPanel(true);
     setFocus({ taskId, at: Date.now() });
   }
   const { widths: preferred, resize } = useColumnWidths();
@@ -535,37 +540,19 @@ function Classroom() {
 
             <div className={styles.paneBody}>
               {!classroom.real.repo && !school && !settings && current === 'profesor' ? (
-                <section className={styles.welcome} data-testid="sin-profesor">
-                  <Avatar animal="buho" size={76} />
-                  <h2>
-                    {teacherTitle(null)} · {s.chooseProject}
-                  </h2>
-                  <button onClick={() => void classroom.transferTeacher()}>{t.openLocal}</button>
-                  {cloning ? (
-                    <GithubPicker
-                      onClone={classroom.cloneProject}
-                      onClose={() => setCloning(false)}
-                    />
-                  ) : (
-                    <button onClick={() => setCloning(true)}>{t.agentList.clone}</button>
-                  )}
-                  {(['claude', 'codex'] as const).map((id) => (
-                    <p key={id}>
-                      {id} · {classroom.real.clis?.[id].version ?? t.missingCli}
-                      {signedOut.includes(id) && ` · ${t.signedOutCli(SIGN_IN_COMMAND[id])}`}
-                    </p>
-                  ))}
-                  {classroom.classrooms
-                    .filter((x) => !x.current)
-                    .map((x) => (
-                      <button key={x.path} onClick={() => void classroom.openClassroom(x.path)}>
-                        {x.path}
-                      </button>
-                    ))}
-                  {classroom.real.repoError && <p role="alert">{classroom.real.repoError}</p>}
-                </section>
+                <Welcome
+                  clis={classroom.real.clis}
+                  known={classroom.real.clisKnown}
+                  onRefresh={classroom.real.refreshClis}
+                  onOpenLocal={() => void classroom.transferTeacher()}
+                  onClone={classroom.cloneProject}
+                  rooms={classroom.classrooms.filter((x) => !x.current)}
+                  onOpenRoom={(path) => void classroom.openClassroom(path)}
+                  error={classroom.real.repoError}
+                />
               ) : settings ? (
                 <TeacherSettings
+                  steps={teacher.mustHire && <WelcomeSteps clis={classroom.real.clis} />}
                   key={hiringNew ? 'contratar' : (teacher.config?.animal ?? 'nuevo')}
                   teacher={teacher}
                   hireable={hireableAnimals(
@@ -659,7 +646,7 @@ function Classroom() {
                       onSend={classroom.sendToTeacher}
                       notices={{
                         state,
-                        onAnswerPermission: classroom.answerPermission,
+                        onShowPermission: showPermission,
                         onReview: openReview,
                         onRetry: classroom.activateIdea,
                         onDiscard: classroom.discard,
