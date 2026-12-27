@@ -11,7 +11,7 @@
 
 - **Answer permissions from the Inbox.** Approve, deny or give another instruction to any student in the open classroom without leaving the list. Requests from other classrooms still take you there.
 - **Full review opens with the diff.** The changes load on their own, with the files on the left, and the buttons to approve, request changes or discard stay in view.
-- **Draft PRs that explain themselves.** The description now has the student's summary and the tests they ran, with their results, instead of just the task number. You see the text before the PR is opened.
+- **Draft PRs that explain themselves.** The description now has the student's summary and the tests they ran, with their results, instead of just the task number. You see how it starts before the PR is opened.
 - **Desktop alerts that tell you something.** They say what happened and in which task, and permission requests and deliveries now alert you by default. If you had turned one off, it stays off; you can change them in Settings.
 
 ### Fixes
