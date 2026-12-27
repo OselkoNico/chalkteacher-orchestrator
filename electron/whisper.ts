@@ -1,10 +1,9 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
+import { findCommand, run } from './command';
 import {
   cleanTranscript,
   DictationSettingsSchema,
@@ -31,20 +30,16 @@ import { texts } from './language';
  * whisper-cli en tu Mac: el audio no sale del ordenador.
  */
 
-const run = promisify(execFile);
-
 /** Dónde lo instala Homebrew, por si el PATH de la app no lo tiene. */
 const KNOWN_PATHS = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
 
-async function which(command: string): Promise<string | null> {
-  try {
-    const { stdout } = await run('which', [command], { timeout: 5000 });
-    const found = stdout.trim();
-    if (found) return found;
-  } catch {
-    // No está en el PATH: se mira en las carpetas de Homebrew.
-  }
-  return KNOWN_PATHS.map((dir) => join(dir, command)).find((path) => existsSync(path)) ?? null;
+function which(command: string): string | null {
+  // Si no está en el PATH, se mira en las carpetas de Homebrew.
+  return (
+    findCommand(command) ??
+    KNOWN_PATHS.map((dir) => join(dir, command)).find((path) => existsSync(path)) ??
+    null
+  );
 }
 
 /**
@@ -133,7 +128,8 @@ export function createWhisper({ dataDir, getSetting, setSetting, notify }: Optio
   const modelPath = (id: WhisperModelId) => join(modelsDir, whisperModel(id).file);
 
   async function status(): Promise<DictationStatus> {
-    const [whisperCli, brew] = await Promise.all([which('whisper-cli'), which('brew')]);
+    const whisperCli = which('whisper-cli');
+    const brew = which('brew');
     const current = settings();
     const downloaded = WHISPER_MODELS.filter((model) => existsSync(modelPath(model.id))).map(
       (model) => model.id,
@@ -206,7 +202,7 @@ export function createWhisper({ dataDir, getSetting, setSetting, notify }: Optio
     /** `brew install whisper-cpp`, el mismo camino que usarías tú en la terminal. */
     async install(): Promise<DictationStatus> {
       if (installing) return status();
-      const brew = await which('brew');
+      const brew = which('brew');
       if (!brew) {
         error = texts().whisper.noBrew;
         return status();
@@ -236,7 +232,7 @@ export function createWhisper({ dataDir, getSetting, setSetting, notify }: Optio
         return { ok: false, reason: 'audio', detail: null };
       }
       const current = settings();
-      const cli = await which('whisper-cli');
+      const cli = which('whisper-cli');
       if (!cli) return { ok: false, reason: 'cli', detail: null };
       const model = modelPath(current.model);
       if (!existsSync(model)) return { ok: false, reason: 'model', detail: null };

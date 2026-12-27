@@ -1,15 +1,13 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { run } from './command';
 import type { OpenPort } from '../src/core/system';
+import { winListeners } from './winPorts';
 import { procListeners, procParents } from './procPorts';
 
 /**
  * Los puertos que escuchan los programas de los alumnos y de tu terminal. Se
- * pregunta al sistema (lsof y ps, o /proc en Linux; sin red ni modelos) y cada puerto se
+ * pregunta al sistema (lsof y ps; /proc en Linux; netstat y PowerShell en Windows; sin red ni modelos) y cada puerto se
  * atribuye a quien lo abrió subiendo por los procesos padre.
  */
-
-const run = promisify(execFile);
 
 export interface Listener {
   pid: number;
@@ -72,7 +70,11 @@ export function ownerOf<T>(
  * de alumno (con su tarea) y de tu terminal (con null).
  */
 export async function openPorts(roots: ReadonlyMap<number, string | null>): Promise<OpenPort[]> {
-  if (process.platform === 'win32' || roots.size === 0) return [];
+  if (roots.size === 0) return [];
+  if (process.platform === 'win32') {
+    const found = await winListeners([...roots.keys()]).catch(() => null);
+    return found ? attribute(found.listeners, found.parents, roots) : [];
+  }
   let listeners: Listener[];
   let parents: Map<number, number>;
   if (process.platform === 'linux') {

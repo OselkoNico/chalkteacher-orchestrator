@@ -1,8 +1,7 @@
 import { constants } from 'node:fs';
 import { open, readdir } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from './command';
 import { MAX_SKILLS, parseSkill, SKILL_DIRS, uniqueSkills, type Skill } from '../src/core/skills';
 
 /** Solo hace falta la cabecera: nunca se lee el SKILL.md entero aquí. */
@@ -39,7 +38,7 @@ export async function findSkills(repo: string): Promise<Skill[]> {
 /** Los SKILL.md que git ya tiene en un commit (en la rama actual). */
 async function trackedSkills(repo: string): Promise<Set<string>> {
   try {
-    const { stdout } = await promisify(execFile)(
+    const { stdout } = await run(
       'git',
       ['-C', repo, 'ls-tree', '-r', '--name-only', 'HEAD', '--', ...SKILL_DIRS],
       { timeout: 10_000, maxBuffer: 1024 * 1024 },

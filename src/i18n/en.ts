@@ -337,6 +337,8 @@ export const en: Strings = {
     signedOut: (cli: string) => `${cli} signed out`,
     signedOutHint: 'Click to see how to sign in.',
     noSandbox: 'Claude has no sandbox',
+    noStudents: 'No students on Windows',
+    noStudentsHint: "Students don't work on Windows yet. Click to learn more.",
     noSandboxHint: "Claude students can't work. Click to see how to fix it.",
   },
 
@@ -873,6 +875,8 @@ export const en: Strings = {
         'Claude students work in a sandbox that needs the programs bubblewrap and socat here. On Debian or Ubuntu:',
       blocked:
         "The Claude students' sandbox is installed, but your system won't let it start (on Ubuntu it's usually AppArmor). How to allow it:",
+      windows:
+        "Students don't work on Windows yet: their blacklist still has to learn Windows paths and commands. The teacher, the board, files and the terminal do work.",
     },
     sandboxAfter:
       "I check again when you come back to this window. Until then, Claude students can't start tasks; the others can.",
@@ -1596,6 +1600,8 @@ export const en: Strings = {
           "The Claude students' sandbox is missing: install bubblewrap and socat, then resume the task. It's in Settings › Installed CLIs.",
         blocked:
           "Your system won't let the Claude students' sandbox start. Settings › Installed CLIs says how to allow it; then resume the task.",
+        windows:
+          "Students don't work on Windows yet. The teacher, the board, files and the terminal do.",
       },
     },
   },

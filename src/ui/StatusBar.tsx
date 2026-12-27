@@ -1,5 +1,5 @@
 import { boardStatus } from '../core/engine';
-import type { RealProvider } from '../core/live';
+import type { RealProvider, sandboxProblem } from '../core/live';
 import type { ClassroomState, TaskStatus } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { LimitChips } from './Limits';
@@ -16,7 +16,7 @@ export function StatusBar({
   paused,
   limits,
   signedOut = [],
-  noSandbox = false,
+  sandbox = null,
   onSignedOut,
 }: {
   state: ClassroomState;
@@ -25,8 +25,8 @@ export function StatusBar({
   limits?: LimitsView;
   /** Los CLI instalados que no tienen la sesión iniciada. */
   signedOut?: RealProvider[];
-  /** Los alumnos Claude no pueden trabajar: a su sandbox le falta algo. */
-  noSandbox?: boolean;
+  /** Por qué no pueden trabajar los alumnos Claude (en Windows, ninguno). */
+  sandbox?: ReturnType<typeof sandboxProblem>;
   /** Al pulsar ese aviso: cómo iniciar sesión, en los ajustes. */
   onSignedOut?: () => void;
 }) {
@@ -53,15 +53,15 @@ export function StatusBar({
           {s.signedOut(state.providers.find((p) => p.id === id)?.name ?? id)}
         </button>
       ))}
-      {noSandbox && (
+      {sandbox && (
         <button
           type="button"
           className={styles.signedOut}
-          title={s.noSandboxHint}
+          title={sandbox === 'windows' ? s.noStudentsHint : s.noSandboxHint}
           onClick={onSignedOut}
           data-testid="sin-sandbox"
         >
-          {s.noSandbox}
+          {sandbox === 'windows' ? s.noStudents : s.noSandbox}
         </button>
       )}
       <span className={styles.right}>{s.students(state.agents.length)}</span>

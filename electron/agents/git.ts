@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from '../command';
 import type { FileChange } from '../../src/core/types';
 import type { Snapshot } from '../../src/core/review';
 import { texts } from '../language';
@@ -12,8 +11,6 @@ import { texts } from '../language';
  * copia del repositorio en otra carpeta, con su rama), así dos alumnos nunca
  * pisan los archivos del otro ni tu copia de trabajo.
  */
-
-const run = promisify(execFile);
 
 /**
  * Sin ganchos nunca: un repositorio puede guardarlos en una carpeta que los

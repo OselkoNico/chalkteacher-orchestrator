@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from './command';
 import {
   isSafeRelativePath,
   MAX_EDITABLE_BYTES,
@@ -24,8 +23,6 @@ import { texts } from './language';
  * 5. Se guarda solo si el contenido en disco es el mismo que se leyó (huella sha256),
  *    para no pisar lo que haya escrito un alumno o tu editor mientras tanto.
  */
-
-const run = promisify(execFile);
 
 export function fingerprint(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');

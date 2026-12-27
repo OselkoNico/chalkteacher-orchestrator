@@ -36,7 +36,7 @@ describe('puertos abiertos', () => {
     expect(ownerOf(12345, parents, roots)).toBeUndefined();
   });
 
-  it.skipIf(process.platform === 'win32')('encuentra de verdad un servidor de la app', async () => {
+  it('encuentra de verdad un servidor de la app', async () => {
     const server = createServer();
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();

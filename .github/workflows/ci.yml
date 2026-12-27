@@ -67,3 +67,19 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # The packaged desktop app, its installer, and a silent install of it.
+      - run: npm run test:app
+      - run: node scripts/make-installer.mjs
+      - name: Install it and open it
+        shell: pwsh
+        run: |
+          $setup = Get-Item out/make/Chalkteacher-*-Setup.exe
+          Start-Process $setup.FullName -ArgumentList '--silent' -Wait
+          $exe = "$env:LOCALAPPDATA\Chalkteacher\Chalkteacher.exe"
+          if (-not (Test-Path $exe)) { throw "$exe not found" }
+          $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Chalkteacher.lnk
+          if (-not $links) { throw 'No Start menu shortcut' }
+          Start-Process $exe
+          Start-Sleep 10
+          if (-not (Test-Path "$env:APPDATA\Chalkteacher\chalkteacher.db")) { throw 'The installed app did not start' }
+          Get-Process Chalkteacher | Stop-Process -Force
