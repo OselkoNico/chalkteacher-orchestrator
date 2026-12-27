@@ -3,6 +3,7 @@ import { hasChanges, type FileReadResult } from '../core/files';
 import type { RealAgents } from '../useRealAgents';
 import styles from './FileView.module.css';
 import { t } from '../i18n';
+import { shortcut } from './platform';
 
 const s = t.fileView;
 
@@ -192,7 +193,7 @@ export function FileView({
               className={styles.primary}
               disabled={!dirty || saving}
               onClick={() => void save()}
-              title={s.saveHint}
+              title={`${s.saveHint} (${shortcut('s')})`}
             >
               {saving ? s.saving : s.save}
             </button>

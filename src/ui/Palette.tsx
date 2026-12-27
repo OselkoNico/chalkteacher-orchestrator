@@ -5,6 +5,7 @@ import { completionPeriod, periodRows } from '../core/coordination';
 import { desktopBridge } from '../desktop';
 import type { Classroom } from '../useClassroom';
 import { t } from '../i18n';
+import { shortcut } from './platform';
 import { activeNotices } from '../core/notices';
 import { activityWarning, taskPhase } from '../core/delivery';
 import { taskDoer } from '../core/engine';
@@ -398,7 +399,7 @@ export function Palette({
   return (
     <>
       <button title={t.commands} onClick={registry.find((x) => x.key === 'k')?.run}>
-        ⌘ {keys['k']?.toUpperCase()}
+        {shortcut(keys['k'] ?? 'k')}
       </button>
       <button
         title={t.inboxHelp}
@@ -561,7 +562,7 @@ export function Palette({
             </div>
           ) : (
             <button key={i} onClick={() => choose(x)}>
-              {x.key && <kbd>⌘ {keys[x.key]?.toUpperCase()} · </kbd>}
+              {x.key && <kbd>{shortcut(keys[x.key] ?? x.key)} · </kbd>}
               {x.label}
             </button>
           ),

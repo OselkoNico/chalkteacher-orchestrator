@@ -202,12 +202,12 @@ export const es = {
       'Dictar con la voz (el dictado de macOS, en tu Mac). Si no arranca, actívalo en Ajustes del Sistema › Teclado › Dictado.',
     dictateWhisper: 'Dictar con Whisper',
     dictateWhisperHint:
-      'Graba tu voz y la transcribe Whisper en tu Mac. Vuelve a pulsar para terminar; Esc para descartar.',
+      'Graba tu voz y la transcribe Whisper en tu ordenador. Vuelve a pulsar para terminar; Esc para descartar.',
     stopDictation: 'Terminar y transcribir',
     stopDictationHint: 'Terminar de grabar y transcribir (Esc descarta la grabación)',
     recording: (time: string) =>
       `Grabando ${time} · pulsa el micro para terminar, Esc para descartar`,
-    transcribing: (time: string) => `Transcribiendo en tu Mac… ${time}`,
+    transcribing: (time: string) => `Transcribiendo en tu ordenador… ${time}`,
     micDenied:
       'Sin permiso para el micro. Dáselo a Chalkteacher en Ajustes del Sistema › Privacidad y seguridad › Micrófono.',
     heardNothing: 'No he oído nada. Prueba otra vez, un poco más cerca del micro.',
@@ -221,7 +221,7 @@ export const es = {
 
   dictation: {
     title: 'Dictado',
-    note: 'Lo que usa el botón del micro al escribir al profesor o a un alumno. Whisper local graba tu voz y la transcribe en tu Mac: no sale del ordenador, no gasta tokens y la grabación se borra en cuanto hay texto.',
+    note: 'Lo que usa el botón del micro al escribir al profesor o a un alumno. Whisper local graba tu voz y la transcribe en tu ordenador: no sale de él, no gasta tokens y la grabación se borra en cuanto hay texto.',
     whisper: 'Whisper local (recomendado)',
     whisperNote: 'Graba y transcribe dentro de la app con whisper.cpp.',
     whisperNotReady:
@@ -235,7 +235,7 @@ export const es = {
     installManual: 'Instala Homebrew (brew.sh) y vuelve, o ejecuta «brew install whisper-cpp».',
     stepModel: 'Bajar un modelo (una sola vez)',
     modelHint: {
-      'large-v3-turbo-q5_0': 'el mejor para tu Mac',
+      'large-v3-turbo-q5_0': 'el mejor para tu ordenador',
       small: 'buena calidad, algo más lento',
       base: 'el más ligero, menos preciso',
     },
@@ -264,7 +264,7 @@ export const es = {
       'Necesitas al menos una, instalada y con la sesión iniciada. Si acabas de instalarla y no sale, reinicia la app.',
     checkAgain: 'Comprobar de nuevo',
     pickProject: 'Elige un proyecto',
-    pickProjectNote: 'Una carpeta de tu Mac con Git, o un repositorio de GitHub.',
+    pickProjectNote: 'Una carpeta de tu ordenador con Git, o un repositorio de GitHub.',
     yourRooms: 'O vuelve a una de tus aulas',
     hire: 'Contrata a su profesor',
     hireNote: 'Al elegir el proyecto, escoges qué animal le da clase y con qué IA piensa.',
@@ -329,9 +329,9 @@ export const es = {
     awakeOn: 'Despierto',
     awakeOff: 'Café',
     awakeOnHint:
-      'El Mac y la pantalla se mantienen encendidos hasta que vuelvas a pulsar. Pulsa para dejarlo dormir.',
+      'El ordenador y la pantalla se mantienen encendidos hasta que vuelvas a pulsar. Pulsa para dejarlo dormir.',
     awakeOffHint:
-      'Pulsa para que el Mac y la pantalla no se apaguen: puedes dejar el ordenador y seguir desde el móvil.',
+      'Pulsa para que el ordenador y la pantalla no se apaguen: puedes irte y seguir desde el móvil.',
     working: (n: number) => `${n} en marcha`,
     toReview: (n: number) => `${n} para revisar`,
     waiting: (n: number) => `${n} esperando`,
@@ -595,7 +595,7 @@ export const es = {
     edit: 'Editar',
     changesHint: 'Lo cambiado respecto al último commit',
     changes: 'Cambios',
-    saveHint: 'Guardar (⌘S)',
+    saveHint: 'Guardar',
     saving: 'Guardando…',
     save: 'Guardar',
     openInEditor: 'Abrir en tu editor de código',
@@ -1508,7 +1508,7 @@ export const es = {
         `Borrar la rama local ${branch} de ${id} «${title}».\nYa está integrada; la de GitHub no se toca.`,
       project: 'Proyecto',
       remote: 'Remoto',
-      localOnly: 'Solo en este Mac, sin tocar GitHub.',
+      localOnly: 'Solo en este ordenador, sin tocar GitHub.',
       delivery: 'Entrega',
       target: 'Destino',
       hooksSkipped: (dir: string) =>

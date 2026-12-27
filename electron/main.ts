@@ -120,14 +120,19 @@ let browser: BuiltInBrowser | null = null;
 /** Turnos del profesor en marcha: no se le cambia el CLI a mitad de turno. */
 let teacherTurns = 0;
 
+/** Los iconos: en branding/ al desarrollar; dentro de la app, ya instalada. */
+function iconPath(file: string): string {
+  const dir = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'branding');
+  return path.join(dir, file);
+}
+
 let updateDock = () => {};
 
 function setupDock(manager: AgentManager, studentGuard: Guard) {
   const dock = app.dock;
   if (!dock) return;
-  const dir = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'branding');
-  const awake = nativeImage.createFromPath(path.join(dir, 'icono.png'));
-  const asleep = nativeImage.createFromPath(path.join(dir, 'icono-dormido.png'));
+  const awake = nativeImage.createFromPath(iconPath('icono.png'));
+  const asleep = nativeImage.createFromPath(iconPath('icono-dormido.png'));
   if (awake.isEmpty() || asleep.isEmpty()) return;
   const indicate = createDockIndicator((active) => dock.setIcon(active ? awake : asleep));
   updateDock = () => indicate(teacherTurns, manager.runningTasks(), studentGuard.asking);
@@ -1146,6 +1151,9 @@ function createWindow(): void {
     title: 'Chalkteacher',
     backgroundColor: '#0b0f0d',
     show: false,
+    // Fuera del Mac, la ventana lleva su icono, y el menú de Electron sale solo con Alt.
+    ...(process.platform === 'darwin' ? {} : { icon: iconPath('icono.png') }),
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       sandbox: true,
@@ -1231,7 +1239,7 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 if (!app.requestSingleInstanceLock()) {
   // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
   console.log(
-    'Chalkteacher ya está abierta: uso esa ventana. Ciérrala con ⌘Q para arrancar de nuevo.',
+    'Chalkteacher ya está abierta: uso esa ventana. Ciérrala del todo para arrancar de nuevo.',
   );
   app.quit();
 } else {

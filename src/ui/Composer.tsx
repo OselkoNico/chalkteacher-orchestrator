@@ -5,11 +5,12 @@ import { desktopBridge } from '../desktop';
 import { insertDictation, MAX_RECORDING_SECONDS } from '../core/dictation';
 import { startRecording, type Recording } from '../recorder';
 import { useDictation } from '../useDictation';
+import { isMac } from './platform';
 import { matchingCommands, type SlashEntry } from '../core/slashCommands';
 
 /** Sin saber aún qué dictado hay: el de macOS, solo en la app de escritorio del Mac. */
 function macFallback(): boolean {
-  return desktopBridge() !== undefined && /Mac/.test(navigator.userAgent);
+  return desktopBridge() !== undefined && isMac();
 }
 
 type Phase = 'idle' | 'recording' | 'transcribing';
