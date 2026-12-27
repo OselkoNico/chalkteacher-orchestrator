@@ -337,6 +337,8 @@
 
 .approved {
   display: grid;
+  /* Sin el mínimo a 0, una línea larga de Git ensancha la tarjeta y corta los botones. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-bottom: 10px;
   padding: 10px 12px;

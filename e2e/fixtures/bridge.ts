@@ -12,6 +12,7 @@ import type { Page } from '@playwright/test';
  * - repo: «ninguno» (todavía no hay proyecto elegido).
  * - destino y espera: a dónde va la ficha del profesor y a qué tarea espera.
  * - diff: «largo», «cortado» o «falla» (lo que devuelve git al revisar).
+ * - falla-git: el error con el que falla «Publicar» en una entrega aprobada.
  * - yo: «si» (el profesor decide hacer la tarea él mismo).
  */
 export async function mockBridge(page: Page) {
@@ -399,6 +400,21 @@ export async function mockBridge(page: Page) {
             base: 'main',
           });
         return Promise.resolve({ ok: true, error: null });
+      },
+      // Los pasos tras aprobar; «falla-git» en localStorage hace que publicar falle.
+      integrate: (_repo: string, taskId: string, _commit: string, operation: string) => {
+        calls.push({ integrate: taskId, operation });
+        if (operation === 'push' && localStorage.getItem('falla-git'))
+          return Promise.reject(new Error(localStorage.getItem('falla-git') ?? ''));
+        return Promise.resolve({
+          status: 'pending',
+          text:
+            operation === 'pr'
+              ? 'https://github.com/OselkoNico/chalkteacher-orchestrator/pull/123'
+              : operation === 'inspect'
+                ? '✓\n src/login.ts      | 11 ++++++++---\n src/login.test.ts |  4 ++++\n 2 files changed, 12 insertions(+), 3 deletions(-)'
+                : '✓ ' + operation,
+        });
       },
       // El profesor real de mentira: a la primera ya tiene la ficha lista.
       getTeacherConfig: () =>

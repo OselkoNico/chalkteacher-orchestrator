@@ -79,7 +79,7 @@ export function Integration({ task, repo }: { task: Task; repo: string }) {
           {t.operations[i]}
         </button>
       ))}
-      <pre style={{ overflow: 'auto' }} role="status">
+      <pre style={{ overflow: 'auto', whiteSpace: 'pre-wrap' }} role="status">
         {result.text}
       </pre>
     </details>
