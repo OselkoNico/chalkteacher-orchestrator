@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { stringsFor, t, type Language } from '../i18n';
 import { describeCommand, judgeCommand } from './blacklist';
 
 /**
@@ -55,7 +56,10 @@ export function neverAllowed(command: string): string | null {
 }
 
 /** Busca la última petición de permiso del mensaje final y la quita del resumen. */
-export function extractPermission(summary: string | null): {
+export function extractPermission(
+  summary: string | null,
+  language?: Language,
+): {
   summary: string | null;
   request: PermissionRequest | null;
 } {
@@ -68,7 +72,7 @@ export function extractPermission(summary: string | null): {
         tool: 'Bash',
         command,
         reason: (match[2] ?? '').trim().slice(0, 300),
-        what: describeCommand(command).slice(0, 300),
+        what: describeCommand(command, {}, language).slice(0, 300),
       };
     }
   }
@@ -95,7 +99,10 @@ export const GATE_RULES = [
 ];
 
 /** Si el alumno se ha parado en la puerta del plan: quita la marca y devuelve la petición. */
-export function extractGate(summary: string | null): {
+export function extractGate(
+  summary: string | null,
+  language?: Language,
+): {
   summary: string | null;
   request: PermissionRequest | null;
 } {
@@ -103,13 +110,14 @@ export function extractGate(summary: string | null): {
     return { summary, request: null };
   }
   const clean = summary.replace(PLAN_MARKER, '').trim() || null;
+  const say = (language ? stringsFor(language) : t).asks;
   return {
     summary: clean,
     request: {
       tool: GATE_TOOL,
-      command: 'Seguir con el plan que propone',
-      reason: 'Ha propuesto su plan y espera a que decidas antes de tocar nada.',
-      what: 'Seguir con el plan que propone',
+      command: say.plan,
+      reason: say.planReason,
+      what: say.plan,
     },
   };
 }

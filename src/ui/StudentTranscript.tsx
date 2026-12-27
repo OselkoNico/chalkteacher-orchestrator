@@ -198,9 +198,9 @@ function RealSession({
                 ) : event.kind === 'herramienta' ? (
                   <li key={id} className={styles.tool} data-tool={event.tool}>
                     <span aria-hidden="true">{TOOL_ICONS[event.tool]}</span>
-                    <span className={styles.toolName}>{event.tool}</span>
+                    <span className={styles.toolName}>{t.live.tools[event.tool]}</span>
                     <code className={styles.target}>{event.target}</code>
-                    <span className={styles.detail}>{event.detail}</span>
+                    <span className={styles.detail}>{t.live.detail(event.detail)}</span>
                   </li>
                 ) : event.kind === 'resultado' ? (
                   <li key={id} className={styles.tool} data-tool="Terminal" data-ok={event.ok}>

@@ -1233,6 +1233,163 @@ export const en: Strings = {
       `${name}: ${model}, ${effort} effort`,
     latest: (family: string) => `${family} (latest)`,
   },
+  asks: {
+    run: (command) => `Run “${command}”`,
+    readOutside: (command) => `Read outside its folder: “${command}”`,
+    script: (name, reason) => `Run the “${name}” script from package.json, which ${reason}`,
+    runPackage: (name, program) => `Download and run the package “${name}” with ${program}`,
+    fetchPackages: (command) => `Download or update packages: “${command}”`,
+    install: (packages, program) => `Install ${packages} with ${program}`,
+    installAll: (program) => `Install the project's dependencies with ${program}`,
+    downloadFrom: (host) => `Download something from the internet (from ${host})`,
+    download: 'Download something from the internet',
+    server: 'Start a server that keeps listening on a port',
+    background: 'Leave a program running in the background',
+    deleteFolders: (folders) => `Delete whole folders: ${folders}`,
+    manyFiles: 'Delete or change many files at once',
+    github: 'Look something up on GitHub',
+    list: (items, more) => {
+      const shown = items.map((i) => `“${i}”`);
+      const rest = more > 0 ? ` and ${more} more` : '';
+      return shown.length <= 1
+        ? `${shown[0] ?? ''}${rest}`
+        : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}${rest}`;
+    },
+    readPage: (url) => `Read a web page (${url})`,
+    change: (path, reason) => `Change ${path}, although ${reason}`,
+    readFileOutside: (path) => `Read a file outside its folder: ${path}`,
+    useTool: (tool, target) => `Use the ${tool} tool (${target})`,
+    outsideSandbox: ', outside its sandbox: with internet and your permissions',
+    checkInstall: ' (check it: it may not be what your project asks for)',
+    plan: 'Go ahead with the proposed plan',
+    planReason: 'They proposed a plan and are waiting for you to decide before touching anything.',
+    budget: (tokens) => `Continue with another ${tokens} tokens`,
+    budgetReason: (spent, limit) =>
+      `They have spent ${spent} tokens and their budget per turn was ${limit}.`,
+    budgetWhat: "Keep working past the task's token budget",
+  },
+  rules: {
+    readFrom: (folder) => `Read files in ${folder}`,
+    host: (host) => `Read or download from ${host}`,
+    runPackages: (program) => `Download and run packages with ${program}`,
+    installNew: (program) => `Install new packages with ${program}`,
+    installKnown: (program) =>
+      `Install the dependencies the project already asks for with ${program}`,
+    git: (sub) => `Use “git ${sub}” (downloads from the network)`,
+    byLevel: (level) => `${level} level`,
+    byRule: (label) => `your rule “${label}”`,
+  },
+  live: {
+    tools: { Leer: 'Read', Editar: 'Edit', Terminal: 'Terminal', Buscar: 'Search', Otra: 'Other' },
+    detail: (detail) =>
+      detail
+        .replace(/^bien\b/, 'ok')
+        .replace(/^falló(?= |$)/, 'failed')
+        .replace('(lo ejecutó la app)', '(run by the app)'),
+    guardSilent: "The guard couldn't start listening.",
+    joined: 'starts from this approved work, which it depends on',
+    notJoined: (base) =>
+      `I couldn't bring in ${base} without conflicts: they start without it. Merge it yourself and retry if they need it.`,
+    noNotes: (reason) => `I couldn't leave their long-task notes: ${reason}`,
+    running: (command) => `Running what you approved: ${command}`,
+    overlap: (path, other) =>
+      `Changing ${path}, which also has unapproved changes from ${other}: check it when you merge.`,
+    stopped: (part, reason) =>
+      `Stopped by the blacklist: “${part}” (${reason}). Check their folder before retrying.`,
+    blocked: (part, reason) => `The blacklist denies “${part}”: ${reason}.`,
+    denied: (n) =>
+      `${n} ${n === 1 ? 'action that needed permission was' : 'actions that needed permission were'} denied.`,
+  },
+  log: {
+    skipsWait: (id) => `${id} starts even though its AI is at its limit or signed out.`,
+    automationToggled: (on, id, title) =>
+      `You ${on ? 'resume' : 'pause'} automation ${id} “${title}”.`,
+    automationDeleted: (id, title) => `You delete automation ${id} “${title}”. Its tasks stay.`,
+    level: (level) => `Student permissions: ${level} level.`,
+    ruleAdded: (label) => `New rule: “${label}” is no longer asked.`,
+    ruleRemoved: (label) => `You remove the rule “${label}”: it will be asked again.`,
+    errors: {
+      noAi: "That AI isn't in the classroom",
+      teacherAlone: "A teacher's task doesn't take a student",
+      teacherCli: 'The teacher only works with their own CLI',
+      noStudent: "That student doesn't exist",
+      otherAi: "That student doesn't belong to that AI",
+      noTask: (id) => `Task ${id} doesn't exist`,
+      title: 'The title needs at least 3 letters',
+      zone: 'Say which area of the project it touches',
+      path: 'Invalid file path',
+      schedule: 'A scheduled task needs a time or a task to wait for',
+      chooseAi: 'Choose which AI does it',
+      ideaAlone: "An idea without an AI doesn't take a student",
+      template: "the task card isn't valid",
+    },
+    taskRejected: (errors) => `Task rejected: ${errors}`,
+    forTeacher: 'to do it themselves',
+    forStudent: (name) => `for ${name}`,
+    forAi: (ai) => `in the ${ai} section`,
+    forNobody: 'with no AI yet',
+    taskWritten: (id, title, who, status) =>
+      `The teacher writes ${id} “${title}” ${who} (${status}).`,
+    needsAi: (id) => `${id} needs an AI to go to the blackboard.`,
+    ideaActivated: (id) => `The teacher activates the idea ${id}.`,
+    approved: (id) => `The teacher approves ${id}. Done.`,
+    waitOver: (done, id) => `Finished: ${done}. ${id} moves to the blackboard as ready.`,
+    timeCame: (id) => `It's time for ${id}: it moves to the blackboard as ready.`,
+    waits: (id, reason) => `${id} is waiting: ${reason}. Nobody wakes up.`,
+    canStart: (id) => `${id} can start now.`,
+    dependsOn: (ids) => `depends on ${ids}`,
+    zoneBusy: (zone, id) => `${id} is using the “${zone}” area`,
+    theStudent: 'The student',
+    takes: (name, id, branch) => `${name} takes ${id} on the branch ${branch}.`,
+    autoApproved: (what, id, why) => `Approved automatically: “${what}” in ${id} (${why}).`,
+    goesOn: ' Work continues.',
+    asks: (name, id, command) => `${name} asks for permission in ${id} for “${command}”.`,
+    askedForbidden: (name, command, id, reason) =>
+      `${name} asked for “${command}” in ${id}, which is never allowed: ${reason}.`,
+    askedLost: (name, command, id) =>
+      `${name} asked for “${command}” in ${id}, but their session can't be continued.`,
+    failedSilently: 'It failed without saying why.',
+    archived: (ids) => `You clear ${ids} from the blackboard.`,
+    instead: (what, id, other) => `Instead of “${what}”, you tell them in ${id}: ${other}`,
+    allowedLive: (command, id) => `You approve “${command}” in ${id}. Work continues.`,
+    deniedLive: (what, id) => `You deny “${what}” in ${id}. Work continues without it.`,
+    planApproved: (id) => `You approve the plan for ${id}. Now they do it.`,
+    allowed: (command, id) =>
+      `You approve “${command}” in ${id}. They pick up where they left off.`,
+    planStopped: 'You stopped it at the plan gate, with nothing changed.',
+    denied: (what) => `You denied: ${what}. Without that permission it isn't finished.`,
+    retried: (id, condition) => `You retry ${id} with a new condition: ${condition}`,
+    trashed: (id) => `Trash · ${id}`,
+    changesAsked: (id, name, said, comments) =>
+      `You ask ${name} for changes in ${id}: ${said || '—'}${comments > 0 ? ` (and ${comments} comment${comments === 1 ? '' : 's'} on the diff)` : ''}`,
+    wentBack: (id, n) => `You take ${id} back to checkpoint ${n}.`,
+    automationRejected: (reason) => `Automation rejected: ${reason}`,
+    automationsFull: (n) => `there are already ${n}`,
+    automationCreated: (id, title, when) =>
+      `The teacher creates automation ${id} “${title}”: ${when}.`,
+    automationSkipped: (id, previous) => `${id} skips this run: ${previous} is still open.`,
+    automationRan: (id, task) => `Automation ${id} adds ${task}.`,
+    nothingDone: 'It finished without changing any file or leaving a report.',
+    delivered: (name, id) => `${name} delivers ${id} with real changes. Waiting for your review.`,
+    reported: (name, id) => `${name} delivers ${id} with a report. Waiting for your review.`,
+    failed: (name, id, failure) =>
+      `${name} couldn't finish ${id}: ${failure} It goes back to ideas; activate it to retry.`,
+    oldReport: (id) => `${id} delivered a report. Waiting for your review.`,
+    interrupted: (id) =>
+      `${id} was cut off when the app closed. Its folder and session are still there: press “Resume” to pick up where it left off.`,
+    closedEarly: 'The app closed while it was working, before its CLI started the session.',
+    backToIdeas: (id) => `${id} was cut off when the app closed. It goes back to ideas.`,
+    resumed: (name, id) => `${name} resumes ${id} where they left off.`,
+    notResumed: "The app closed while it was working and you didn't resume it.",
+    status: (status) =>
+      ({ idea: 'idea', lista: 'ready', programada: 'scheduled' })[status] ?? status,
+  },
+  windowErrors: {
+    onlyDesktop: 'Only in the desktop app.',
+    badRead: "I didn't understand the reply when reading it.",
+    badWrite: "I didn't understand the reply when saving.",
+    notCommitted: "Couldn't commit it.",
+  },
   system: {
     cancel: 'Cancel',
     quit: {

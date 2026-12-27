@@ -276,7 +276,7 @@ export type ClassroomState = z.infer<typeof ClassroomStateSchema>;
  */
 export const NewTaskInputSchema = z
   .object({
-    title: z.string().trim().min(3, 'El título necesita al menos 3 letras').max(120),
+    title: z.string().trim().min(3, t.log.errors.title).max(120),
     description: z.string().trim().max(2000).optional(),
     /** Tus palabras literales al profesor (src/core/odd.ts). */
     request: z.string().trim().max(4000).nullable().optional(),
@@ -291,25 +291,25 @@ export const NewTaskInputSchema = z
     /** La hace el propio profesor: ningún alumno la coge. */
     teacher: TeacherDoerSchema.nullable().optional(),
     dependsOn: z.array(z.string()).max(10),
-    zone: z.string().trim().min(1, 'Indica la zona del proyecto').max(60),
+    zone: z.string().trim().min(1, t.log.errors.zone).max(60),
     files: z
-      .array(z.string().regex(/^[\w./-]{1,120}$/, 'Ruta de archivo no válida'))
+      .array(z.string().regex(/^[\w./-]{1,120}$/, t.log.errors.path))
       .max(20)
       .optional(),
     start: z.enum(['idea', 'ahora', 'programada']),
     scheduledAt: z.number().nullable(),
   })
   // Una programada pasa a la pizarra a su hora, al terminar las tareas a las que espera, o las dos.
-  .refine((t) => t.start !== 'programada' || t.scheduledAt !== null || t.dependsOn.length > 0, {
-    message: 'Una tarea programada necesita hora o una tarea a la que esperar',
+  .refine((x) => x.start !== 'programada' || x.scheduledAt !== null || x.dependsOn.length > 0, {
+    message: t.log.errors.schedule,
     path: ['scheduledAt'],
   })
   .refine((t) => t.start === 'idea' || t.providerId !== '', {
-    message: 'Elige con qué IA se hace',
+    message: t.log.errors.chooseAi,
     path: ['providerId'],
   })
   .refine((t) => t.providerId !== '' || t.assignedAgentId === null, {
-    message: 'Una idea sin IA no lleva alumno',
+    message: t.log.errors.ideaAlone,
     path: ['assignedAgentId'],
   });
 export type NewTaskInput = z.infer<typeof NewTaskInputSchema>;

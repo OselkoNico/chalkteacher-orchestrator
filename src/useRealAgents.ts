@@ -29,6 +29,7 @@ import {
   type LevelTable,
 } from './core/levels';
 import { desktopBridge } from './desktop';
+import { t } from './i18n';
 import {
   FileReadResultSchema,
   FileWriteResultSchema,
@@ -389,14 +390,14 @@ export function useRealAgents(
   /** Lee un archivo para la columna central; lo que vuelve se valida otra vez. */
   const readFile = useCallback(
     async (source: FileSource): Promise<FileReadResult> => {
-      if (!bridge) return { kind: 'no_editable', reason: 'Solo en la app de escritorio.' };
+      if (!bridge) return { kind: 'no_editable', reason: t.windowErrors.onlyDesktop };
       try {
         const parsed = FileReadResultSchema.safeParse(await bridge.readFile(source));
         return parsed.success
           ? parsed.data
           : {
               kind: 'no_editable',
-              reason: 'No he entendido la respuesta al leerlo.',
+              reason: t.windowErrors.badRead,
               missing: false,
             };
       } catch (error) {
@@ -408,11 +409,10 @@ export function useRealAgents(
 
   const writeFile = useCallback(
     async (request: FileWriteRequest): Promise<FileWriteResult> => {
-      if (!bridge) return { ok: false, error: 'Solo en la app de escritorio.' };
+      if (!bridge) return { ok: false, error: t.windowErrors.onlyDesktop };
       try {
         const parsed = FileWriteResultSchema.safeParse(await bridge.writeFile(request));
-        if (!parsed.success)
-          return { ok: false, error: 'No he entendido la respuesta al guardar.' };
+        if (!parsed.success) return { ok: false, error: t.windowErrors.badWrite };
         if (parsed.data.ok) setFilesVersion((v) => v + 1);
         return parsed.data;
       } catch (error) {
@@ -545,7 +545,9 @@ export function useRealAgents(
       }
       setTaskErrors((all) => {
         const rest = Object.fromEntries(Object.entries(all).filter(([id]) => id !== taskId));
-        return result.ok ? rest : { ...rest, [taskId]: result.error ?? 'No se pudo confirmar.' };
+        return result.ok
+          ? rest
+          : { ...rest, [taskId]: result.error ?? t.windowErrors.notCommitted };
       });
       return result.ok ? ApprovalSchema.safeParse({ taskId, ...result }).data : undefined;
     },

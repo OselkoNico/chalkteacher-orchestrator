@@ -15,6 +15,8 @@ import {
 import type { PermissionRequest } from '../../src/core/permissions';
 import { UNSANDBOXED } from './claude';
 import { withInstallCheck } from './install';
+import { askTexts, currentLanguage, liveTexts } from '../language';
+import { reasonText } from '../../src/core/reasons';
 
 /**
  * El guardia de los alumnos de Claude Code. Claude Code llama a este pequeño
@@ -77,7 +79,7 @@ export function createGuard(deps: GuardDeps) {
       server.listen(0, '127.0.0.1', () => {
         const address = server?.address();
         if (address && typeof address === 'object') resolvePort(address.port);
-        else reject(new Error('El guardia no pudo escuchar.'));
+        else reject(new Error(liveTexts().guardSilent));
       });
     });
     return port;
@@ -162,20 +164,24 @@ export function createGuard(deps: GuardDeps) {
     }
     if (verdict.kind === 'prohibido') {
       run.denied.add(call.target);
-      deps.onBlocked(run.taskId, `La lista negra le niega «${verdict.part}»: ${verdict.reason}.`);
+      deps.onBlocked(
+        run.taskId,
+        liveTexts().blocked(verdict.part, reasonText(verdict.reason, currentLanguage())),
+      );
       return deny(
         `Prohibido por la lista negra de Chalkteacher: ${verdict.reason}. No lo intentes de otra forma; si sin ello no puedes seguir, termina y explica qué falta.`,
       );
     }
     // Una sola pregunta a la vez por tarea: así tu respuesta es siempre para la que ves.
     if (waiting.has(run.taskId)) return deny(BUSY);
+    const outside = askTexts().outsideSandbox;
     const request = await withInstallCheck(
       {
         tool: call.tool,
         // Si no cabe entera, que se note: una orden cortada no se aprueba nunca sola.
         command: call.target.length > 300 ? `${call.target.slice(0, 299)}…` : call.target,
         reason: call.description.slice(0, 300),
-        what: `${whatFor(call, verdict.reason, run.cwd).slice(0, 300 - OUTSIDE.length)}${leaves ? OUTSIDE : ''}`,
+        what: `${whatFor(call, verdict.reason, run.cwd).slice(0, 300 - outside.length)}${leaves ? outside : ''}`,
         ...(leaves ? { unsandboxed: true } : {}),
       },
       run.cwd,
@@ -327,12 +333,12 @@ export function hookSettings(url: string): string {
 /** Lo que quiere hacer, dicho en claro, para la petición de permiso. */
 function whatFor(call: Call, reason: string, cwd: string): string {
   const short = call.target.startsWith(`${cwd}/`) ? call.target.slice(cwd.length + 1) : call.target;
-  if (call.tool === 'Bash') return describeCommand(call.target, contextFor(cwd));
-  if (call.tool === 'WebFetch') return `Leer una página de internet (${short.slice(0, 120)})`;
-  if (EDITS.has(call.tool)) return `Cambiar ${short}, aunque ${reason}`;
-  if (reason.includes('fuera de su carpeta'))
-    return `Leer un archivo fuera de su carpeta: ${short}`;
-  return reason;
+  const shown = reasonText(reason, currentLanguage());
+  if (call.tool === 'Bash') return describeCommand(call.target, contextFor(cwd), currentLanguage());
+  if (call.tool === 'WebFetch') return askTexts().readPage(short.slice(0, 120));
+  if (EDITS.has(call.tool)) return askTexts().change(short, shown);
+  if (reason.includes('fuera de su carpeta')) return askTexts().readFileOutside(short);
+  return shown;
 }
 
 const BUSY =
@@ -426,7 +432,6 @@ function readScripts(cwd: string): Record<string, string> {
 }
 
 const READ_ONLY = 'Solo consulta, y la lista negra la deja pasar.';
-const OUTSIDE = ', fuera de su sandbox: con internet y tus permisos';
 
 /**
  * Si lo que hay que preguntar es instalar o descargar, que en el sandbox no

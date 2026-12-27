@@ -5,6 +5,7 @@ import { join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { splitCommand } from '../../src/core/blacklist';
 import type { PermissionRequest } from '../../src/core/permissions';
+import { askTexts } from '../language';
 
 /**
  * Si una orden de instalar instala justo lo que ya pide tu proyecto. Instalar
@@ -102,9 +103,7 @@ export async function withInstallCheck(
   const rest = { ...request };
   delete rest.trustedInstall;
   if (request.tool !== 'Bash' || !(await installsAsCommitted(command, cwd))) {
-    const changed = plainInstall(command)
-      ? ' (revísalo: puede no ser lo que pide tu proyecto)'
-      : '';
+    const changed = plainInstall(command) ? askTexts().checkInstall : '';
     return { ...rest, what: `${rest.what.slice(0, 300 - changed.length)}${changed}` };
   }
   return { ...rest, trustedInstall: true };

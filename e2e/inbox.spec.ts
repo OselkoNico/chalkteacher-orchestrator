@@ -89,4 +89,16 @@ test('inbox · English permission request', async ({ page }) => {
   await expect(request.getByRole('button', { name: 'Approve' })).toBeVisible();
   await expect(request.getByRole('button', { name: 'Deny' })).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('right here');
+
+  // Lo que queda apuntado en el registro también está en inglés.
+  await request.getByRole('button', { name: 'Deny' }).click();
+  await expect(request).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (JSON.parse(sessionStorage.getItem('aula') ?? '{}') as ClassroomState).log.at(-1)?.text,
+      ),
+    )
+    .toMatch(/couldn't finish T2: You denied: /);
 });
