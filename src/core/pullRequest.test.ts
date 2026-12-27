@@ -87,9 +87,9 @@ describe('la descripción de la PR', () => {
 
   it('no avisa a nadie ni deja enlaces rotos, y respeta el código', () => {
     const summary =
-      'Gracias a @octocat y @types/node en [src/a.ts:3](src/a.ts:3), ver [la guía](https://example.com/@x). `@media` a@b.com';
+      'Gracias a @octocat. Y @types/node en [src/a.ts:3](src/a.ts:3), ver [la guía](https://example.com/@x). `@media` a@b.com';
     expect(prBody({ ...task, summary }, es)).toContain(
-      'Gracias a `@octocat` y `@types/node` en `src/a.ts:3`, ver [la guía](https://example.com/@x). `@media` a@b.com',
+      'Gracias a `@octocat`. Y `@types/node` en `src/a.ts:3`, ver [la guía](https://example.com/@x). `@media` a@b.com',
     );
   });
 

@@ -96,7 +96,7 @@ function publicText(summary: string): string {
               },
             )
             // «@alguien» avisaría a esa persona; como código, no.
-            .replace(/(?<![\w`/.@])@[a-z\d][\w./-]*/gi, (name) => code(name)),
+            .replace(/(?<![\w`/.@])@[a-z\d](?:[\w./-]*\w)?/gi, (name) => code(name)),
     )
     .join('');
 }
