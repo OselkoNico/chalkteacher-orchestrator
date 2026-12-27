@@ -241,18 +241,6 @@
 .review-desk > button {
   justify-self: start;
 }
-.welcome {
-  margin: auto;
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
-  overflow: auto;
-}
-.welcome p {
-  margin: 0;
-}
-
 .guide {
   padding: 9px 16px;
   color: var(--texto-suave);

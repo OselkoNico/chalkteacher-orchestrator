@@ -74,7 +74,7 @@ const RECENT_LOG = 12;
  * en marcha), los archivos del proyecto y el historial. Si hay un alumno
  * elegido a la izquierda, se ve solo su trabajo; el historial es siempre el de
  * toda la clase. Lo que pide tu visto bueno sale aquí con todo detalle; en el
- * chat del profesor sale como una tarjeta pequeña con los mismos botones.
+ * chat del profesor, un permiso es solo una línea que trae hasta aquí.
  */
 export function ProjectPanel({
   expanded,
@@ -104,8 +104,12 @@ export function ProjectPanel({
   }
   useEffect(() => {
     if (!focus) return;
-    const item = document.querySelector<HTMLElement>(`[data-testid="revision-${focus.taskId}"]`);
+    const asked = document.querySelector<HTMLElement>(`[data-permiso="${focus.taskId}"]`);
+    const item =
+      asked ?? document.querySelector<HTMLElement>(`[data-testid="revision-${focus.taskId}"]`);
     if (!item) return;
+    // Al permiso entero, no a «Aprobar»: que un Intro de más no lo conceda.
+    asked?.focus({ preventScroll: true });
     item.scrollIntoView({ block: 'start', behavior: 'smooth' });
     item.querySelector('details')?.setAttribute('open', '');
     item.dataset['resaltada'] = 'true';
@@ -263,7 +267,12 @@ export function ProjectPanel({
                 <section aria-label={s.permissions} data-testid="panel-permisos">
                   <h3 className={styles.heading}>{s.asking}</h3>
                   {asking.map((task) => (
-                    <div key={task.id} className={styles.asking}>
+                    <div
+                      key={task.id}
+                      className={styles.asking}
+                      data-permiso={task.id}
+                      tabIndex={-1}
+                    >
                       <p className={styles.askingHead}>
                         <Avatar animal={taskDoer(state, task)?.animal ?? ''} size={20} />{' '}
                         <strong>{task.id}</strong> {task.title}

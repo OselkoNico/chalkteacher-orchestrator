@@ -102,3 +102,22 @@ test('inbox · English permission request', async ({ page }) => {
     )
     .toMatch(/couldn't finish T2: You denied: /);
 });
+
+test('en la pizarra el permiso es una línea que abre «Pendientes»', async ({ page }) => {
+  await openRoom(page, twoRequests());
+  await mockBridge(page);
+  await page.goto('/');
+  await expect(page.getByTestId('panel-permisos')).toBeVisible();
+  await page.keyboard.press('Control+2');
+  const card = page.getByTestId('tarea-T3');
+  await expect(card).toContainText('Pide permiso: Ejecutar las migraciones');
+  await expect(card.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: 'Responder →' }).click();
+  const request = page.getByRole('dialog').getByTestId('permiso-T3');
+  await expect(request).toBeInViewport();
+  await request.getByRole('button', { name: 'Aprobar' }).click();
+  await expect(request).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(card).not.toContainText('Pide permiso');
+});

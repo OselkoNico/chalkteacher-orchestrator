@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A three-step welcome.** The first screen takes you through checking your AIs, choosing a project and hiring its teacher. It shows which AI is ready, missing or signed out, with the command to sign in.
+- **Permissions in one line.** The teacher's chat and the blackboard no longer repeat the whole request. Answer takes you to it in the Review panel, or opens the Inbox from the blackboard.
+
 ## 1.1.0 (2026-12-27)
 
 ### Security

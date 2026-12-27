@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   animalName,
   DEFAULT_TEACHER,
@@ -34,6 +34,8 @@ const EFFORTS: { id: Effort; name: string }[] = [
 ];
 
 interface Props {
+  /** En la primera contratación, por qué paso de la bienvenida vas. */
+  steps?: ReactNode;
   teacher: Teacher;
   /** Animales que se pueden contratar (ninguno de los alumnos). */
   hireable: readonly { id: TeacherAnimal; name: string }[];
@@ -59,6 +61,7 @@ interface Props {
  * qué piensa (IA, modelo y esfuerzo), y ordenar su memoria.
  */
 export function TeacherSettings({
+  steps,
   teacher,
   hireable,
   project,
@@ -99,6 +102,7 @@ export function TeacherSettings({
   return (
     <section className={styles.page} aria-label={s.label} data-testid="ajustes-profesor">
       <div className={styles.box}>
+        {steps}
         <p className={styles.kicker}>{s.kicker}</p>
         <h3 className={styles.title}>
           {current

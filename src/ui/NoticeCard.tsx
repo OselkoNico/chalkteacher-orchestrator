@@ -1,7 +1,7 @@
 import { GATE_TOOL } from '../core/permissions';
 import { Avatar } from './Avatar';
 import { InterruptedBox } from './InterruptedBox';
-import { PermissionBox } from './PermissionBox';
+import { permissionSummary } from './PermissionBox';
 import { NOTICE_TITLES, isPending, resolvedLabel, type Notice } from '../core/notices';
 import type { ClassroomState } from '../core/types';
 import styles from './NoticeCard.module.css';
@@ -13,7 +13,8 @@ const s = t.notices;
 /** Lo que se puede hacer desde una tarjeta, sin salir del chat. */
 export interface NoticeHandlers {
   state: ClassroomState;
-  onAnswerPermission: (taskId: string, allow: boolean, instruction?: string) => void;
+  /** Lleva al permiso entero, en Revisar: el chat solo lo cuenta en una línea. */
+  onShowPermission: (taskId: string) => void;
   /** Abre la entrega en Revisar, en el panel de la derecha. */
   onReview: (taskId: string) => void;
   onRetry: (taskId: string) => void;
@@ -85,11 +86,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
       {doer && <Avatar animal={doer.animal} size={18} />}
       <span className={styles.line}>
         <strong>{doer ? doer.name : s.aStudent}</strong> · {notice.taskId}{' '}
-        {pending
-          ? task?.permission?.tool === GATE_TOOL
-            ? t.gate.notice
-            : NOTICE_TITLES[notice.kind]
-          : `· ${resolvedLabel(state, notice)}`}
+        {pending ? NOTICE_TITLES[notice.kind] : `· ${resolvedLabel(state, notice)}`}
       </span>
     </>
   );
@@ -103,13 +100,39 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
     );
   }
 
+  if (notice.kind === 'permiso') {
+    const gate = task.permission?.tool === GATE_TOOL;
+    return (
+      <li
+        className={`${styles.row} ${styles.brief}`}
+        data-testid={`aviso-${notice.taskId}`}
+        title={task.title}
+      >
+        <p className={styles.head}>
+          {doer && <Avatar animal={doer.animal} size={18} />}
+          <span className={styles.line}>
+            <strong>{doer ? doer.name : s.aStudent}</strong> · {task.id}{' '}
+            {gate ? '' : `${NOTICE_TITLES.permiso}: `}
+            {permissionSummary(task)}
+          </span>
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={() => handlers.onShowPermission(task.id)}
+          >
+            {t.permission.answer}
+          </button>
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li className={styles.row} data-testid={`aviso-${notice.taskId}`}>
       <p className={styles.head}>{head}</p>
       <p className={styles.title}>{task.title}</p>
-      {notice.kind === 'permiso' && (
-        <PermissionBox task={task} onAnswer={handlers.onAnswerPermission} compact />
-      )}
       {notice.kind === 'interrumpida' && (
         <InterruptedBox
           task={task}
@@ -124,7 +147,7 @@ function NoticeRow({ notice, handlers }: { notice: Notice; handlers: NoticeHandl
       {notice.kind === 'revision' && task.denied && (
         <p className={styles.detail}>{s.deniedButContinued(task.denied)}</p>
       )}
-      {notice.kind !== 'permiso' && notice.kind !== 'interrumpida' && (
+      {notice.kind !== 'interrumpida' && (
         <div className={styles.actions}>
           {notice.kind === 'revision' && (
             <>
