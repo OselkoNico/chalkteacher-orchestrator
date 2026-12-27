@@ -363,6 +363,20 @@ dialog h3 {
   background: none;
   line-height: 1.55;
 }
+.palette .ask {
+  margin: 4px 0 12px;
+}
+.palette .ask > button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border-color: transparent;
+  background: none;
+  line-height: 1.55;
+  text-align: left;
+}
+.palette .ask > button:hover,
+.palette .ask > button:focus-visible,
 .palette > button:hover,
 .palette > button:focus-visible {
   background: var(--superficie-2);

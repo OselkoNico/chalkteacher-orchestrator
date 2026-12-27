@@ -35,6 +35,12 @@ test.describe('tema claro', () => {
     await expectReadable(asking);
   });
 
+  test('un permiso en «Pendientes» se lee', async ({ page }) => {
+    await openLight(page);
+    await page.getByRole('button', { name: /Pendientes ·/ }).click();
+    await expectReadable(page.getByRole('dialog').getByTestId('permiso-T2'));
+  });
+
   test('la sesión de cada alumno se lee', async ({ page }) => {
     await openLight(page);
     for (const id of ['claude-1', 'codex-1', 'codex-2']) {
