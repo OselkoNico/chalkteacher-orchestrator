@@ -53,6 +53,7 @@ export const IPC = {
   githubAccount: 'github:cuenta',
   clis: 'clis:estado',
   aboutGet: 'acerca:obtener',
+  languageSet: 'idioma:poner',
   legalOpen: 'acerca:licencia',
   agentStart: 'alumno:empezar',
   agentStop: 'alumno:parar',
@@ -293,6 +294,8 @@ export interface DesktopBridge {
    * instalados para que elijas.
    */
   openFile(path: string): Promise<{ chooseEditor: string[] | null } | undefined>;
+  /** El idioma de la ventana, para que los diálogos del sistema salgan en el mismo. */
+  setLanguage(language: 'es' | 'en'): Promise<void>;
   /** Los editores de código instalados y el que elegiste (null si aún ninguno). */
   getEditors(): Promise<{ installed: string[]; chosen: string | null }>;
   /** Guarda tu editor; solo admite uno de los instalados. */

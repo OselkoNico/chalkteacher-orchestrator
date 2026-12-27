@@ -5,6 +5,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { FileChange } from '../../src/core/types';
 import type { Snapshot } from '../../src/core/review';
+import { texts } from '../language';
 
 /**
  * Lo que hace la app con git. Cada tarea trabaja en su propio worktree (una
@@ -182,9 +183,7 @@ export async function compareDelivery(
     ],
     20 * 1024 * 1024,
   );
-  return patch.length > 300000
-    ? patch.slice(0, 300000) + '\n… (cortado: el diff es más largo)'
-    : patch;
+  return patch.length > 300000 ? patch.slice(0, 300000) + '\n' + texts().git.diffCut : patch;
 }
 
 /** El diff completo para revisarlo, cortado si es enorme. */
@@ -192,9 +191,7 @@ export async function readPatch(dir: string, maxBytes = 300_000): Promise<string
   if (!existsSync(dir)) return '';
   await git(dir, ['add', '-A']);
   const patch = await git(dir, ['diff', '--cached', '--no-color'], 20 * 1024 * 1024);
-  return patch.length > maxBytes
-    ? `${patch.slice(0, maxBytes)}\n… (cortado: el diff es más largo)`
-    : patch;
+  return patch.length > maxBytes ? `${patch.slice(0, maxBytes)}\n${texts().git.diffCut}` : patch;
 }
 
 /**
@@ -212,17 +209,16 @@ export async function discardWorktree(
   if (existsSync(dir)) {
     const current = (await git(dir, ['symbolic-ref', 'HEAD'])).trim();
     if (current !== 'refs/heads/' + branch || !(await branchExists(repo, branch)))
-      throw new Error('Rama incorrecta o ausente');
+      throw new Error(texts().git.wrongBranch);
     if (checkOnly) return;
     const tip = (await git(dir, ['rev-parse', 'HEAD'])).trim();
     await git(repo, ['update-ref', marker, tip]);
     await git(repo, ['worktree', 'remove', '--force', dir]);
-  } else if (checkOnly) throw new Error('Falta la carpeta de la tarea');
+  } else if (checkOnly) throw new Error(texts().git.folderMissing);
   if (await branchExists(repo, branch)) {
     const saved = (await git(repo, ['rev-parse', '--verify', marker]).catch(() => '')).trim();
     const tip = (await git(repo, ['rev-parse', '--verify', 'refs/heads/' + branch])).trim();
-    if (!saved || saved !== tip)
-      throw new Error('Falta la carpeta o cambió la rama. Se conservan la rama y sus referencias.');
+    if (!saved || saved !== tip) throw new Error(texts().git.folderOrBranch);
     await git(repo, ['branch', '-D', branch]);
   }
   await dropSnapshots(repo, branch);
@@ -278,7 +274,7 @@ export async function restoreSnapshot(
   branch: string,
   sha: string,
 ): Promise<{ saved: Snapshot | null }> {
-  if (!existsSync(dir)) throw new Error('No encuentro la carpeta de la tarea.');
+  if (!existsSync(dir)) throw new Error(texts().git.noFolder);
   // Solo fotos de esta tarea: nunca un commit cualquiera que llegue de la ventana.
   await git(dir, ['rev-parse', '--verify', '--quiet', `${CHECKPOINTS}/${branch}/${sha}^{commit}`]);
   await git(dir, ['add', '-A']);
@@ -309,7 +305,7 @@ export async function commitAndRemove(
   message: string,
   expected?: { branch: string; tree: string | undefined },
 ): Promise<{ commit: string | null; branch: string; base: string | null }> {
-  if (!existsSync(dir)) throw new Error('No encuentro la carpeta de la tarea.');
+  if (!existsSync(dir)) throw new Error(texts().git.noFolder);
   await git(dir, ['add', '-A']);
   const staged = await git(dir, ['diff', '--cached', '--name-only']);
   const branch = (await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
@@ -318,7 +314,7 @@ export async function commitAndRemove(
     (branch !== expected.branch ||
       (expected.tree && (await git(dir, ['write-tree'])).trim() !== expected.tree))
   )
-    throw new Error('La entrega cambió. Vuelve a revisar la carpeta antes de aprobar.');
+    throw new Error(texts().git.deliveryChanged);
   let commit: string | null = null;
   if (staged.trim()) {
     // Sin ganchos: un alumno podría haber cambiado los de su rama (.husky…) y se ejecutarían aquí.

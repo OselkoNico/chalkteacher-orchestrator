@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { spawn, type IPty } from 'node-pty';
+import { texts } from './language';
 
 /**
  * Terminales reales, una por alumno: una shell de tu Mac (la tuya, con tu
@@ -41,7 +42,7 @@ export function createTerminals(deps: TerminalDeps) {
         return { replay: current.buffer, cwd };
       }
       if (current) this.close(id);
-      if (!existsSync(cwd)) throw new Error(`La carpeta ya no existe: ${cwd}`);
+      if (!existsSync(cwd)) throw new Error(texts().errors.terminalFolder(cwd));
       const pty = spawn(shell, ['-l'], {
         name: 'xterm-256color',
         cols,

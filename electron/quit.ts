@@ -1,3 +1,5 @@
+import type { Strings } from '../src/i18n';
+
 /**
  * El aviso antes de salir de la app: quién está trabajando (se pararía) y
  * quién espera tu permiso (seguirá esperando al volver).
@@ -7,24 +9,12 @@
 export function quitWarning(
   working: readonly string[],
   waiting: readonly string[],
+  words: Strings['system']['quit'],
 ): { title: string; detail: string } | null {
   const asking = waiting.filter((id) => !working.includes(id));
   if (working.length === 0 && asking.length === 0) return null;
-  const list = (ids: readonly string[]) => ids.join(', ');
   const lines: string[] = [];
-  if (working.length > 0) {
-    lines.push(
-      `${working.length === 1 ? 'Está trabajando' : 'Están trabajando'}: ${list(working)}. Si sales, se paran (con todo lo que hayan arrancado) y al volver podrás reanudarlos donde lo dejaron.`,
-    );
-  }
-  if (asking.length > 0) {
-    lines.push(
-      `${asking.length === 1 ? 'Espera' : 'Esperan'} tu permiso: ${list(asking)}. Seguirán esperando cuando vuelvas.`,
-    );
-  }
-  const total = working.length + asking.length;
-  return {
-    title: total === 1 ? '¿Salir con un alumno a medias?' : `¿Salir con ${total} alumnos a medias?`,
-    detail: lines.join('\n\n'),
-  };
+  if (working.length > 0) lines.push(words.working(working));
+  if (asking.length > 0) lines.push(words.waiting(asking));
+  return { title: words.message(working.length + asking.length), detail: lines.join('\n\n') };
 }

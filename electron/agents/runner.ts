@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { LiveEventSchema, type LiveEvent } from '../../src/core/live';
 import type { CliParser, Watched } from './parser';
+import { texts } from '../language';
 
 /**
  * Lanza un CLI sin shell (los argumentos van tal cual, nada se interpreta),
@@ -131,11 +132,9 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       }, 10_000).unref();
     };
     const onAbort = () =>
-      signal.reason === QUIT_REASON
-        ? stop('La app se cerró mientras trabajaba.', true)
-        : stop('Parado por ti.');
+      signal.reason === QUIT_REASON ? stop(texts().cli.closed, true) : stop(texts().cli.stopped);
     const timer = setTimeout(
-      () => stop(`Se pasó del tiempo máximo (${Math.round(timeoutMs / 60_000)} min).`),
+      () => stop(texts().cli.timeout(Math.round(timeoutMs / 60_000))),
       timeoutMs,
     );
     signal.addEventListener('abort', onAbort);
@@ -145,8 +144,8 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       alive.delete(child);
       const message =
         error.code === 'ENOENT'
-          ? `No encuentro «${command}». ¿Está instalado y con la sesión iniciada?`
-          : `No se pudo lanzar «${command}»: ${error.message}`;
+          ? texts().cli.notFound(command)
+          : texts().cli.launch(command, error.message);
       finish({
         ok: false,
         summary: null,
@@ -199,7 +198,7 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
       const outcome = parser.finish(code);
       if (stopReason !== null) {
         finish({ ...outcome, ok: false, error: stopReason });
-      } else if (!outcome.ok && stderr.trim() && outcome.error?.includes('código')) {
+      } else if (!outcome.ok && stderr.trim() && /código|with code/.test(outcome.error ?? '')) {
         finish({ ...outcome, error: `${outcome.error} ${lastLine(stderr)}`.slice(0, 2000) });
       } else {
         finish(outcome);

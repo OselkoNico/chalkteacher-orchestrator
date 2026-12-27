@@ -187,7 +187,7 @@ it('respeta tus ganchos al fusionar, salvo si la entrega los cambia', async () =
     git(repo, 'add', '-A');
     git(repo, 'commit', '-qm', 'hooks');
   };
-  const deliver = async (touchHooks: boolean) => {
+  const deliver = async (touchHooks: boolean, language: 'es' | 'en' = 'es') => {
     const { repo, dir, branch } = await taskFolder();
     hook(repo);
     git(dir, 'merge', '-q', 'main');
@@ -214,6 +214,8 @@ it('respeta tus ganchos al fusionar, salvo si la entrega los cambia', async () =
         return Promise.resolve(true);
       },
       () => true,
+      undefined,
+      language,
     );
     return { repo, shown };
   };
@@ -224,6 +226,10 @@ it('respeta tus ganchos al fusionar, salvo si la entrega los cambia', async () =
   expect(existsSync(join(touched.repo, 'ran'))).toBe(false);
   expect(existsSync(join(touched.repo, 'evil'))).toBe(false);
   expect(touched.shown).toContain('no se ejecutarán');
+  const english = (await deliver(true, 'en')).shown;
+  expect(english).toContain('Merge T1 “Saludo” into main.');
+  expect(english).toContain("they won't run this time");
+  expect(english).not.toMatch(/Proyecto|Entrega|Destino|ganchos/);
 });
 it('conflicts leave the local checkout intact', async () => {
   const { repo, dir, branch } = await taskFolder();

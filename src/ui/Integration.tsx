@@ -62,7 +62,9 @@ export function Integration({ task, repo }: { task: Task; repo: string }) {
                     /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(response.text)
                       ? response.text
                       : op === 'ci'
-                        ? /^(CI pendiente|CI fallida)$/.test(response.text)
+                        ? [t.system.integration.ciPending, t.system.integration.ciFailed].includes(
+                            response.text,
+                          )
                           ? response.text
                           : '✓'
                         : op === 'inspect'

@@ -74,6 +74,7 @@ export async function mockBridge(page: Page) {
     }
     (window as unknown as { chalk: unknown }).chalk = {
       // En modo lento el aula se guarda en la pestaña, para comprobar qué pasa al reabrir.
+      setLanguage: () => Promise.resolve(),
       loadClassroom: () =>
         localStorage.getItem('modo') === 'pizarra-rota'
           ? Promise.reject(new Error('no se puede leer'))

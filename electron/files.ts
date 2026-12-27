@@ -10,6 +10,7 @@ import {
   type FileReadResult,
   type FileWriteResult,
 } from '../src/core/files';
+import { texts } from './language';
 
 /**
  * Leer y guardar un archivo del proyecto desde la columna central. Todo pasa
@@ -81,18 +82,18 @@ export async function readProjectFile(
   if (!file) {
     return {
       kind: 'no_editable',
-      reason: 'Ese archivo no existe en el proyecto (puede que se haya borrado o movido).',
+      reason: texts().files.missing,
       missing: true,
     };
   }
   const info = await stat(file);
-  if (!info.isFile()) return { kind: 'no_editable', reason: 'No es un archivo.' };
+  if (!info.isFile()) return { kind: 'no_editable', reason: texts().files.notAFile };
   if (info.size > MAX_EDITABLE_BYTES) {
-    return { kind: 'no_editable', reason: 'Pasa de 1 MB: ábrelo con su programa.' };
+    return { kind: 'no_editable', reason: texts().files.tooBig };
   }
   const buffer = await readFile(file);
   if (looksBinary(buffer)) {
-    return { kind: 'no_editable', reason: 'Es un archivo binario: ábrelo con su programa.' };
+    return { kind: 'no_editable', reason: texts().files.binary };
   }
   return {
     kind: 'texto',
@@ -123,7 +124,7 @@ export async function readBranchFile(
   path: string,
 ): Promise<FileReadResult> {
   if (!isSafeRelativePath(path)) {
-    return { kind: 'no_editable', reason: 'Ese archivo no está en el proyecto.' };
+    return { kind: 'no_editable', reason: texts().files.outside };
   }
   let tip: string;
   let base: string;
@@ -133,7 +134,7 @@ export async function readBranchFile(
   } catch {
     return {
       kind: 'no_editable',
-      reason: `La carpeta de la tarea ya no existe y no encuentro la rama ${branch}.`,
+      reason: texts().files.branchGone(branch),
     };
   }
   if (tip === base) return readProjectFile(repo, path);
@@ -147,14 +148,14 @@ export async function readBranchFile(
   };
   const content = await show(tip);
   if (content === null) {
-    return { kind: 'no_editable', reason: `En la rama ${branch} este archivo no existe.` };
+    return { kind: 'no_editable', reason: texts().files.notInBranch(branch) };
   }
   return {
     kind: 'texto',
     content,
     original: await show(base),
     version: fingerprint(content),
-    readOnly: `Ya aprobada: está confirmada en la rama ${branch}. Fusiónala para editarla en tu copia.`,
+    readOnly: texts().files.approved(branch),
   };
 }
 
@@ -166,16 +167,16 @@ export async function writeProjectFile(
   version: string,
 ): Promise<FileWriteResult> {
   if (Buffer.byteLength(content, 'utf8') > MAX_EDITABLE_BYTES) {
-    return { ok: false, error: 'El archivo pasa de 1 MB.' };
+    return { ok: false, error: texts().files.tooBigToSave };
   }
   const file = await resolveInside(root, path);
-  if (!file) return { ok: false, error: 'Ese archivo no está en el proyecto.' };
+  if (!file) return { ok: false, error: texts().files.outside };
   const info = await stat(file);
-  if (!info.isFile()) return { ok: false, error: 'No es un archivo.' };
+  if (!info.isFile()) return { ok: false, error: texts().files.notAFile };
   if (fingerprint(await readFile(file)) !== version) {
     return {
       ok: false,
-      error: 'El archivo ha cambiado en disco desde que lo abriste. Recárgalo antes de guardar.',
+      error: texts().files.changed,
     };
   }
   const handle = await open(file, constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW);

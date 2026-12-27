@@ -22,6 +22,7 @@ import type { CliParser } from './parser';
 import type { ProviderLimits } from '../../src/core/limits';
 import { projectNotes } from './projectNotes';
 import { runCli, type RunOptions } from './runner';
+import { texts } from '../language';
 
 /**
  * El Profesor Búho real: el CLI oficial que elijas (Claude Code o Codex), con
@@ -173,7 +174,7 @@ export function createTeacher(deps: TeacherDeps) {
         ...base,
         ok: false,
         answer: null,
-        error: outcome.error ?? 'El profesor no contestó.',
+        error: outcome.error ?? texts().cli.noAnswer,
       };
     }
     const answer = parseAnswer(outcome.summary);
@@ -182,7 +183,7 @@ export function createTeacher(deps: TeacherDeps) {
         ...base,
         ok: false,
         answer: null,
-        error: 'El profesor contestó en un formato que no entiendo. Prueba otra vez.',
+        error: texts().cli.badAnswer,
       };
     }
     return { ...base, ok: true, answer, error: null };

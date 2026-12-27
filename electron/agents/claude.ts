@@ -14,6 +14,7 @@ import {
   type CliParser,
   type Watched,
 } from './parser';
+import { texts } from '../language';
 
 /**
  * Claude Code en modo no interactivo: `claude -p --output-format stream-json`.
@@ -244,7 +245,7 @@ export function createClaudeParser(
         error: ok
           ? null
           : ((result?.isError ? result.text : null) ??
-            `Claude Code terminó con el código ${exitCode ?? '?'}.`),
+            texts().cli.exit('Claude Code', String(exitCode ?? '?'))),
         usage: result?.usage ?? null,
         sessionId: session,
         denied,
