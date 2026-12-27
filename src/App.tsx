@@ -22,7 +22,7 @@ import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
 import { desktopBridge } from './desktop';
-import { agentLabel, lastModel, signedOutClis, taskEffort } from './core/live';
+import { agentLabel, lastModel, sandboxProblem, signedOutClis, taskEffort } from './core/live';
 import {
   fichaPlan,
   fichaWho,
@@ -809,6 +809,7 @@ function Classroom() {
         paused={classroom.paused}
         limits={limits}
         signedOut={signedOut}
+        noSandbox={sandboxProblem(classroom.real.clis) !== null}
         onSignedOut={() => {
           select('escuela');
           requestAnimationFrame(() => document.getElementById('ajuste-9')?.click());

@@ -208,8 +208,10 @@ export const es = {
     recording: (time: string) =>
       `Grabando ${time} · pulsa el micro para terminar, Esc para descartar`,
     transcribing: (time: string) => `Transcribiendo en tu ordenador… ${time}`,
-    micDenied:
-      'Sin permiso para el micro. Dáselo a Chalkteacher en Ajustes del Sistema › Privacidad y seguridad › Micrófono.',
+    micDenied: (mac: boolean): string =>
+      mac
+        ? 'Sin permiso para el micro. Dáselo a Chalkteacher en Ajustes del Sistema › Privacidad y seguridad › Micrófono.'
+        : 'No puedo usar el micro. Comprueba que hay uno conectado y que tu sistema deja usarlo.',
     heardNothing: 'No he oído nada. Prueba otra vez, un poco más cerca del micro.',
     transcribeFailed: {
       audio: () => 'La grabación no se pudo leer. Prueba otra vez.',
@@ -224,8 +226,8 @@ export const es = {
     note: 'Lo que usa el botón del micro al escribir al profesor o a un alumno. Whisper local graba tu voz y la transcribe en tu ordenador: no sale de él, no gasta tokens y la grabación se borra en cuanto hay texto.',
     whisper: 'Whisper local (recomendado)',
     whisperNote: 'Graba y transcribe dentro de la app con whisper.cpp.',
-    whisperNotReady:
-      'Prepáralo con los dos pasos de abajo. Mientras tanto, el micro usa el dictado del Mac.',
+    whisperNotReady: (mac: boolean) =>
+      `Prepáralo con los dos pasos de abajo.${mac ? ' Mientras tanto, el micro usa el dictado del Mac.' : ''}`,
     mac: 'Dictado del Mac',
     macNote: 'El de macOS (pulsar dos veces Fn). La app no ve el audio.',
     stepCli: 'Instalar whisper.cpp',
@@ -233,6 +235,8 @@ export const es = {
     install: 'Instalar con Homebrew',
     installing: 'Instalando con Homebrew… puede tardar unos minutos.',
     installManual: 'Instala Homebrew (brew.sh) y vuelve, o ejecuta «brew install whisper-cpp».',
+    installManualLinux:
+      'Instala whisper.cpp con el gestor de paquetes de tu sistema, o Homebrew (brew.sh) y vuelve. La orden whisper-cli tiene que funcionar en tu terminal.',
     stepModel: 'Bajar un modelo (una sola vez)',
     modelHint: {
       'large-v3-turbo-q5_0': 'el mejor para tu ordenador',
@@ -338,6 +342,8 @@ export const es = {
     students: (n: number) => `${n} alumnos`,
     signedOut: (cli: string) => `${cli} sin sesión`,
     signedOutHint: 'Pulsa para ver cómo iniciar sesión.',
+    noSandbox: 'Claude sin sandbox',
+    noSandboxHint: 'Los alumnos Claude no pueden trabajar. Pulsa para ver cómo arreglarlo.',
   },
 
   topBar: {
@@ -861,6 +867,14 @@ export const es = {
     signInWith: (cli: string) => `${cli} no tiene la sesión iniciada. Ejecuta esto en tu terminal:`,
     signInAfter:
       'Al volver a esta ventana lo compruebo otra vez. Hasta entonces, sus tareas nuevas esperan.',
+    sandbox: {
+      missing:
+        'Los alumnos Claude trabajan en un sandbox que aquí necesita los programas bubblewrap y socat. En Debian o Ubuntu:',
+      blocked:
+        'El sandbox de los alumnos Claude está instalado, pero tu sistema no lo deja arrancar (en Ubuntu suele ser AppArmor). Cómo permitirlo:',
+    },
+    sandboxAfter:
+      'Al volver a esta ventana lo compruebo otra vez. Hasta entonces, los alumnos Claude no pueden empezar tareas; los demás, sí.',
     latest: (v: string) => `última ${v}`,
     upToDate: 'al día',
     checking: 'mirando…',
@@ -1610,6 +1624,12 @@ export const es = {
       prepareBranch: (branch: string, reason: string) =>
         `No pude preparar la rama ${branch}: ${reason}`,
       readChanges: 'No pude leer los cambios de la tarea.',
+      sandbox: {
+        missing:
+          'Falta el sandbox de los alumnos Claude: instala bubblewrap y socat, y reanuda la tarea. Lo tienes en Ajustes › CLI instalados.',
+        blocked:
+          'Tu sistema no deja arrancar el sandbox de los alumnos Claude. En Ajustes › CLI instalados tienes cómo permitirlo; después, reanuda la tarea.',
+      },
     },
   },
   /**

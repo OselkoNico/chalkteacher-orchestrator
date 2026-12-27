@@ -34,7 +34,7 @@ import { texts } from './language';
 const run = promisify(execFile);
 
 /** Dónde lo instala Homebrew, por si el PATH de la app no lo tiene. */
-const KNOWN_PATHS = ['/opt/homebrew/bin', '/usr/local/bin'];
+const KNOWN_PATHS = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
 
 async function which(command: string): Promise<string | null> {
   try {

@@ -32,13 +32,15 @@ https://github.com/user-attachments/assets/abb01a61-755c-46df-8e3c-97c52e261ea1
 
 - **Built-in browser.** Open your app on localhost, point at something and ask for the change.
 - **File editor, terminal and open ports**, without leaving the app.
-- **Voice dictation** with local Whisper: the audio doesn't leave your Mac.
+- **Voice dictation** with local Whisper: the audio doesn't leave your computer.
 - **Usage.** The 5-hour and weekly limits of each AI, and the tokens of each task. At 95 % of a limit, that AI's new tasks wait until it resets, unless you start them.
-- **Interface in English and Spanish**, light and dark themes, and shortcuts you can change (`⌘K` finds everything).
+- **Interface in English and Spanish**, light and dark themes, and shortcuts you can change (`⌘K`, or `Ctrl+K` on Linux, finds everything).
 
 ## Install
 
-You need a Mac, Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`) and the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs, installed and signed in. If one is signed out, the app tells you, shows the command to sign in and keeps that AI's new tasks waiting until you do.
+You need a Mac or Linux, Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`) and the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs, installed and signed in. If one is signed out, the app tells you, shows the command to sign in and keeps that AI's new tasks waiting until you do.
+
+On Linux, Claude students also need `bubblewrap` and `socat` for their sandbox (`sudo apt install bubblewrap socat` on Debian and Ubuntu). If they are missing, or the system blocks them, the app tells you and says how to fix it.
 
 To run it from the code:
 
@@ -49,12 +51,14 @@ npm run app
 
 ### Installing the app
 
-To use Chalkteacher as a normal Mac app instead of running it from the code, build its installer on your Mac:
+To use Chalkteacher as a normal app instead of running it from the code, build its installer on your computer:
 
 ```bash
 npm ci
 npm run dist
 ```
+
+#### On a Mac
 
 This leaves `out/make/Chalkteacher-<version>-<arch>.dmg` (`arm64` on Apple silicon). Open it and drag Chalkteacher onto Applications.
 
@@ -63,7 +67,13 @@ The app is not signed with an Apple Developer certificate yet, so macOS blocks i
 - **macOS 15 Sequoia or later:** open Chalkteacher, close the warning, then go to **System Settings > Privacy & Security** and click **Open Anyway** next to the Chalkteacher message.
 - **macOS 14 or earlier:** right-click (or Control-click) Chalkteacher in Applications, choose **Open** and confirm.
 
-The installed app keeps its data in `~/Library/Application Support/Chalkteacher`. `npm run app` uses a separate folder (`~/Library/Application Support/chalkteacher-orchestrator`), so trying out changes never touches the classrooms of the app you actually use. Both can be open at the same time.
+#### On Linux
+
+On Debian, Ubuntu and their relatives, this leaves `out/make/chalkteacher_<version>_<arch>.deb`. Install it with `sudo apt install ./out/make/chalkteacher_<version>_<arch>.deb` and open Chalkteacher from your applications menu. There is no package for other distributions yet: run the app from the code.
+
+#### Your data
+
+The installed app keeps its data in `~/Library/Application Support/Chalkteacher` (`~/.config/Chalkteacher` on Linux). `npm run app` uses a separate folder (`chalkteacher-orchestrator`, next to it), so trying out changes never touches the classrooms of the app you actually use. Both can be open at the same time.
 
 ## Use
 
@@ -91,7 +101,7 @@ _The screenshots use made-up data. The interface comes in English and Spanish._
 
 ## Privacy
 
-Classrooms, conversations and preferences are saved on your Mac. The app never reads or stores your credentials: it launches the official CLIs, which send what they read to their provider, just as they do in a terminal.
+Classrooms, conversations and preferences are saved on your computer. The app never reads or stores your credentials: it launches the official CLIs, which send what they read to their provider, just as they do in a terminal.
 
 ## Development
 
@@ -112,7 +122,7 @@ The tests use fake agents, so they spend no tokens either.
 What is planned, in no particular order:
 
 - **More AIs.** Open Chalkteacher to other agents with a CLI, such as OpenCode or Gemini CLI, on top of a shared adapter base, so that adding one means writing only its adapter.
-- **Windows and Linux support.** Today the app only runs on Mac.
+- **Windows support.** Today the app runs on Mac and Linux.
 - **Mobile app.** First, push notifications through ntfy. Then, a private web app with the Blackboard and Review, behind Tailscale.
 - **Computer use.** Let agents work with other apps on the computer.
 - **Remote execution.** Run the students on another machine.

@@ -123,6 +123,37 @@ describe('alumno real en un repositorio desechable', () => {
     expect(git(repo, 'for-each-ref', 'refs/chalkteacher/').trim()).toBe('');
   });
 
+  it('sin sandbox, un alumno Claude no empieza y dice por qué', async () => {
+    const repo = throwawayRepo();
+    const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
+    dirs.push(root);
+    const result = await new Promise<RunResult>((resolve) => {
+      createAgentManager({
+        worktreeRoot: root,
+        repo: () => repo,
+        onEvent: () => undefined,
+        onDone: (_id, done) => resolve(done),
+        sandbox: () => Promise.resolve('missing'),
+      }).start({
+        gate: false,
+        teacher: false,
+        taskId: 'T7',
+        providerId: 'claude',
+        branch: 'tarea/t7-saludo',
+        prompt: 'x',
+        effort: 'media',
+        model: null,
+        tokenLimit: null,
+        baseBranches: [],
+        notes: null,
+        resume: null,
+      });
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('bubblewrap');
+    expect(git(repo, 'branch', '--list', 'tarea/*')).toBe('');
+  });
+
   it('una tarea larga deja su ficha en la carpeta, fuera del diff y de la rama', async () => {
     const { repo, manager, done, start } = setup();
     start(null, null, [], '# T7: cambia el saludo\n\n## Hecho\n');

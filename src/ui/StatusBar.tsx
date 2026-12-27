@@ -16,6 +16,7 @@ export function StatusBar({
   paused,
   limits,
   signedOut = [],
+  noSandbox = false,
   onSignedOut,
 }: {
   state: ClassroomState;
@@ -24,6 +25,8 @@ export function StatusBar({
   limits?: LimitsView;
   /** Los CLI instalados que no tienen la sesión iniciada. */
   signedOut?: RealProvider[];
+  /** Los alumnos Claude no pueden trabajar: a su sandbox le falta algo. */
+  noSandbox?: boolean;
   /** Al pulsar ese aviso: cómo iniciar sesión, en los ajustes. */
   onSignedOut?: () => void;
 }) {
@@ -50,6 +53,17 @@ export function StatusBar({
           {s.signedOut(state.providers.find((p) => p.id === id)?.name ?? id)}
         </button>
       ))}
+      {noSandbox && (
+        <button
+          type="button"
+          className={styles.signedOut}
+          title={s.noSandboxHint}
+          onClick={onSignedOut}
+          data-testid="sin-sandbox"
+        >
+          {s.noSandbox}
+        </button>
+      )}
       <span className={styles.right}>{s.students(state.agents.length)}</span>
       {awake && (
         <button
