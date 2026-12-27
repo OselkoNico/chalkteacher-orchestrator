@@ -245,47 +245,51 @@ it('conflicts leave the local checkout intact', async () => {
   expect(git(repo, 'status', '--porcelain')).toBe('');
   expect(readFileSync(join(repo, 'saludo.ts'), 'utf8')).toBe('local');
 });
-it('publishes the pinned ref to an isolated local remote and reuses a simulated PR', async () => {
-  const { repo, dir, branch } = await taskFolder();
-  const { integrate } = await import('../integration');
-  writeFileSync(join(dir, 'saludo.ts'), 'change');
-  git(dir, 'commit', '-qam', 'delivery');
-  const commit = git(dir, 'rev-parse', 'HEAD').trim();
-  const task = {
-    id: 'T1',
-    status: 'terminada',
-    branch,
-    approval: { commit, base: 'main' },
-  } as import('../../src/core/types').Task;
-  const remote = mkdtempSync(join(tmpdir(), 'chalk-bare-'));
-  dirs.push(remote);
-  git(remote, 'init', '--bare', '-q');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/example/sample.git');
-  const run = (action: 'push' | 'pr' | 'ci', auth = true) =>
-    integrate(
-      repo,
-      task,
-      action,
-      () => Promise.resolve(true),
-      () => true,
-      async (bin, ...args) => {
-        if (bin === 'git') {
-          const local = args.map((x) => (x === 'origin' || x.startsWith('https://') ? remote : x));
-          expect(local).toContain(remote);
-          expect(local).not.toContain('--force');
-          return git(repo, ...local);
-        }
-        expect(args).not.toContain('create');
-        if (!auth) throw Error('not logged in');
-        return args.includes('checks') ? 'CI ok' : 'existing PR';
-      },
-    );
-  await run('push');
-  expect(git(remote, 'rev-parse', 'refs/heads/' + branch).trim()).toBe(commit);
-  expect((await run('pr')).text).toBe('existing PR');
-  expect((await run('ci')).text).toBe('CI ok');
-  await expect(run('pr', false)).rejects.toThrow('gh:');
-});
+it.each(['https://github.com/example/sample.git', 'git@github.com-personal:example/sample.git'])(
+  'publishes the pinned ref to an isolated local remote and reuses a simulated PR (%s)',
+  async (origin) => {
+    const { repo, dir, branch } = await taskFolder();
+    const { integrate } = await import('../integration');
+    writeFileSync(join(dir, 'saludo.ts'), 'change');
+    git(dir, 'commit', '-qam', 'delivery');
+    const commit = git(dir, 'rev-parse', 'HEAD').trim();
+    const task = {
+      id: 'T1',
+      status: 'terminada',
+      branch,
+      approval: { commit, base: 'main' },
+    } as import('../../src/core/types').Task;
+    const remote = mkdtempSync(join(tmpdir(), 'chalk-bare-'));
+    dirs.push(remote);
+    git(remote, 'init', '--bare', '-q');
+    git(repo, 'remote', 'add', 'origin', origin);
+    const run = (action: 'push' | 'pr' | 'ci', auth = true) =>
+      integrate(
+        repo,
+        task,
+        action,
+        () => Promise.resolve(true),
+        () => true,
+        async (bin, ...args) => {
+          if (bin === 'git') {
+            const local = args.map((x) => (x === 'origin' || x === origin ? remote : x));
+            expect(local).toContain(remote);
+            expect(local).not.toContain('--force');
+            return git(repo, ...local);
+          }
+          expect(args).not.toContain('create');
+          expect(args.slice(-2)).toEqual(['--repo', 'example/sample']);
+          if (!auth) throw Error('not logged in');
+          return args.includes('checks') ? 'CI ok' : 'existing PR';
+        },
+      );
+    await run('push');
+    expect(git(remote, 'rev-parse', 'refs/heads/' + branch).trim()).toBe(commit);
+    expect((await run('pr')).text).toBe('existing PR');
+    expect((await run('ci')).text).toBe('CI ok');
+    await expect(run('pr', false)).rejects.toThrow('gh:');
+  },
+);
 
 it('treats equivalent squash changes as uncertain without modifying the checkout', async () => {
   const { repo, dir, branch } = await taskFolder();

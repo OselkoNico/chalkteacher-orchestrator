@@ -16,6 +16,8 @@
 ### Fixes
 
 - **Readable light theme.** Code in reports, permission requests, interrupted tasks and AI labels no longer fade into the background.
+- **Publish with an SSH alias.** Publish, Draft PR and CI now work when the project's `origin` uses an alias such as `github.com-personal`, handy if you have more than one GitHub account.
+- **Approved tasks fit in the Review panel.** The card no longer runs off the right edge, so its buttons and the pull request link are always in view.
 
 ## 1.0.1 (2026-12-24)
 

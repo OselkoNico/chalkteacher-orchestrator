@@ -56,6 +56,22 @@ export function parseGithubSource(input: string): GithubSource | null {
   return null;
 }
 
+/**
+ * El `dueño/nombre` de un remoto de GitHub, para publicar y abrir la PR. Mira la
+ * dirección entera que tiene git (https sin credenciales, o SSH con `github.com`
+ * o un alias suyo); null si es otra cosa o hay más de un destino.
+ */
+export function githubRemoteRepo(remote: string): string | null {
+  const match = /^(?:https:\/\/github\.com\/|git@([^:/\s]+):)([^/\s]+)\/([^/\s]+?)(?:\.git)?$/.exec(
+    remote,
+  );
+  if (!match) return null;
+  const [, host, owner = '', name = ''] = match;
+  if (host !== undefined && !SSH_HOST.test(host)) return null;
+  if (!OWNER.test(owner) || !NAME.test(name) || name === '.' || name === '..') return null;
+  return `${owner}/${name}`;
+}
+
 /** Un repositorio de tu cuenta, tal como lo cuenta `gh`. */
 export const GithubRepoSchema = z.object({
   fullName: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),

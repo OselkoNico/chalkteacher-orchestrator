@@ -14,7 +14,7 @@ Date: 18 Dec 2026
 
 - Merge, publish, draft PR, CI and branch cleanup are independent buttons, each enabled only after the step it depends on. Each one shows what it will do, where and with which commit, asks for confirmation, and checks the checkout again right before running.
 - Your Git hooks run as usual on merge and publish. If the delivery changes the folder `core.hooksPath` points to (such as `.husky`), they are skipped that time and the confirmation says so, so code written by a student never runs as your hook.
-- Publishing never forces and only pushes the task branch. GitHub actions need a single GitHub `origin` without credentials in the URL and a signed-in `gh`.
+- Publishing never forces and only pushes the task branch. GitHub actions need a single GitHub `origin` (an SSH alias such as `github.com-personal` counts) without credentials in the URL and a signed-in `gh`.
 - The app remembers, per repository, task and approved commit, when each operation ran and a short result (state, PR URL, CI outcome). They are observations that can go stale; inspect again before acting. Raw CLI output and credentials are not stored.
 
 **Preferences live in SQLite.** Templates, desktop alerts and quiet hours, shortcuts, budgets, classroom name and accent, reviewed files and integration records are stored as `pref:` settings next to the classroom (`src/core/prefs.ts`), and the window loads them before it renders. Only how the window looks (panel widths, language, theme, scale) stays in `localStorage`, because it is needed before the bridge answers. Values saved in `localStorage` by an earlier build move to SQLite once.
