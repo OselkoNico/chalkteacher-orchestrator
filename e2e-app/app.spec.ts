@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test } from '@playwright/test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -637,5 +638,33 @@ test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación s
   } finally {
     await app?.close();
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('avisa antes de abrir un proyecto que trae hooks de Claude Code', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'chalk-hooks-')));
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  mkdirSync(join(repo, '.claude'));
+  writeFileSync(join(repo, '.claude/settings.json'), JSON.stringify({ hooks: {} }));
+  const app = await electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  try {
+    const page = await app.firstWindow();
+    const choose = async (response: number) => {
+      await app.evaluate(
+        ({ dialog }, [folder, answer]) => {
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+          dialog.showMessageBox = async () => ({ response: answer, checkboxChecked: false });
+        },
+        [repo, response] as const,
+      );
+      return page.evaluate(() => window.chalk?.chooseRepo(undefined, 'trasladar'));
+    };
+    expect(await choose(0)).toMatchObject({ path: null, error: null });
+    expect(await choose(1)).toMatchObject({ path: repo, error: null });
+  } finally {
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
   }
 });

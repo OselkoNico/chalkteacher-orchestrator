@@ -1057,6 +1057,7 @@ export const GUARD_FILES = [
   'electron/agents/install.ts',
   'electron/agents/claude.ts',
   'electron/agents/codex.ts',
+  'electron/agents/teacher.ts',
   'electron/agents/runner.ts',
 ];
 

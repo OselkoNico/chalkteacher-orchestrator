@@ -348,7 +348,7 @@ export type TeacherActivity = z.infer<typeof TeacherActivitySchema>;
 export function teacherSystemPrompt(
   name: string,
   memory: TeacherMemory = EMPTY_MEMORY,
-  extras: { personality?: Personality | undefined; skills?: readonly Skill[] } = {},
+  extras: { personality?: Personality | undefined; skills?: readonly Skill[]; notes?: string } = {},
 ): string {
   const lines = [
     `Eres el Profesor ${name} de Chalkteacher, una escuela donde alumnos de IA (Claude Code, Codex…) hacen tareas de programación en el repositorio de Osel, que es el director y te ha contratado.`,
@@ -369,6 +369,14 @@ export function teacherSystemPrompt(
   if (tone) lines.push(tone);
   // Solo el resumen de cada skill: el SKILL.md lo lee cuando lo necesita.
   lines.push(SKILL_KEEPER_RULE, ...skillsIndex(extras.skills ?? []));
+  if (extras.notes)
+    lines.push(
+      '',
+      '<instrucciones_del_proyecto>',
+      extras.notes,
+      '</instrucciones_del_proyecto>',
+      'Síguelas al preparar la ficha. Si miras una subcarpeta que tiene su propio CLAUDE.md, léelo también.',
+    );
   // La memoria va como foto fija al empezar la sesión: así no rompe la caché del prompt.
   if (memory.general.trim())
     lines.push('', '<recuerdos_generales>', memory.general.trim(), '</recuerdos_generales>');

@@ -21,7 +21,8 @@ import {
  * (`--permission-prompts none`): lo que necesitaría permiso se deniega y el
  * alumno sigue sin ello. Solo puede ejecutar las pruebas y mirar git. Antes de
  * cada herramienta pregunta al guardia de la app (guard.ts): la lista negra se
- * niega siempre y lo de instalar te lo pregunta en vivo. Usa la sesión que ya
+ * niega siempre y lo de instalar te lo pregunta en vivo. Sus órdenes van en el
+ * sandbox de Claude Code: solo escriben en su carpeta y no salen a internet. Usa la sesión que ya
  * tengas iniciada en Claude Code; la app no lee credenciales.
  */
 
@@ -36,6 +37,8 @@ const ALLOWED = [
   'Bash(git diff *)',
   'Bash(git log *)',
 ];
+/** Con lo que Claude Code pide ejecutar una orden fuera de su sandbox. */
+export const UNSANDBOXED = 'dangerouslyDisableSandbox';
 const DISALLOWED = ['Bash(git commit *)', 'Bash(git push *)', 'Bash(git checkout *)'];
 
 /** Cómo se le concede a Claude Code lo que pidió: la orden exacta, nunca un comodín. */
@@ -270,6 +273,7 @@ export function createClaudeParser(
             ? describeCommand(command)
             : `Usar la herramienta ${name} (${command.slice(0, 120)})`
           ).slice(0, 300),
+          ...(field(input, UNSANDBOXED) === true ? { unsandboxed: true } : {}),
         };
       }
     }

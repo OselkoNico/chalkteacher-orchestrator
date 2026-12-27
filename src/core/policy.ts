@@ -226,6 +226,8 @@ function covers(rule: Rule, key: string): boolean {
 export function autoDecision(policy: PermissionPolicy, request: PermissionRequest): string | null {
   // Una puerta de decisión es tuya siempre: ningún nivel ni regla la pasa solo.
   if (request.tool === GATE_TOOL) return null;
+  // Salir del sandbox, tampoco: una regla para «npm test» no vale para eso.
+  if (request.unsandboxed) return null;
   // Por si acaso: lo que la lista negra prohíbe no se aprueba nunca, lo diga quien lo diga.
   if (request.tool === 'Bash' && judgeCommand(request.command).kind === 'prohibido') return null;
   const { category, rule } = classify(request);
@@ -245,7 +247,7 @@ export function noteApproval(
   policy: PermissionPolicy,
   request: PermissionRequest,
 ): PermissionPolicy {
-  if (request.tool === GATE_TOOL) return policy;
+  if (request.tool === GATE_TOOL || request.unsandboxed) return policy;
   const { category, rule } = classify(request);
   if (!rule || category === 'compuesta') return policy;
   // Instalar lo que ya pide el proyecto lo decide el nivel: una regla no añadiría nada.

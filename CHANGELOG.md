@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Security
+
+- **Claude students work in a sandbox.** Their terminal commands, and the tests and scripts those run, can only write to the task's folder and have no internet access, as Codex students already did. Servers on localhost still work. If a command needs more, the student asks you, and no permission level or rule approves that on its own.
+- **The teacher ignores a project's Claude Code settings.** Talking to a teacher never runs hooks from the repository. The app still gives the teacher its `CLAUDE.md`. If a project brings hooks or MCP servers, the app also tells you before opening it.
+
 ### Improvements
 
 - **Full review opens with the diff.** The changes load on their own, with the files on the left, and the buttons to approve, request changes or discard stay in view.

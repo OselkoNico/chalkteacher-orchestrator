@@ -15,4 +15,4 @@ Asking for everything makes people click «allow» without reading, so the app a
 
 ## Consequences
 
-Some commands that used to go through now ask, such as `npm install` in a project with a `prepare` script when the student has already changed files. This is a check on commands, not a sandbox: tests and scripts still run with your permissions.
+Some commands that used to go through now ask, such as `npm install` in a project with a `prepare` script when the student has already changed files. This is a check on commands, not a sandbox: that is [0009](0009-student-sandbox.md).

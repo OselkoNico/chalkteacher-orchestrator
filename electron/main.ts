@@ -71,6 +71,7 @@ import { quitWarning } from './quit';
 import { createFeed, type Feed } from './agents/feed';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
+import { repoPrograms } from './agents/repoPrograms';
 import { IPC } from './ipc';
 import { createTerminals, type Terminals } from './terminal';
 import { createBrowser, isBrowserContents, type BuiltInBrowser } from './browser';
@@ -642,6 +643,28 @@ function registerIpc(
 
   handle(IPC.githubAccount, () => githubAccount());
 
+  /** Si el repositorio trae programas para Claude Code, avisa antes de entrar. Una vez, salvo que cambien. */
+  async function acceptPrograms(root: string): Promise<boolean> {
+    const { files, mark } = await repoPrograms(root);
+    const key = `programas:${root}`;
+    if (files.length === 0 || classroom.getSetting(key) === mark) return true;
+    const window = BrowserWindow.getFocusedWindow();
+    const options = {
+      type: 'warning' as const,
+      message: 'Este proyecto trae su propia configuración de Claude Code',
+      detail: `${files.join(', ')} puede ejecutar programas (hooks o servidores MCP) o cambiar el sandbox cuando trabajen los alumnos de Claude, con tus permisos y sin preguntarte. El profesor no la usa. Ábrelo solo si te fías de quien lo escribió.`,
+      buttons: ['Cancelar', 'Abrir el proyecto'],
+      defaultId: 0,
+      cancelId: 0,
+    };
+    const { response } = window
+      ? await dialog.showMessageBox(window, options)
+      : await dialog.showMessageBox(options);
+    if (response !== 1) return false;
+    classroom.setSetting(key, mark);
+    return true;
+  }
+
   /** Entra en el proyecto de esa carpeta: guarda el aula que se deja y trae la suya. */
   async function enterProject(folder: string, input: unknown, mode: unknown, hire: unknown) {
     const move = mode !== 'nueva';
@@ -650,6 +673,7 @@ function registerIpc(
     const root = await repoRoot(folder);
     if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
     if (root === leaving) return same;
+    if (!(await acceptPrograms(root))) return same;
     const result = switchClassroom(leaving, root, input, move);
     // Un profesor nuevo se queda en el proyecto que elijas, si aún no tiene uno.
     const newTeacher = TeacherConfigSchema.safeParse(hire);
