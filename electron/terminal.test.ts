@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTerminals } from './terminal';
+import { createTerminals, defaultShell } from './terminal';
 
+const isWindows = process.platform === 'win32';
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 describe('terminales de los alumnos', () => {
@@ -17,11 +19,11 @@ describe('terminales de los alumnos', () => {
     const terminals = createTerminals({
       onData: (_id, data) => (seen += data),
       onExit: () => undefined,
-      shell: '/bin/sh',
+      shell: isWindows ? defaultShell() : '/bin/sh',
     });
     expect(terminals.open('zorro', dir, 80, 24).replay).toBe('');
-    terminals.write('zorro', 'echo "hola-$((20+22))"\n');
-    await expect.poll(() => seen, { timeout: 5000 }).toContain('hola-42');
+    terminals.write('zorro', isWindows ? 'echo "hola-$(20+22)"\r' : 'echo "hola-$((20+22))"\n');
+    await expect.poll(() => seen, { timeout: 15_000 }).toContain('hola-42');
     // Volver a abrirla en la misma carpeta no lanza otra shell: devuelve lo que mostraba.
     expect(terminals.open('zorro', dir, 100, 30).replay).toContain('hola-42');
     terminals.closeAll();

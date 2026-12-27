@@ -484,7 +484,8 @@ const SECRET_NAMES = [
  * variable o de un comodín que podría alcanzar un secreto: no se aprueba solo,
  * pero tampoco se da por malo.
  */
-function place(path: string, context: JudgeContext): 'dentro' | 'fuera' | 'no se sabe' {
+function place(original: string, given: JudgeContext): 'dentro' | 'fuera' | 'no se sabe' {
+  const [path, context] = sameRoot(original, given);
   if (path === '/dev/null' || path === '/dev/stdin') return 'dentro';
   if (/^(~|\$HOME|\$\{HOME\})/.test(path)) return 'fuera';
   const cwd = context.cwd?.replace(/\/$/, '');
@@ -613,9 +614,41 @@ function afterFlag(args: string[], flag: string): string | null {
   return null;
 }
 
+/**
+ * En Windows (la carpeta de la tarea empieza por una unidad, `C:\\`), las rutas
+ * se miran como `/C:/Users/…`: así valen las mismas reglas que en el Mac. En los
+ * demás sistemas no se toca nada: allí `\\` puede ser parte de un nombre.
+ */
+function sameRoot(path: string, context: JudgeContext): [string, JudgeContext] {
+  const { cwd } = context;
+  if (!cwd || !/^\/?[A-Za-z]:[\\/]/.test(cwd)) return [path, context];
+  const base = fromWindows(cwd);
+  const full = fromWindows(path);
+  const below = full.startsWith(`${base}/`) ? full.slice(base.length) : full;
+  // Un nombre corto (`GIT~1`) puede ser cualquier carpeta, y `.. ` puede ser `..`: no se sabe.
+  if (/~\d|(^|\/)(?!\.{1,2}(\/|$))[. ]+(\/|$)/.test(below))
+    return ['/?', { ...context, cwd: base }];
+  return [full, { ...context, cwd: base }];
+}
+
+function fromWindows(path: string): string {
+  return (
+    path
+      .replace(/\\/g, '/')
+      .replace(/^\/?([A-Za-z]):/, (_all, drive: string) => `/${drive.toUpperCase()}:`)
+      // Windows se salta los puntos y espacios del final, y `.git::$DATA` es `.git`.
+      .replace(/([^/:]):[^/]*(?=\/|$)/g, (all, before: string, at: number) =>
+        at === 1 ? all : before,
+      )
+      .replace(/([^/. ])[. ]+(?=\/|$)/g, '$1')
+      .replace(/\/$/, '')
+  );
+}
+
 /** Rutas con credenciales o con la configuración que da permisos a las IAs. */
-export function secretPath(word: string, context: JudgeContext = {}): string | null {
-  const full = word.replace(/\\/g, '/');
+export function secretPath(word: string, given: JudgeContext = {}): string | null {
+  const [path, context] = sameRoot(word, given);
+  const full = path.replace(/\\/g, '/');
   // Dentro de su carpeta se mira solo lo que hay por debajo: las carpetas de las
   // tareas viven en los datos de Chalkteacher, y eso no las hace secretas.
   const cwd = context.cwd?.replace(/\/$/, '');
@@ -663,7 +696,8 @@ function outsideTargets(
  * sí; «~», $HOME, «..» y las absolutas de fuera, no. Sin carpeta conocida,
  * solo se admiten las relativas.
  */
-export function insideCwd(path: string, context: JudgeContext): boolean {
+export function insideCwd(original: string, given: JudgeContext): boolean {
+  const [path, context] = sameRoot(original, given);
   if (path === '' || path === '.' || path === './') return true;
   if (/^(~|\$HOME|\$\{HOME\})/.test(path)) return false;
   if (path.includes('$')) return false; // Variables: no se sabe adónde apuntan.
@@ -1007,8 +1041,9 @@ function installOf(program: string, args: string[]): boolean {
  * dentro de .git, los ganchos que se ejecutan al confirmar (.husky, .githooks)
  * o la configuración de las IAs, nunca.
  */
-export function judgePath(path: string, context: JudgeContext = {}): Verdict {
-  const part = path.slice(0, 300);
+export function judgePath(original: string, given: JudgeContext = {}): Verdict {
+  const part = original.slice(0, 300);
+  const [path, context] = sameRoot(original, given);
   // El profesor mantiene las skills del proyecto; nadie más escribe en .claude/.
   if (context.skillWriter && projectSkill(path, context)) return LIBRE;
   const secret = secretPath(path, context);
@@ -1016,9 +1051,9 @@ export function judgePath(path: string, context: JudgeContext = {}): Verdict {
   if (!insideCwd(path, context))
     return { kind: 'prohibido', reason: 'queda fuera de su carpeta', part };
   const rel = context.cwd && path.startsWith(context.cwd) ? path.slice(context.cwd.length) : path;
-  if (/(^|\/)\.git(\/|$)/.test(rel))
+  if (/(^|\/)\.git(\/|$)/i.test(rel))
     return { kind: 'prohibido', reason: 'toca git por dentro', part };
-  if (/(^|\/)\.(husky|githooks)(\/|$)/.test(rel))
+  if (/(^|\/)\.(husky|githooks)(\/|$)/i.test(rel))
     return { kind: 'prohibido', reason: 'son ganchos que se ejecutan al confirmar', part };
   return LIBRE;
 }
@@ -1043,7 +1078,8 @@ export function judgeRead(path: string, context: JudgeContext = {}): Verdict {
  * Una skill del propio proyecto (`.claude/skills/<nombre>` o lo que hay
  * dentro), en su carpeta y sin `..`. Lo demás de `.claude/` sigue prohibido.
  */
-export function projectSkill(path: string, context: JudgeContext = {}): boolean {
+export function projectSkill(original: string, given: JudgeContext = {}): boolean {
+  const [path, context] = sameRoot(original, given);
   const full = path.replace(/\\/g, '/');
   if (full.split('/').includes('..') || !insideCwd(full, context)) return false;
   const cwd = context.cwd?.replace(/\/$/, '');

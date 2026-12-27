@@ -1,0 +1,2 @@
+# Same line endings on every system: tests and Prettier compare them.
+* text=auto eol=lf

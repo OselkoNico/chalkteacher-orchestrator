@@ -197,11 +197,11 @@ export const en: Strings = {
       "Dictate with your voice (macOS dictation, on your Mac). If it doesn't start, turn it on in System Settings › Keyboard › Dictation.",
     dictateWhisper: 'Dictate with Whisper',
     dictateWhisperHint:
-      'Records your voice and Whisper transcribes it on your Mac. Click again to finish; Esc to discard.',
+      'Records your voice and Whisper transcribes it on your computer. Click again to finish; Esc to discard.',
     stopDictation: 'Finish and transcribe',
     stopDictationHint: 'Stop recording and transcribe (Esc discards the recording)',
     recording: (time: string) => `Recording ${time} · click the mic to finish, Esc to discard`,
-    transcribing: (time: string) => `Transcribing on your Mac… ${time}`,
+    transcribing: (time: string) => `Transcribing on your computer… ${time}`,
     micDenied:
       'No microphone permission. Allow Chalkteacher in System Settings › Privacy & Security › Microphone.',
     heardNothing: "I didn't hear anything. Try again, a bit closer to the mic.",
@@ -215,7 +215,7 @@ export const en: Strings = {
 
   dictation: {
     title: 'Dictation',
-    note: "What the mic button uses when you write to the teacher or a student. Local Whisper records your voice and transcribes it on your Mac: it never leaves the computer, spends no tokens, and the recording is deleted as soon as there's text.",
+    note: "What the mic button uses when you write to the teacher or a student. Local Whisper records your voice and transcribes it on your computer: it never leaves it, spends no tokens, and the recording is deleted as soon as there's text.",
     whisper: 'Local Whisper (recommended)',
     whisperNote: 'Records and transcribes inside the app with whisper.cpp.',
     whisperNotReady: 'Set it up with the two steps below. Meanwhile, the mic uses Mac dictation.',
@@ -228,7 +228,7 @@ export const en: Strings = {
     installManual: 'Install Homebrew (brew.sh) and come back, or run "brew install whisper-cpp".',
     stepModel: 'Download a model (only once)',
     modelHint: {
-      'large-v3-turbo-q5_0': 'the best for your Mac',
+      'large-v3-turbo-q5_0': 'the best for your computer',
       small: 'good quality, a bit slower',
       base: 'the lightest, less accurate',
     },
@@ -257,7 +257,7 @@ export const en: Strings = {
       "You need at least one, installed and signed in. If you just installed it and it doesn't show up, restart the app.",
     checkAgain: 'Check again',
     pickProject: 'Choose a project',
-    pickProjectNote: 'A folder on your Mac that uses Git, or a GitHub repository.',
+    pickProjectNote: 'A folder on your computer that uses Git, or a GitHub repository.',
     yourRooms: 'Or go back to one of your classrooms',
     hire: 'Hire its teacher',
     hireNote: 'Once you choose the project, you pick which animal teaches it and which AI it uses.',
@@ -321,9 +321,10 @@ export const en: Strings = {
     running: 'Class running',
     awakeOn: 'Awake',
     awakeOff: 'Coffee',
-    awakeOnHint: 'Your Mac and its screen stay on until you click again. Click to let it sleep.',
+    awakeOnHint:
+      'Your computer and its screen stay on until you click again. Click to let it sleep.',
     awakeOffHint:
-      "Click so your Mac and its screen don't turn off: you can leave the computer and carry on from your phone.",
+      "Click so your computer and its screen don't turn off: you can leave and carry on from your phone.",
     working: (n: number) => `${n} in progress`,
     toReview: (n: number) => `${n} to review`,
     waiting: (n: number) => `${n} waiting`,
@@ -593,7 +594,7 @@ export const en: Strings = {
     edit: 'Edit',
     changesHint: 'What changed since the last commit',
     changes: 'Changes',
-    saveHint: 'Save (⌘S)',
+    saveHint: 'Save',
     saving: 'Saving…',
     save: 'Save',
     openInEditor: 'Open in your code editor',
@@ -1475,7 +1476,7 @@ export const en: Strings = {
         `Delete the local branch ${branch} of ${id} “${title}”.\nIt is already merged; the one on GitHub isn't touched.`,
       project: 'Project',
       remote: 'Remote',
-      localOnly: 'Only on this Mac, without touching GitHub.',
+      localOnly: 'Only on this computer, without touching GitHub.',
       delivery: 'Delivery',
       target: 'Target',
       hooksSkipped: (dir) =>

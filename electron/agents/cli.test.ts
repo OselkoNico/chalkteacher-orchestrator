@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   claudeModelFromSettings,
@@ -53,8 +54,8 @@ describe('sesión iniciada en cada CLI', () => {
 describe('abrir un archivo del informe', () => {
   it('solo dentro del repositorio, sin el «:línea» del CLI', async () => {
     const { insideRepo } = await import('./git');
-    expect(insideRepo('/r/app', 'Backend/app.js:23')).toBe('/r/app/Backend/app.js');
-    expect(insideRepo('/r/app', 'Backend/app.js:23:4')).toBe('/r/app/Backend/app.js');
+    expect(insideRepo('/r/app', 'Backend/app.js:23')).toBe(resolve('/r/app/Backend/app.js'));
+    expect(insideRepo('/r/app', 'Backend/app.js:23:4')).toBe(resolve('/r/app/Backend/app.js'));
     expect(insideRepo('/r/app', '../secreto.txt')).toBeNull();
     expect(insideRepo('/r/app', '/etc/passwd')).toBeNull();
     expect(insideRepo('/r/app', '')).toBeNull();

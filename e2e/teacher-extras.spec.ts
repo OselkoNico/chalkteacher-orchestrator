@@ -94,7 +94,7 @@ test.describe('en un Mac', () => {
       )
       .toBeGreaterThan(0.1);
     await page.getByRole('button', { name: 'Terminar y transcribir' }).click();
-    await expect(page.getByRole('status')).toContainText('Transcribiendo en tu Mac… 0:00');
+    await expect(page.getByRole('status')).toContainText('Transcribiendo en tu ordenador… 0:00');
     await expect(page.getByRole('button', { name: 'Dictar con Whisper' })).toHaveAttribute(
       'aria-busy',
       'true',

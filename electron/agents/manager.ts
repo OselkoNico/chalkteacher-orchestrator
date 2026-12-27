@@ -22,7 +22,7 @@ import {
   restoreSnapshot,
   snapshot,
 } from './git';
-import type { CliParser, Watched } from './parser';
+import { relative, type CliParser, type Watched } from './parser';
 import { QUIT_REASON, runCli } from './runner';
 import type { Effort } from '../../src/core/types';
 import {
@@ -112,7 +112,7 @@ export function createAgentManager(deps: ManagerDeps) {
   function busy(taskId: string, path: string): string | null {
     const own = touching.get(taskId);
     if (!own) return null;
-    const rel = path.startsWith(`${own.cwd}/`) ? path.slice(own.cwd.length + 1) : path;
+    const rel = relative(path, own.cwd);
     for (const [other, info] of touching) {
       if (other !== taskId && info.files.has(rel)) return other;
     }
@@ -163,7 +163,8 @@ export function createAgentManager(deps: ManagerDeps) {
       return fail(texts().cli.prepareBranch(request.branch, String(error).slice(0, 300)));
     }
 
-    // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var).
+    // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var; en Windows,
+    // los nombres cortos se alargan): se les da la carpeta ya resuelta.
     const cwd = await realpath(dir).catch(() => dir);
     const spec = clis[request.providerId];
     // Su nivel decide modelo y esfuerzo (tu tabla de Ajustes); sin modelo, el de tu CLI.
@@ -239,10 +240,10 @@ export function createAgentManager(deps: ManagerDeps) {
         if (other && !watch) {
           deps.onEvent(taskId, {
             kind: 'aviso',
-            text: liveTexts().overlap(target.replace(`${cwd}/`, ''), other),
+            text: liveTexts().overlap(relative(target, cwd), other),
           });
         }
-        mine.files.add(target.startsWith(`${cwd}/`) ? target.slice(cwd.length + 1) : target);
+        mine.files.add(relative(target, cwd));
       }
       if (verdict.kind !== 'prohibido') return null;
       if (watch) {
@@ -276,7 +277,7 @@ export function createAgentManager(deps: ManagerDeps) {
       outcome = await runCli({
         command: spec.command,
         args: spec.args(request.effort, request.resume, watch?.settings ?? null, request.model),
-        cwd: dir,
+        cwd,
         prompt,
         parser: spec.parser(cwd, watch?.refused),
         onEvent,

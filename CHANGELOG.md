@@ -4,6 +4,7 @@
 
 - **A three-step welcome.** The first screen takes you through checking your AIs, choosing a project and hiring its teacher. It shows which AI is ready, missing or signed out, with the command to sign in.
 - **Permissions in one line.** The teacher's chat and the blackboard no longer repeat the whole request. Answer takes you to it in the Review panel, or opens the Inbox from the blackboard.
+- **Getting ready for Linux and Windows.** Shortcuts show as Ctrl outside a Mac, the window has its own icon there, and the texts no longer assume you are on a Mac.
 
 ## 1.1.0 (2026-12-27)
 

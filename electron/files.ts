@@ -179,8 +179,10 @@ export async function writeProjectFile(
       error: texts().files.changed,
     };
   }
-  const handle = await open(file, constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW);
+  const handle = await open(file, constants.O_WRONLY | constants.O_NOFOLLOW);
   try {
+    // Vaciarlo aparte: Windows no deja abrir y vaciar a la vez sin permiso para crearlo.
+    await handle.truncate(0);
     await handle.writeFile(content, 'utf8');
   } finally {
     await handle.close();

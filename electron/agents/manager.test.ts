@@ -29,6 +29,8 @@ function throwawayRepo(): string {
   const dir = mkdtempSync(join(tmpdir(), 'chalk-repo-'));
   dirs.push(dir);
   git(dir, 'init', '-q', '-b', 'main');
+  // Los finales de línea, tal cual: Git para Windows los cambia de serie.
+  git(dir, 'config', 'core.autocrlf', 'false');
   writeFileSync(join(dir, 'saludo.ts'), "export const saludo = 'hola';\n");
   git(dir, 'add', '-A');
   git(dir, 'commit', '-qm', 'inicio');

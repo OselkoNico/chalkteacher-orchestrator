@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { pref, setPref } from '../prefs';
 import { t } from '../i18n';
+import { shortcut } from './platform';
 export const commands = {
   k: t.commands,
   p: t.searchFile,
@@ -65,7 +66,7 @@ export function Shortcuts() {
                 value={key}
                 disabled={key !== keys[id] && Object.values(keys).includes(key)}
               >
-                ⌘ / Ctrl + {key.toUpperCase()}
+                {shortcut(key)}
               </option>
             ))}
           </select>
