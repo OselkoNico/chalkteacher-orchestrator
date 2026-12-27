@@ -1236,6 +1236,14 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
   app.setPath('userData', dataFolder(app.getPath('appData'), app.isPackaged));
 }
 
+// En Linux, el nombre con el que el escritorio reconoce la app instalada: el de
+// su acceso directo (scripts/make-deb.mjs). Sin él, la ventana y los avisos salen
+// como «chalkteacher-orchestrator» y sin su icono.
+if (process.platform === 'linux' && app.isPackaged) {
+  app.setName('Chalkteacher');
+  app.setDesktopName('chalkteacher.desktop');
+}
+
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.
 if (!app.requestSingleInstanceLock()) {
   // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
