@@ -33,6 +33,7 @@ export const es = {
   loadFailed: 'Error al cargar. Reintentar',
   openLocal: 'Abrir proyecto local',
   missingCli: 'Instala el CLI y reinicia',
+  signedOutCli: (command: string) => `sin sesión: ejecuta «${command}» en tu terminal`,
   commands: 'Buscar acciones, tareas y aulas',
   searchFile: 'Buscar archivo',
   generalSettings: 'General',
@@ -315,6 +316,8 @@ export const es = {
     toReview: (n: number) => `${n} para revisar`,
     waiting: (n: number) => `${n} esperando`,
     students: (n: number) => `${n} alumnos`,
+    signedOut: (cli: string) => `${cli} sin sesión`,
+    signedOutHint: 'Pulsa para ver cómo iniciar sesión.',
   },
 
   topBar: {
@@ -670,6 +673,8 @@ export const es = {
       `${provider ?? 'Esta IA'} todavía no tiene CLI en Chalkteacher.`,
     cliMissing: (provider: string) =>
       `No encuentro el CLI de ${provider}. Instálalo e inicia sesión en tu terminal.`,
+    cliSignedOut: (provider: string, command: string) =>
+      `${provider} no tiene la sesión iniciada. Ejecuta «${command}» en tu terminal y vuelve aquí.`,
     chooseRepo: 'Elige el repositorio del proyecto en la barra lateral.',
     cliInfo: (provider: string | undefined, version: string, model: string) =>
       `${provider} CLI ${version} · ${model} · trabaja en una rama aparte de tu repositorio`,
@@ -827,6 +832,11 @@ export const es = {
     clisNote:
       'Los alumnos y el profesor usan los CLI oficiales de tu ordenador, con tu suscripción.',
     notInstalled: 'no instalado',
+    signedIn: 'sesión iniciada',
+    signedOut: 'sin sesión',
+    signedUnknown: 'sesión sin comprobar',
+    signInWith: (cli: string) => `${cli} no tiene la sesión iniciada. Ejecuta esto en tu terminal:`,
+    signInAfter: 'Al volver a esta ventana lo compruebo otra vez.',
     latest: (v: string) => `última ${v}`,
     upToDate: 'al día',
     checking: 'mirando…',

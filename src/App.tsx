@@ -22,7 +22,7 @@ import { StudentPicker } from './ui/StudentPicker';
 import { SchoolSettings } from './ui/SchoolSettings';
 import { EditorPicker } from './ui/EditorPicker';
 import { desktopBridge } from './desktop';
-import { agentLabel, lastModel, taskEffort } from './core/live';
+import { agentLabel, lastModel, SIGN_IN_COMMAND, signedOutClis, taskEffort } from './core/live';
 import {
   fichaPlan,
   fichaWho,
@@ -307,6 +307,8 @@ function Classroom() {
                 )
               : teacherMeta(teacher, classroom.real.repo);
 
+  const signedOut = signedOutClis(classroom.real.clis);
+
   return (
     <div className={styles.app}>
       <TopBar
@@ -550,6 +552,7 @@ function Classroom() {
                   {(['claude', 'codex'] as const).map((id) => (
                     <p key={id}>
                       {id} · {classroom.real.clis?.[id].version ?? t.missingCli}
+                      {signedOut.includes(id) && ` · ${t.signedOutCli(SIGN_IN_COMMAND[id])}`}
                     </p>
                   ))}
                   {classroom.classrooms
@@ -601,7 +604,7 @@ function Classroom() {
                   onChooseEditor={(app) => void classroom.real.chooseEditor(app)}
                   levels={classroom.real.levels}
                   onChangeLevels={classroom.real.saveLevels}
-                  onCliUpdated={classroom.real.refreshClis}
+                  onRefreshClis={classroom.real.refreshClis}
                   models={teacher.models}
                 />
               ) : picking ? (
@@ -814,7 +817,16 @@ function Classroom() {
         }
       </div>
 
-      <StatusBar state={state} paused={classroom.paused} limits={limits} />
+      <StatusBar
+        state={state}
+        paused={classroom.paused}
+        limits={limits}
+        signedOut={signedOut}
+        onSignedOut={() => {
+          select('escuela');
+          requestAnimationFrame(() => document.getElementById('ajuste-9')?.click());
+        }}
+      />
       {classroom.real.editorAsk && (
         <EditorPicker
           editors={classroom.real.editorAsk.editors}

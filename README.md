@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/abb01a61-755c-46df-8e3c-97c52e261ea1
 
 ## Install
 
-You need a Mac, Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`) and the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs, installed and signed in.
+You need a Mac, Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`) and the [Codex](https://github.com/openai/codex) and [Claude Code](https://docs.anthropic.com/claude-code) CLIs, installed and signed in. If one is signed out, the app tells you and shows the command to sign in.
 
 To run it from the code:
 

@@ -157,6 +157,27 @@ export function useRealAgents(
     policy.current = state.permissions;
   }, [state.permissions]);
 
+  /** Cada consulta lleva un número: si dos se cruzan, vale la última. */
+  const clisAsked = useRef(0);
+  /** Vuelve a mirar los CLI: su versión y si tienen la sesión iniciada. */
+  const refreshClis = useCallback(() => {
+    const mine = ++clisAsked.current;
+    const take = (status: CliStatus | null) => {
+      if (mine === clisAsked.current) setClis(status);
+    };
+    bridge?.cliStatus().then(
+      (raw) => take(CliStatusSchema.safeParse(raw).data ?? null),
+      () => take(null),
+    );
+  }, [bridge]);
+
+  // Al abrir y al volver a la ventana: quizá vienes de iniciar sesión en tu terminal.
+  useEffect(() => {
+    refreshClis();
+    window.addEventListener('focus', refreshClis);
+    return () => window.removeEventListener('focus', refreshClis);
+  }, [refreshClis]);
+
   /** El último número aplicado: un lote o un elemento repetido no se aplica dos veces. */
   const lastSeen = useRef<{ run: string; seq: number } | null>(null);
   /** Lotes que llegaron antes de tener el aula cargada y al día. */
@@ -186,6 +207,8 @@ export function useRealAgents(
         void bridge?.answerAgent(item.taskId, true).catch(() => undefined);
       }
       send({ type: 'realFeed', now: Date.now(), run: batch.run, items: fresh, approved });
+      // Un fallo puede ser una sesión caducada: se vuelve a preguntar al CLI.
+      if (fresh.some((i) => i.type === 'fin' && !i.result.ok)) refreshClis();
       const events = fresh.flatMap((i) => (i.type === 'evento' ? [i] : []));
       if (events.length === 0) return;
       setLive((all) => {
@@ -202,24 +225,12 @@ export function useRealAgents(
         return next;
       });
     },
-    [bridge, send],
+    [bridge, send, refreshClis],
   );
-
-  /** Vuelve a mirar las versiones de los CLI (tras actualizar uno). */
-  const refreshClis = useCallback(() => {
-    bridge?.cliStatus().then(
-      (status) => setClis(CliStatusSchema.parse(status)),
-      () => setClis(null),
-    );
-  }, [bridge]);
 
   useEffect(() => {
     if (!bridge) return;
     bridge.getRepo().then(setRepo, () => setRepo(null));
-    bridge.cliStatus().then(
-      (status) => setClis(CliStatusSchema.parse(status)),
-      () => setClis(null),
-    );
 
     return bridge.onAgentFeed((raw) => {
       const batch = FeedBatchSchema.safeParse(raw);

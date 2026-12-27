@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   claudeModelFromSettings,
   claudeModelsFromConfig,
+  claudeSignedIn,
   codexModelFromToml,
   codexModelsFromCache,
+  codexSignedIn,
+  codexUsesOwnProvider,
 } from './cli';
 
 describe('modelo configurado en cada CLI', () => {
@@ -19,6 +22,31 @@ describe('modelo configurado en cada CLI', () => {
     expect(claudeModelFromSettings('{"model":"opus"}')).toBe('opus');
     expect(claudeModelFromSettings('{"theme":"dark"}')).toBeNull();
     expect(claudeModelFromSettings('no es json')).toBeNull();
+  });
+});
+
+describe('sesión iniciada en cada CLI', () => {
+  it('Claude Code: solo cuenta loggedIn; sin una respuesta clara, no se sabe', () => {
+    expect(claudeSignedIn('{"loggedIn":true,"email":"a@b.c"}')).toBe(true);
+    expect(claudeSignedIn('{"loggedIn":false,"authMethod":"none"}')).toBe(false);
+    expect(claudeSignedIn('{"loggedIn":"sí"}')).toBeNull();
+    expect(claudeSignedIn('null')).toBeNull();
+    expect(claudeSignedIn("error: unknown command 'auth'")).toBeNull();
+  });
+
+  it('Codex: lo que responde login status, salga por stdout o por stderr', () => {
+    expect(codexSignedIn('\nLogged in using ChatGPT\n')).toBe(true);
+    expect(codexSignedIn('Logged in using an API key - sk-***')).toBe(true);
+    expect(codexSignedIn('\nNot logged in\n')).toBe(false);
+    expect(codexSignedIn("error: unrecognized subcommand 'status'")).toBeNull();
+    expect(codexSignedIn('')).toBeNull();
+  });
+
+  it('Codex: con un proveedor propio no hace falta sesión', () => {
+    expect(codexUsesOwnProvider('model_provider = "ollama"\n')).toBe(true);
+    expect(codexUsesOwnProvider('model_provider = "openai"\n')).toBe(false);
+    expect(codexUsesOwnProvider('[profiles.x]\nmodel_provider = "ollama"\n')).toBe(false);
+    expect(codexUsesOwnProvider('')).toBe(false);
   });
 });
 

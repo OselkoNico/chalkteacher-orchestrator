@@ -30,6 +30,7 @@ export const en: Strings = {
   loadFailed: 'Could not load. Retry',
   openLocal: 'Open local project',
   missingCli: 'Install the CLI and restart',
+  signedOutCli: (command: string) => `signed out: run "${command}" in your terminal`,
   commands: 'Find actions, tasks and classrooms',
   searchFile: 'Find file',
   generalSettings: 'General',
@@ -307,6 +308,8 @@ export const en: Strings = {
     toReview: (n: number) => `${n} to review`,
     waiting: (n: number) => `${n} waiting`,
     students: (n: number) => `${n} students`,
+    signedOut: (cli: string) => `${cli} signed out`,
+    signedOutHint: 'Click to see how to sign in.',
   },
 
   topBar: {
@@ -670,6 +673,8 @@ export const en: Strings = {
       `${provider ?? 'This AI'} doesn't have a CLI in Chalkteacher yet.`,
     cliMissing: (provider: string) =>
       `I can't find the ${provider} CLI. Install it and sign in from your terminal.`,
+    cliSignedOut: (provider: string, command: string) =>
+      `${provider} is signed out. Run "${command}" in your terminal and come back here.`,
     chooseRepo: "Choose the project's repository in the sidebar.",
     cliInfo: (provider: string | undefined, version: string, model: string) =>
       `${provider} CLI ${version} · ${model} · works on a separate branch of your repository`,
@@ -827,6 +832,11 @@ export const en: Strings = {
     clisNote:
       'Students and the teacher use the official CLIs on your computer, with your subscription.',
     notInstalled: 'not installed',
+    signedIn: 'signed in',
+    signedOut: 'signed out',
+    signedUnknown: 'sign-in not checked',
+    signInWith: (cli: string) => `${cli} is signed out. Run this in your terminal:`,
+    signInAfter: 'I check again when you come back to this window.',
     latest: (v: string) => `latest ${v}`,
     upToDate: 'up to date',
     checking: 'checking…',

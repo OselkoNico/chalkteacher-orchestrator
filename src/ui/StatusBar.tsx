@@ -1,4 +1,5 @@
 import { boardStatus } from '../core/engine';
+import type { RealProvider } from '../core/live';
 import type { ClassroomState, TaskStatus } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { LimitChips } from './Limits';
@@ -14,11 +15,17 @@ export function StatusBar({
   state,
   paused,
   limits,
+  signedOut = [],
+  onSignedOut,
 }: {
   state: ClassroomState;
   paused: boolean;
   /** Tus límites de 5 horas y semanales (solo en la app). */
   limits?: LimitsView;
+  /** Los CLI instalados que no tienen la sesión iniciada. */
+  signedOut?: RealProvider[];
+  /** Al pulsar ese aviso: cómo iniciar sesión, en los ajustes. */
+  onSignedOut?: () => void;
 }) {
   const s = t.statusBar;
   const { awake, setAwake } = useAwake();
@@ -31,6 +38,18 @@ export function StatusBar({
         {s.toReview(count('en_revision'))}
       </span>
       <span>{s.waiting(count('bloqueada'))}</span>
+      {signedOut.map((id) => (
+        <button
+          type="button"
+          key={id}
+          className={styles.signedOut}
+          title={s.signedOutHint}
+          onClick={onSignedOut}
+          data-testid={`sin-sesion-${id}`}
+        >
+          {s.signedOut(state.providers.find((p) => p.id === id)?.name ?? id)}
+        </button>
+      ))}
       <span className={styles.right}>{s.students(state.agents.length)}</span>
       {awake && (
         <button
