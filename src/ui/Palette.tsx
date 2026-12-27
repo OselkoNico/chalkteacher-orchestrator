@@ -1,6 +1,6 @@
 import { availableCommands, bindings } from './Shortcuts';
 import { pref, setPref } from '../prefs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { completionPeriod, periodRows } from '../core/coordination';
 import { desktopBridge } from '../desktop';
 import type { Classroom } from '../useClassroom';
@@ -8,10 +8,24 @@ import { t } from '../i18n';
 import { activeNotices } from '../core/notices';
 import { activityWarning, taskPhase } from '../core/delivery';
 import { taskDoer } from '../core/engine';
+import type { Task } from '../core/types';
 import type { OpenedFile } from './FileView';
+import { PermissionBox } from './PermissionBox';
 
 type Mode = 'actions' | 'files' | 'attention';
-type Item = { label: string; run: () => void; key?: string; rank?: number; alarm?: string };
+type Item = {
+  label: string;
+  run: () => void;
+  key?: string;
+  rank?: number;
+  alarm?: string;
+  /** Un permiso de esta aula: se responde aquí mismo, sin ir a otro sitio. */
+  ask?: { id: string; task: Task };
+};
+
+/** Tras responder, la lista sube: un doble clic no puede responder también al siguiente permiso. */
+const ANSWER_GAP = 500;
+
 export function Palette({
   c,
   select,
@@ -46,6 +60,14 @@ export function Palette({
   }, []);
   const [visible, show] = useState(false);
   const repo = c.real.repo;
+  const answeredAt = useRef(0);
+  const answer = (taskId: string, allow: boolean, instruction?: string) => {
+    if (Date.now() - answeredAt.current < ANSWER_GAP) return;
+    answeredAt.current = Date.now();
+    c.answerPermission(taskId, allow, instruction);
+    // Su botón desaparece: el foco se queda en la bandeja.
+    dialog()?.querySelector('input')?.focus();
+  };
   const search = q.trim().toLowerCase();
   const [matches, setMatches] = useState<import('../core/history').ChatSession[]>([]);
   const [past, read] = useState<import('../core/history').ChatSession | null>(null);
@@ -257,11 +279,16 @@ export function Palette({
     return [{ label: describe(x.id) + ' · ' + t[why], run: () => go(x.id), alarm: key }];
   });
   const attention: Item[] = [
-    ...notices.map((n) => ({
-      rank: n.kind === 'revision' ? 1 : 0,
-      label: (repo?.split('/').at(-1) ?? '') + ' · ' + reason(n.kind) + ' · ' + describe(n.taskId),
-      run: () => go(n.taskId),
-    })),
+    ...notices.map((n) => {
+      const task = n.kind === 'permiso' && tasks.find((x) => x.id === n.taskId);
+      return {
+        rank: n.kind === 'revision' ? 1 : 0,
+        label:
+          (repo?.split('/').at(-1) ?? '') + ' · ' + reason(n.kind) + ' · ' + describe(n.taskId),
+        run: () => go(n.taskId),
+        ...(task ? { ask: { id: n.key, task } } : {}),
+      };
+    }),
     ...tasks
       .filter(
         (x) => x.status === 'bloqueada' || (x.status === 'programada' && x.dependsOn.length > 0),
@@ -381,7 +408,7 @@ export function Palette({
         onKeyDown={(e) => {
           if (
             e.nativeEvent.isComposing ||
-            (e.target instanceof Element && e.target.matches('select,input[type=date]'))
+            (e.target instanceof Element && e.target.matches('select,textarea,input[type=date]'))
           )
             return;
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -503,7 +530,12 @@ export function Palette({
           </article>
         )}
         {items.slice(0, count).map((x, i) =>
-          x.alarm ? (
+          x.ask ? (
+            <div className="ask" key={x.ask.id}>
+              <button onClick={() => choose(x)}>{x.label}</button>
+              <PermissionBox task={x.ask.task} onAnswer={answer} />
+            </div>
+          ) : x.alarm ? (
             <div className="alarm" key={x.alarm}>
               <button onClick={() => choose(x)}>{x.label}</button>
               <button

@@ -133,7 +133,8 @@ export const es = {
   clearFilter: 'Quitar filtro',
   showFilters: 'Filtros',
   closePalette: 'Cerrar',
-  inboxHelp: 'Permisos, entregas y otros avisos de todas tus aulas. Elige uno para verlo.',
+  inboxHelp:
+    'Permisos, entregas y otros avisos de todas tus aulas. Elige uno para verlo. Los permisos de esta aula se responden aquí mismo.',
   emptyInbox: 'No tienes asuntos pendientes.',
   motionHelp: 'Los personajes y los controles se quedan quietos. Los estados siguen visibles.',
   noticeHelp:

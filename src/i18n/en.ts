@@ -130,7 +130,8 @@ export const en: Strings = {
   clearFilter: 'Clear filter',
   showFilters: 'Filters',
   closePalette: 'Close',
-  inboxHelp: 'Permissions, deliveries and other alerts from all classrooms. Select one to open it.',
+  inboxHelp:
+    'Permissions, deliveries and other alerts from all classrooms. Select one to open it. You can answer this classroom’s permission requests right here.',
   emptyInbox: 'You’re all caught up.',
   motionHelp: 'Characters and controls stay still. Status labels remain visible.',
   noticeHelp:
