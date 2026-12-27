@@ -12,8 +12,11 @@ import type { ReviewHandlers } from './ProjectPanel';
 import { Avatar } from './Avatar';
 import { Markdown } from './Markdown';
 import { ReviewDiff } from './ReviewDiff';
-import { t } from '../i18n';
+import { stringsFor, t } from '../i18n';
 import styles from './ProjectPanel.module.css';
+
+/** Cómo acaba un diff cortado (electron/agents/git.ts), en cualquiera de los dos idiomas. */
+const CUT_MARKS = (['es', 'en'] as const).map((l) => stringsFor(l).system.git.diffCut);
 const s = t.projectPanel;
 type Base = 'original' | 'previous' | 'current';
 
@@ -146,7 +149,7 @@ export function ReviewItem({
       (diff) => {
         if (wanted.current !== view) return;
         setLoaded({ view, patch: diff });
-        if (diff.includes('(cortado:')) setCut(true);
+        if (CUT_MARKS.some((mark) => diff.endsWith(mark))) setCut(true);
       },
       (e: unknown) => {
         if (wanted.current === view) setLoaded({ view, failure: String(e) });

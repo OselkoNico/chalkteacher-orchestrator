@@ -14,7 +14,7 @@ import {
   type CliParser,
   type Watched,
 } from './parser';
-import { texts } from '../language';
+import { askTexts, currentLanguage, liveTexts, texts } from '../language';
 
 /**
  * Claude Code en modo no interactivo: `claude -p --output-format stream-json`.
@@ -226,10 +226,7 @@ export function createClaudeParser(
         if (Array.isArray(denials) && denials.length > 0) {
           events.push({
             kind: 'aviso',
-            text:
-              denials.length === 1
-                ? 'Se le negó 1 acción que habría necesitado permiso.'
-                : `Se le negaron ${denials.length} acciones que habrían necesitado permiso.`,
+            text: liveTexts().denied(denials.length),
           });
         }
         return events;
@@ -271,8 +268,8 @@ export function createClaudeParser(
           command,
           reason: text(field(input, 'description'), 300),
           what: (name === 'Bash'
-            ? describeCommand(command)
-            : `Usar la herramienta ${name} (${command.slice(0, 120)})`
+            ? describeCommand(command, {}, currentLanguage())
+            : askTexts().useTool(name, command.slice(0, 120))
           ).slice(0, 300),
           ...(field(input, UNSANDBOXED) === true ? { unsandboxed: true } : {}),
         };

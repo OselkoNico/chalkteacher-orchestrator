@@ -35,6 +35,7 @@ import {
   type AutomationTemplate,
 } from './automations';
 import { cronLabel } from './cron';
+import { reasonText } from './reasons';
 import {
   OpinionSchema,
   FileChangeSchema,
@@ -187,12 +188,7 @@ export function reducer(
       const task = draft.tasks.find((x) => x.id === action.taskId);
       if (!task || !heldByAi(draft, task, limits, action.now, signedOut)) break;
       task.ignoreLimit = true;
-      addLog(
-        draft,
-        action.now,
-        'info',
-        `${task.id} empieza aunque su IA esté al límite o sin sesión.`,
-      );
+      addLog(draft, action.now, 'info', t.log.skipsWait(task.id));
       break;
     }
     case 'priority': {
@@ -233,7 +229,7 @@ export function reducer(
         draft,
         action.now,
         'info',
-        `${action.enabled ? 'Reanudas' : 'Pausas'} la automatización ${automation.id} «${automation.template.title}».`,
+        t.log.automationToggled(action.enabled, automation.id, automation.template.title),
       );
       break;
     }
@@ -250,7 +246,7 @@ export function reducer(
         draft,
         action.now,
         'info',
-        `Borras la automatización ${automation.id} «${automation.template.title}». Sus tareas siguen.`,
+        t.log.automationDeleted(automation.id, automation.template.title),
       );
       break;
     }
@@ -285,19 +281,14 @@ export function reducer(
       const level = PermissionLevelSchema.safeParse(action.level);
       if (level.success && level.data !== draft.permissions.level) {
         draft.permissions.level = level.data;
-        addLog(
-          draft,
-          action.now,
-          'info',
-          `Permisos de los alumnos: nivel ${LEVEL_LABELS[level.data]}.`,
-        );
+        addLog(draft, action.now, 'info', t.log.level(LEVEL_LABELS[level.data]));
       }
       break;
     }
     case 'acceptRule': {
       const label = draft.permissions.proposals.find((p) => p.key === action.key)?.label;
       draft.permissions = acceptProposal(draft.permissions, action.key, action.now);
-      if (label) addLog(draft, action.now, 'info', `Nueva regla: «${label}» ya no se pregunta.`);
+      if (label) addLog(draft, action.now, 'info', t.log.ruleAdded(label));
       break;
     }
     case 'dismissRule':
@@ -306,8 +297,7 @@ export function reducer(
     case 'removeRule': {
       const label = draft.permissions.rules.find((r) => r.key === action.key)?.label;
       draft.permissions = removeRule(draft.permissions, action.key);
-      if (label)
-        addLog(draft, action.now, 'info', `Quitas la regla «${label}»: se vuelve a preguntar.`);
+      if (label) addLog(draft, action.now, 'info', t.log.ruleRemoved(label));
       break;
     }
     case 'retryWith':
@@ -374,20 +364,20 @@ export function validateNewTask(state: ClassroomState, input: unknown): Validati
   const errors: string[] = [];
 
   if (data.providerId !== '' && !state.providers.some((p) => p.id === data.providerId)) {
-    errors.push('Esa IA no existe en el aula');
+    errors.push(t.log.errors.noAi);
   }
   if (data.teacher) {
     // El profesor trabaja con su propia IA: no la coge ningún alumno.
-    if (data.assignedAgentId !== null) errors.push('Una tarea del profesor no lleva alumno');
-    if (!isRealProvider(data.providerId)) errors.push('El profesor solo trabaja con su CLI');
+    if (data.assignedAgentId !== null) errors.push(t.log.errors.teacherAlone);
+    if (!isRealProvider(data.providerId)) errors.push(t.log.errors.teacherCli);
   } else if (data.assignedAgentId !== null) {
     const agent = state.agents.find((a) => a.id === data.assignedAgentId);
-    if (!agent) errors.push('Ese alumno no existe');
-    else if (agent.providerId !== data.providerId) errors.push('Ese alumno no es de esa IA');
+    if (!agent) errors.push(t.log.errors.noStudent);
+    else if (agent.providerId !== data.providerId) errors.push(t.log.errors.otherAi);
   }
   for (const depId of data.dependsOn) {
     if (!state.tasks.some((t) => t.id === depId && !t.discarded))
-      errors.push(`La tarea ${depId} no existe`);
+      errors.push(t.log.errors.noTask(depId));
   }
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
@@ -395,7 +385,7 @@ export function validateNewTask(state: ClassroomState, input: unknown): Validati
 function createTask(draft: ClassroomState, input: unknown, now: number): void {
   const check = validateNewTask(draft, input);
   if (!check.ok) {
-    addLog(draft, now, 'info', `Tarea rechazada: ${check.errors.join('; ')}`);
+    addLog(draft, now, 'info', t.log.taskRejected(check.errors.join('; ')));
     return;
   }
   // validateNewTask ya lo ha comprobado; parse no puede fallar aquí.
@@ -456,13 +446,13 @@ function createTask(draft: ClassroomState, input: unknown, now: number): void {
   draft.tasks.push(task);
 
   const who = task.teacher
-    ? 'para hacerla él mismo'
+    ? t.log.forTeacher
     : task.assignedAgentId
-      ? `para ${agentName(draft, task.assignedAgentId)}`
+      ? t.log.forStudent(agentName(draft, task.assignedAgentId))
       : task.providerId
-        ? `en la sección de ${providerName(draft, task.providerId)}`
-        : 'sin IA todavía';
-  addLog(draft, now, 'info', `El profesor escribe ${id} «${task.title}» ${who} (${status}).`);
+        ? t.log.forAi(providerName(draft, task.providerId))
+        : t.log.forNobody;
+  addLog(draft, now, 'info', t.log.taskWritten(id, task.title, who, t.log.status(status)));
 }
 
 // ---------------------------------------------------------------------------
@@ -480,7 +470,7 @@ function activateIdea(
   // Una idea no tiene IA hasta que la mandas a la pizarra: entonces se elige.
   const chosen = providerId ?? task.providerId;
   if (!draft.providers.some((p) => p.id === chosen)) {
-    addLog(draft, now, 'info', `${task.id} necesita una IA para ir a la pizarra.`);
+    addLog(draft, now, 'info', t.log.needsAi(task.id));
     return;
   }
   if (chosen !== task.providerId) {
@@ -490,7 +480,7 @@ function activateIdea(
   }
   task.status = 'lista';
   task.failure = null;
-  addLog(draft, now, 'info', `El profesor activa la idea ${task.id}.`);
+  addLog(draft, now, 'info', t.log.ideaActivated(task.id));
 }
 
 function approveTask(
@@ -504,7 +494,7 @@ function approveTask(
   if (approval) task.approval = { commit: approval.commit, base: approval.base };
   task.status = 'terminada';
   task.reviewComments = [];
-  addLog(draft, now, 'fin', `El profesor aprueba ${task.id}. Terminada.`);
+  addLog(draft, now, 'fin', t.log.approved(task.id));
 }
 
 /**
@@ -552,8 +542,8 @@ function releaseScheduledTasks(draft: ClassroomState, now: number): void {
       now,
       'info',
       task.scheduledAt === null
-        ? `Ya ha terminado ${task.dependsOn.join(', ')}: ${task.id} pasa a la pizarra como lista.`
-        : `Llega la hora de ${task.id}: pasa a la pizarra como lista.`,
+        ? t.log.waitOver(task.dependsOn.join(', '), task.id)
+        : t.log.timeCame(task.id),
     );
   }
 }
@@ -593,7 +583,7 @@ export function dispatch(
     const reason = waitingReasonFor(draft, task) ?? aiReason(draft, task, limits, now, signedOut);
     if (reason !== null) {
       if (task.status !== 'bloqueada' || task.waitingReason !== reason) {
-        addLog(draft, now, 'espera', `${task.id} espera: ${reason}. Nadie se despierta.`);
+        addLog(draft, now, 'espera', t.log.waits(task.id, reason));
       }
       task.status = 'bloqueada';
       task.waitingReason = reason;
@@ -601,7 +591,7 @@ export function dispatch(
     }
 
     if (task.status === 'bloqueada') {
-      addLog(draft, now, 'info', `${task.id} ya puede empezar.`);
+      addLog(draft, now, 'info', t.log.canStart(task.id));
     }
     task.status = 'lista';
     task.waitingReason = null;
@@ -619,12 +609,12 @@ export function dispatch(
 /** Devuelve por qué una tarea no puede empezar todavía, o null si puede. */
 function waitingReasonFor(state: ClassroomState, task: Task): string | null {
   const unfinished = unfinishedDependencies(state, task);
-  if (unfinished.length > 0) return `depende de ${unfinished.join(', ')}`;
+  if (unfinished.length > 0) return t.log.dependsOn(unfinished.join(', '));
 
   const sameZone = state.tasks.find(
     (t) => t.id !== task.id && t.status === 'en_marcha' && t.zone === task.zone,
   );
-  if (sameZone) return `la zona «${task.zone}» la está usando ${sameZone.id}`;
+  if (sameZone) return t.log.zoneBusy(task.zone, sameZone.id);
 
   return null;
 }
@@ -671,7 +661,8 @@ function teacherBusy(state: ClassroomState): boolean {
 /** Quién hace la tarea, para el registro: el profesor o su alumno. */
 export function doerName(state: ClassroomState, task: Task): string {
   if (task.teacher) return task.teacher.name;
-  return state.agents.find((a) => a.id === task.agentId)?.name ?? 'El alumno';
+  const agent = state.agents.find((a) => a.id === task.agentId);
+  return agent ? studentName(agent) : t.log.theStudent;
 }
 
 /** Quién hace la tarea, para la interfaz: su retrato y su nombre completo. null: nadie aún. */
@@ -733,12 +724,7 @@ function startTask(draft: ClassroomState, task: Task, agent: Agent | null, now: 
     agent.currentTaskId = task.id;
     agent.wakeCount += 1;
   }
-  addLog(
-    draft,
-    now,
-    'asignacion',
-    `${doerName(draft, task)} coge ${task.id} en la rama ${task.branch}.`,
-  );
+  addLog(draft, now, 'asignacion', t.log.takes(doerName(draft, task), task.id, task.branch ?? ''));
 }
 
 // ---------------------------------------------------------------------------
@@ -853,12 +839,12 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
           draft,
           now,
           'asignacion',
-          `Se aprueba solo «${request.what || request.command}» en ${task.id} (${why}). Sigue.`,
+          t.log.autoApproved(request.what || request.command, task.id, why) + t.log.goesOn,
         );
         return;
       }
       task.permission = { ...request, state: 'pendiente', live: false, instruction: null };
-      addLog(draft, now, 'espera', `${name} pide permiso en ${task.id} para «${request.command}».`);
+      addLog(draft, now, 'espera', t.log.asks(name, task.id, request.command));
       return;
     }
     addLog(
@@ -866,11 +852,11 @@ function realFinished(draft: ClassroomState, taskId: string, input: unknown, now
       now,
       'info',
       never
-        ? `${name} pidió «${request.command}» en ${task.id}, que nunca se permite: ${never}.`
-        : `${name} pidió «${request.command}» en ${task.id}, pero su sesión no se puede seguir.`,
+        ? t.log.askedForbidden(name, request.command, task.id, reasonText(never))
+        : t.log.askedLost(name, request.command, task.id),
     );
   }
-  finishReal(draft, task, data.ok ? null : (data.error ?? 'Falló sin explicar por qué.'), now);
+  finishReal(draft, task, data.ok ? null : (data.error ?? t.log.failedSilently), now);
   // Cada entrega con cambios es un punto de control, si la carpeta cambió desde el último.
   const status: string = task.status; // finishReal la ha cambiado
   if (data.snapshot && status === 'en_revision' && task.changes.length > 0) {
@@ -890,7 +876,7 @@ function archiveTasks(draft: ClassroomState, taskIds: string[], now: number): vo
   );
   for (const task of done) task.archived = true;
   if (done.length > 0) {
-    addLog(draft, now, 'info', `Borras de la pizarra ${done.map((t) => t.id).join(', ')}.`);
+    addLog(draft, now, 'info', t.log.archived(done.map((x) => x.id).join(', ')));
   }
 }
 
@@ -917,7 +903,7 @@ function answerPermission(
       task.usageBefore = task.usage;
       task.resumes += 1;
     }
-    addLog(draft, now, 'asignacion', `En vez de «${what}», le dices en ${task.id}: ${other}`);
+    addLog(draft, now, 'asignacion', t.log.instead(what, task.id, other));
     return;
   }
   if (allow) draft.permissions = noteApproval(draft.permissions, task.permission);
@@ -929,9 +915,7 @@ function answerPermission(
       draft,
       now,
       allow ? 'asignacion' : 'info',
-      allow
-        ? `Apruebas «${command}» en ${task.id}. Sigue.`
-        : `Deniegas «${what}» en ${task.id}. Sigue sin ello.`,
+      allow ? t.log.allowedLive(command, task.id) : t.log.deniedLive(what, task.id),
     );
     return;
   }
@@ -941,10 +925,10 @@ function answerPermission(
     task.resumes += 1;
     if (task.permission.tool === GATE_TOOL) {
       task.gate = 'abierta';
-      addLog(draft, now, 'asignacion', `Apruebas el plan de ${task.id}. Ahora lo hace.`);
+      addLog(draft, now, 'asignacion', t.log.planApproved(task.id));
       return;
     }
-    addLog(draft, now, 'asignacion', `Apruebas «${command}» en ${task.id}. Sigue donde lo dejó.`);
+    addLog(draft, now, 'asignacion', t.log.allowed(command, task.id));
     return;
   }
   // Se paró a esperarlo: sin ese permiso no ha terminado. No va a revisar (nada que
@@ -952,12 +936,12 @@ function answerPermission(
   if (task.permission.tool === GATE_TOOL) {
     // Paras en la puerta del plan: no ha tocado nada, vuelve a ideas con su plan.
     task.permission = null;
-    finishReal(draft, task, 'La paraste en la puerta del plan, sin cambiar nada.', now);
+    finishReal(draft, task, t.log.planStopped, now);
     return;
   }
   task.permission = null;
   task.denied = what;
-  finishReal(draft, task, `Le denegaste: ${what}. Sin ese permiso no ha terminado.`, now);
+  finishReal(draft, task, t.log.denied(what), now);
 }
 
 /**
@@ -971,7 +955,7 @@ function retryWith(draft: ClassroomState, taskId: string, condition: string, now
   task.limits = [task.limits.trim(), extra].filter(Boolean).join('\n').slice(-1000);
   task.failure = null;
   task.status = 'lista';
-  addLog(draft, now, 'info', `Reintentas ${task.id} con una condición nueva: ${extra}`);
+  addLog(draft, now, 'info', t.log.retried(task.id, extra));
 }
 
 function discardTask(draft: ClassroomState, taskId: string, now: number): void {
@@ -981,7 +965,7 @@ function discardTask(draft: ClassroomState, taskId: string, now: number): void {
   task.trashFrom = task.status;
   task.archived = task.discarded = true;
   task.status = 'idea';
-  addLog(draft, now, 'info', `Papelera · ${task.id}`);
+  addLog(draft, now, 'info', t.log.trashed(task.id));
 }
 
 /**
@@ -1002,9 +986,7 @@ function requestChanges(draft: ClassroomState, taskId: string, feedback: string,
   const comments = task.reviewComments.length;
   // Ya van en lo que le llega: no se le vuelven a mandar.
   task.reviewComments = [];
-  const extra =
-    comments > 0 ? ` (y ${comments} comentario${comments === 1 ? '' : 's'} en el diff)` : '';
-  addLog(draft, now, 'asignacion', `Pides cambios en ${task.id} a ${name}: ${said || '—'}${extra}`);
+  addLog(draft, now, 'asignacion', t.log.changesAsked(task.id, name, said, comments));
 }
 
 /**
@@ -1050,7 +1032,7 @@ function checkpointRestored(
   task.changes = changes.data;
   task.files = changes.data.map((c) => c.path);
   task.restoredTo = action.sha;
-  addLog(draft, now, 'info', `Devuelves ${task.id} al punto de control ${target + 1}.`);
+  addLog(draft, now, 'info', t.log.wentBack(task.id, target + 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -1061,17 +1043,22 @@ function createAutomation(draft: ClassroomState, input: unknown, cron: string, n
   const template = AutomationTemplateSchema.safeParse(input);
   const problem = cronProblem(cron, now);
   if (!template.success || problem) {
-    addLog(draft, now, 'info', `Automatización rechazada: ${problem ?? 'la ficha no es válida'}.`);
+    addLog(draft, now, 'info', t.log.automationRejected(`${problem ?? t.log.errors.template}.`));
     return;
   }
   if (draft.automations.length >= MAX_AUTOMATIONS) {
-    addLog(draft, now, 'info', `Automatización rechazada: ya hay ${MAX_AUTOMATIONS}.`);
+    addLog(
+      draft,
+      now,
+      'info',
+      t.log.automationRejected(`${t.log.automationsFull(MAX_AUTOMATIONS)}.`),
+    );
     return;
   }
   // La ficha tiene que valer como tarea de este aula (IA, alumno, zona…).
   const check = validateNewTask(draft, taskInput(template.data));
   if (!check.ok) {
-    addLog(draft, now, 'info', `Automatización rechazada: ${check.errors.join('; ')}`);
+    addLog(draft, now, 'info', t.log.automationRejected(check.errors.join('; ')));
     return;
   }
   const id = `A${draft.nextAutomationNumber}`;
@@ -1093,7 +1080,7 @@ function createAutomation(draft: ClassroomState, input: unknown, cron: string, n
     draft,
     now,
     'info',
-    `El profesor crea la automatización ${id} «${automation.template.title}»: ${cronLabel(automation.cron)}.`,
+    t.log.automationCreated(id, automation.template.title, cronLabel(automation.cron)),
   );
 }
 
@@ -1131,7 +1118,7 @@ function fireAutomation(
   const previous = draft.tasks.find((t) => t.id === automation.lastTaskId);
   if (previous && !previous.archived && previous.status !== 'terminada') {
     if (scheduled) automation.skipped += 1;
-    addLog(draft, now, 'info', `${automation.id} se salta esta vez: ${previous.id} sigue abierta.`);
+    addLog(draft, now, 'info', t.log.automationSkipped(automation.id, previous.id));
     return;
   }
   const before = draft.nextTaskNumber;
@@ -1143,7 +1130,7 @@ function fireAutomation(
   automation.lastTaskId = task.id;
   automation.lastRunAt = now;
   automation.runs += 1;
-  addLog(draft, now, 'asignacion', `La automatización ${automation.id} apunta ${task.id}.`);
+  addLog(draft, now, 'asignacion', t.log.automationRan(automation.id, task.id));
 }
 
 function totals(files: readonly { added: number; removed: number }[]) {
@@ -1160,7 +1147,7 @@ function finishReal(
   task: Task,
   error: string | null,
   now: number,
-  emptyReason = 'Terminó sin cambiar ningún archivo ni dejar informe.',
+  emptyReason = t.log.nothingDone,
 ): void {
   const agent = draft.agents.find((a) => a.id === task.agentId);
   if (agent && agent.currentTaskId === task.id) agent.currentTaskId = null;
@@ -1171,12 +1158,7 @@ function finishReal(
     task.status = 'en_revision';
     task.progress = 100;
     task.files = task.changes.map((f) => f.path);
-    addLog(
-      draft,
-      now,
-      'revision',
-      `${name} entrega ${task.id} con cambios reales. Espera tu revisión.`,
-    );
+    addLog(draft, now, 'revision', t.log.delivered(name, task.id));
     return;
   }
 
@@ -1187,24 +1169,14 @@ function finishReal(
     task.progress = 100;
     task.files = [];
     task.failure = null;
-    addLog(
-      draft,
-      now,
-      'revision',
-      `${name} entrega ${task.id} con un informe. Espera tu revisión.`,
-    );
+    addLog(draft, now, 'revision', t.log.reported(name, task.id));
     return;
   }
 
   task.status = 'idea';
   task.progress = 0;
   task.failure = error ?? emptyReason;
-  addLog(
-    draft,
-    now,
-    'info',
-    `${name} no pudo terminar ${task.id}: ${task.failure} Vuelve a ideas; actívala para reintentar.`,
-  );
+  addLog(draft, now, 'info', t.log.failed(name, task.id, task.failure));
 }
 
 /**
@@ -1223,12 +1195,7 @@ function realAsk(draft: ClassroomState, taskId: string, input: unknown, now: num
     return;
   task.permission = { ...request.data, state: 'pendiente', live: true, instruction: null };
   const name = doerName(draft, task);
-  addLog(
-    draft,
-    now,
-    'espera',
-    `${name} pide permiso en ${task.id} para «${request.data.command}».`,
-  );
+  addLog(draft, now, 'espera', t.log.asks(name, task.id, request.data.command));
 }
 
 /** Un permiso en vivo aprobado sin preguntarte (por tu nivel o una regla). Solo se apunta. */
@@ -1246,7 +1213,7 @@ function realAutoApproved(
     draft,
     now,
     'asignacion',
-    `Se aprueba solo «${request.data.what || request.data.command}» en ${task.id} (${why.slice(0, 300)}).`,
+    t.log.autoApproved(request.data.what || request.data.command, task.id, why.slice(0, 300)),
   );
 }
 
@@ -1281,7 +1248,7 @@ export function interruptRealTasks(
       task.status = 'en_revision';
       task.progress = 100;
       task.failure = null;
-      addLog(draft, now, 'revision', `${task.id} entregó un informe. Espera tu revisión.`);
+      addLog(draft, now, 'revision', t.log.oldReport(task.id));
       continue;
     }
     if (task.status !== 'en_marcha') continue;
@@ -1289,12 +1256,7 @@ export function interruptRealTasks(
     task.permission = null;
     if (task.sessionId) {
       task.interruption = 'esperando';
-      addLog(
-        draft,
-        now,
-        'espera',
-        `${task.id} se quedó a medias al cerrar la app. Su carpeta y su sesión siguen: pulsa «Reanudar» para que siga donde lo dejó.`,
-      );
+      addLog(draft, now, 'espera', t.log.interrupted(task.id));
       continue;
     }
     const agent = draft.agents.find((a) => a.id === task.agentId);
@@ -1302,8 +1264,8 @@ export function interruptRealTasks(
     task.status = 'idea';
     task.progress = 0;
     task.interruption = null;
-    task.failure = 'La app se cerró mientras trabajaba, antes de que su CLI empezara la sesión.';
-    addLog(draft, now, 'info', `${task.id} se quedó a medias al cerrar la app. Vuelve a ideas.`);
+    task.failure = t.log.closedEarly;
+    addLog(draft, now, 'info', t.log.backToIdeas(task.id));
   }
   return draft;
 }
@@ -1317,7 +1279,7 @@ function resumeInterrupted(draft: ClassroomState, taskId: string, now: number): 
   // Los tokens de esta vuelta se suman a los que ya llevaba.
   task.usageBefore = task.usage;
   const name = doerName(draft, task);
-  addLog(draft, now, 'asignacion', `${name} reanuda ${task.id} donde lo dejó.`);
+  addLog(draft, now, 'asignacion', t.log.resumed(name, task.id));
 }
 
 /** No reanudarla: vuelve a ideas con su carpeta, para reintentarla o descartarla. */
@@ -1325,7 +1287,7 @@ function abandonInterrupted(draft: ClassroomState, taskId: string, now: number):
   const task = draft.tasks.find((t) => t.id === taskId);
   if (!task || task.status !== 'en_marcha' || task.interruption !== 'esperando') return;
   task.interruption = null;
-  finishReal(draft, task, 'La app se cerró mientras trabajaba y no la reanudaste.', now);
+  finishReal(draft, task, t.log.notResumed, now);
 }
 
 function addLog(draft: ClassroomState, at: number, kind: LogKind, text: string): void {
@@ -1337,7 +1299,8 @@ function addLog(draft: ClassroomState, at: number, kind: LogKind, text: string):
 }
 
 function agentName(state: ClassroomState, id: string): string {
-  return state.agents.find((a) => a.id === id)?.name ?? id;
+  const agent = state.agents.find((a) => a.id === id);
+  return agent ? studentName(agent) : id;
 }
 
 function providerName(state: ClassroomState, id: string): string {

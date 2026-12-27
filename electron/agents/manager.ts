@@ -39,7 +39,8 @@ import { withInstallCheck } from './install';
 import { runApproved } from './approved';
 import { notesIn, testCommandIn, writeNotes } from './notes';
 import { withTestsFirst } from '../../src/core/odd';
-import { texts } from '../language';
+import { askTexts, currentLanguage, liveTexts, texts } from '../language';
+import { reasonText } from '../../src/core/reasons';
 
 /**
  * Lleva a los alumnos reales: para cada tarea prepara su worktree, lanza el
@@ -150,11 +151,11 @@ export function createAgentManager(deps: ManagerDeps) {
                 kind: 'herramienta',
                 tool: 'Otra',
                 target: base,
-                detail: 'empieza con este trabajo aprobado, del que depende',
+                detail: liveTexts().joined,
               }
             : {
                 kind: 'aviso',
-                text: `No pude juntar ${base} sin conflictos: empieza sin ella. Fusiónala tú y reintenta si la necesita.`,
+                text: liveTexts().notJoined(base),
               },
         );
       }
@@ -179,7 +180,7 @@ export function createAgentManager(deps: ManagerDeps) {
       await writeNotes(repo, dir, taskId, request.notes).catch((error: unknown) => {
         deps.onEvent(taskId, {
           kind: 'aviso',
-          text: `No pude dejar su ficha de tarea larga: ${String(error).slice(0, 200)}`,
+          text: liveTexts().noNotes(String(error).slice(0, 200)),
         });
       });
     }
@@ -205,7 +206,7 @@ export function createAgentManager(deps: ManagerDeps) {
       } else if (permission.tool === 'Bash') {
         deps.onEvent(taskId, {
           kind: 'aviso',
-          text: `Ejecuto lo que aprobaste: ${permission.command}`,
+          text: liveTexts().running(permission.command),
         });
         ran = await runApproved(permission.command, cwd);
         deps.onEvent(taskId, {
@@ -238,7 +239,7 @@ export function createAgentManager(deps: ManagerDeps) {
         if (other && !watch) {
           deps.onEvent(taskId, {
             kind: 'aviso',
-            text: `Cambia ${target.replace(`${cwd}/`, '')}, que también tiene cambios sin aprobar de ${other}: revisadlo al fusionar.`,
+            text: liveTexts().overlap(target.replace(`${cwd}/`, ''), other),
           });
         }
         mine.files.add(target.startsWith(`${cwd}/`) ? target.slice(cwd.length + 1) : target);
@@ -251,7 +252,7 @@ export function createAgentManager(deps: ManagerDeps) {
           await new Promise((r) => setTimeout(r, 250));
         }
       }
-      return `Frenado por la lista negra: «${verdict.part}» (${verdict.reason}). Revisa su carpeta antes de reintentar.`;
+      return liveTexts().stopped(verdict.part, reasonText(verdict.reason, currentLanguage()));
     };
 
     // El presupuesto: al pasarse de los tokens de su turno, se para a pedir permiso.
@@ -311,18 +312,21 @@ export function createAgentManager(deps: ManagerDeps) {
         snapshot: shot,
         permission: {
           tool: BUDGET_TOOL,
-          command: `Seguir con otros ${formatTokens(limit)} tokens`,
-          reason: `Ha gastado ${formatTokens(overBudget)} tokens y su presupuesto por turno era de ${formatTokens(limit)}.`,
-          what: 'Seguir trabajando aunque se pase del presupuesto de tokens de su tarea',
+          command: askTexts().budget(formatTokens(limit)),
+          reason: askTexts().budgetReason(formatTokens(overBudget), formatTokens(limit)),
+          what: askTexts().budgetWhat,
         },
       };
     }
     // Si se paró a pedir permiso: la línea PERMISO de su mensaje o lo que el CLI le negó.
     const { denied, ...rest } = outcome;
-    const asked = extractPermission(withoutDir(withoutDir(outcome.summary, cwd), dir));
+    const asked = extractPermission(
+      withoutDir(withoutDir(outcome.summary, cwd), dir),
+      currentLanguage(),
+    );
     // O se paró en la puerta del plan, a que decidas antes de tocar nada.
     const gate = request.gate
-      ? extractGate(asked.summary)
+      ? extractGate(asked.summary, currentLanguage())
       : { summary: asked.summary, request: null };
     const wanted = asked.request ?? denied ?? gate.request;
     return {

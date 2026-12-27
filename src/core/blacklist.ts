@@ -15,6 +15,9 @@
  * Sin dependencias de Node: se prueba con Vitest y se usa en los dos procesos.
  */
 
+import { stringsFor, t, type Language } from '../i18n';
+import { reasonText } from './reasons';
+
 export type Verdict =
   { kind: 'libre' } | { kind: 'preguntar' | 'prohibido'; reason: string; part: string };
 
@@ -1075,49 +1078,50 @@ const FETCHES_OTHERS = new Set([
  * Lo que quiere hacer, dicho en claro para la petición de permiso
  * («Instalar zod con npm»). La orden exacta va debajo, como detalle.
  */
-export function describeCommand(command: string, context: JudgeContext = {}): string {
+export function describeCommand(
+  command: string,
+  context: JudgeContext = {},
+  language?: Language,
+): string {
+  // Se decide con el motivo de siempre, en castellano; solo cambia cómo se cuenta.
+  const say = (language ? stringsFor(language) : t).asks;
   const verdict = judgeCommand(command, context);
-  if (verdict.kind === 'libre') return `Ejecutar «${command.slice(0, 120)}»`;
-  if (verdict.reason === OUTSIDE_READ)
-    return `Leer fuera de su carpeta: «${verdict.part.slice(0, 120)}»`;
+  if (verdict.kind === 'libre') return say.run(command.slice(0, 120));
+  if (verdict.reason === OUTSIDE_READ) return say.readOutside(verdict.part.slice(0, 120));
   const words = unwrap(splitCommand(verdict.part)[0] ?? []);
   const program = base(words[0] ?? '');
   const rest = words.slice(1).filter((a) => !a.startsWith('-'));
   const reason = verdict.reason;
   const script = /^el script «([^»]+)» (.*)$/.exec(reason);
-  if (script) return `Ejecutar el script «${script[1]}» de package.json, que ${script[2]}`;
-  if (reason.startsWith('descarga y ejecuta'))
-    return `Descargar y ejecutar el paquete «${rest[0] ?? '?'}» con ${program}`;
+  if (script) return say.script(script[1] ?? '', reasonText(script[2] ?? '', language));
+  if (reason.startsWith('descarga y ejecuta')) return say.runPackage(rest[0] ?? '?', program);
   if (/^(npm|pnpm|yarn|bun)$/.test(program) && FETCHES_OTHERS.has(rest[0] ?? ''))
-    return `Descargar o actualizar paquetes: «${verdict.part.slice(0, 120)}»`;
+    return say.fetchPackages(verdict.part.slice(0, 120));
   if (reason.startsWith('instala')) {
     // Lo que va detrás de install/add (o detrás de `-m pip install`).
     const at = rest.findIndex((w) => ['install', 'i', 'add', 'get', 'require', 'tap'].includes(w));
     const packages = at === -1 ? [] : rest.slice(at + 1);
-    return packages.length > 0
-      ? `Instalar ${list(packages)} con ${program}`
-      : `Instalar las dependencias del proyecto con ${program}`;
+    return packages.length > 0 ? say.install(list(packages), program) : say.installAll(program);
   }
   if (reason.startsWith('descarga')) {
     const url = words.find((w) => /^https?:\/\//.test(w));
     const host = url ? /^https?:\/\/([^/]+)/.exec(url)?.[1] : null;
-    return host ? `Descargar algo de internet (de ${host})` : 'Descargar algo de internet';
+    return host ? say.downloadFrom(host) : say.download;
   }
-  if (reason.startsWith('abre un servidor'))
-    return 'Arrancar un servidor que se queda escuchando en un puerto';
-  if (reason.startsWith('deja un proceso')) return 'Dejar un programa corriendo en segundo plano';
-  if (reason.startsWith('borra carpetas')) return `Borrar carpetas enteras: ${list(rest)}`;
-  if (reason.startsWith('borra o ejecuta')) return 'Borrar o cambiar muchos archivos de golpe';
-  if (reason.startsWith('consulta GitHub')) return 'Consultar GitHub por internet';
-  return reason.charAt(0).toUpperCase() + reason.slice(1);
-}
+  if (reason.startsWith('abre un servidor')) return say.server;
+  if (reason.startsWith('deja un proceso')) return say.background;
+  if (reason.startsWith('borra carpetas')) return say.deleteFolders(list(rest));
+  if (reason.startsWith('borra o ejecuta')) return say.manyFiles;
+  if (reason.startsWith('consulta GitHub')) return say.github;
+  const shown = reasonText(reason, language);
+  return shown.charAt(0).toUpperCase() + shown.slice(1);
 
-function list(items: string[]): string {
-  const shown = items.slice(0, 4).map((i) => `«${i.slice(0, 60)}»`);
-  const more = items.length > 4 ? ` y ${items.length - 4} más` : '';
-  return shown.length <= 1
-    ? `${shown[0] ?? ''}${more}`
-    : `${shown.slice(0, -1).join(', ')} y ${shown.at(-1)}${more}`;
+  function list(items: string[]): string {
+    return say.list(
+      items.slice(0, 4).map((i) => i.slice(0, 60)),
+      Math.max(0, items.length - 4),
+    );
+  }
 }
 
 /** Programas que solo leen o cuentan: con la lista negra de acuerdo, no hace falta preguntar. */

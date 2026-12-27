@@ -1239,6 +1239,184 @@ export const es = {
       `${name}: ${model}, esfuerzo ${effort}`,
     latest: (family: string) => `${family} (el último)`,
   },
+  /** Lo que pide un alumno, dicho en claro (blacklist.ts decide; aquí solo se cuenta). */
+  asks: {
+    run: (command: string) => `Ejecutar «${command}»`,
+    readOutside: (command: string) => `Leer fuera de su carpeta: «${command}»`,
+    script: (name: string, reason: string) =>
+      `Ejecutar el script «${name}» de package.json, que ${reason}`,
+    runPackage: (name: string, program: string) =>
+      `Descargar y ejecutar el paquete «${name}» con ${program}`,
+    fetchPackages: (command: string) => `Descargar o actualizar paquetes: «${command}»`,
+    install: (packages: string, program: string) => `Instalar ${packages} con ${program}`,
+    installAll: (program: string) => `Instalar las dependencias del proyecto con ${program}`,
+    downloadFrom: (host: string) => `Descargar algo de internet (de ${host})`,
+    download: 'Descargar algo de internet',
+    server: 'Arrancar un servidor que se queda escuchando en un puerto',
+    background: 'Dejar un programa corriendo en segundo plano',
+    deleteFolders: (folders: string) => `Borrar carpetas enteras: ${folders}`,
+    manyFiles: 'Borrar o cambiar muchos archivos de golpe',
+    github: 'Consultar GitHub por internet',
+    /** «a», «b» y «c», y cuántos más. */
+    list: (items: readonly string[], more: number) => {
+      const shown = items.map((i) => `«${i}»`);
+      const rest = more > 0 ? ` y ${more} más` : '';
+      return shown.length <= 1
+        ? `${shown[0] ?? ''}${rest}`
+        : `${shown.slice(0, -1).join(', ')} y ${shown.at(-1)}${rest}`;
+    },
+    readPage: (url: string) => `Leer una página de internet (${url})`,
+    change: (path: string, reason: string) => `Cambiar ${path}, aunque ${reason}`,
+    readFileOutside: (path: string) => `Leer un archivo fuera de su carpeta: ${path}`,
+    useTool: (tool: string, target: string) => `Usar la herramienta ${tool} (${target})`,
+    outsideSandbox: ', fuera de su sandbox: con internet y tus permisos',
+    checkInstall: ' (revísalo: puede no ser lo que pide tu proyecto)',
+    plan: 'Seguir con el plan que propone',
+    planReason: 'Ha propuesto su plan y espera a que decidas antes de tocar nada.',
+    budget: (tokens: string) => `Seguir con otros ${tokens} tokens`,
+    budgetReason: (spent: string, limit: string) =>
+      `Ha gastado ${spent} tokens y su presupuesto por turno era de ${limit}.`,
+    budgetWhat: 'Seguir trabajando aunque se pase del presupuesto de tokens de su tarea',
+  },
+  /** Las reglas que te propone la app y por qué algo se aprobó solo. */
+  rules: {
+    readFrom: (folder: string) => `Leer archivos de ${folder}`,
+    host: (host: string) => `Leer o descargar de ${host}`,
+    runPackages: (program: string) => `Descargar y ejecutar paquetes con ${program}`,
+    installNew: (program: string) => `Instalar paquetes nuevos con ${program}`,
+    installKnown: (program: string) =>
+      `Instalar las dependencias que ya pide el proyecto con ${program}`,
+    git: (sub: string) => `Usar «git ${sub}» (descarga de la red)`,
+    byLevel: (level: string) => `nivel ${level}`,
+    byRule: (label: string) => `tu regla «${label}»`,
+  },
+  /** Los avisos en directo que pone la app en la sesión de un alumno. */
+  live: {
+    /** Las herramientas y los resultados se guardan en castellano; se enseñan así. */
+    tools: {
+      Leer: 'Leer',
+      Editar: 'Editar',
+      Terminal: 'Terminal',
+      Buscar: 'Buscar',
+      Otra: 'Otra',
+    },
+    detail: (detail: string) => detail,
+    guardSilent: 'El guardia no pudo escuchar.',
+    joined: 'empieza con este trabajo aprobado, del que depende',
+    notJoined: (base: string) =>
+      `No pude juntar ${base} sin conflictos: empieza sin ella. Fusiónala tú y reintenta si la necesita.`,
+    noNotes: (reason: string) => `No pude dejar su ficha de tarea larga: ${reason}`,
+    running: (command: string) => `Ejecuto lo que aprobaste: ${command}`,
+    overlap: (path: string, other: string) =>
+      `Cambia ${path}, que también tiene cambios sin aprobar de ${other}: revisadlo al fusionar.`,
+    stopped: (part: string, reason: string) =>
+      `Frenado por la lista negra: «${part}» (${reason}). Revisa su carpeta antes de reintentar.`,
+    blocked: (part: string, reason: string) => `La lista negra le niega «${part}»: ${reason}.`,
+    denied: (n: number) =>
+      n === 1
+        ? 'Se le negó 1 acción que habría necesitado permiso.'
+        : `Se le negaron ${n} acciones que habrían necesitado permiso.`,
+  },
+  /** El registro de actividad y los motivos que se guardan con cada tarea. */
+  log: {
+    skipsWait: (id: string) => `${id} empieza aunque su IA esté al límite o sin sesión.`,
+    automationToggled: (on: boolean, id: string, title: string) =>
+      `${on ? 'Reanudas' : 'Pausas'} la automatización ${id} «${title}».`,
+    automationDeleted: (id: string, title: string) =>
+      `Borras la automatización ${id} «${title}». Sus tareas siguen.`,
+    level: (level: string) => `Permisos de los alumnos: nivel ${level}.`,
+    ruleAdded: (label: string) => `Nueva regla: «${label}» ya no se pregunta.`,
+    ruleRemoved: (label: string) => `Quitas la regla «${label}»: se vuelve a preguntar.`,
+    errors: {
+      noAi: 'Esa IA no existe en el aula',
+      teacherAlone: 'Una tarea del profesor no lleva alumno',
+      teacherCli: 'El profesor solo trabaja con su CLI',
+      noStudent: 'Ese alumno no existe',
+      otherAi: 'Ese alumno no es de esa IA',
+      noTask: (id: string) => `La tarea ${id} no existe`,
+      title: 'El título necesita al menos 3 letras',
+      zone: 'Indica la zona del proyecto',
+      path: 'Ruta de archivo no válida',
+      schedule: 'Una tarea programada necesita hora o una tarea a la que esperar',
+      chooseAi: 'Elige con qué IA se hace',
+      ideaAlone: 'Una idea sin IA no lleva alumno',
+      template: 'la ficha no es válida',
+    },
+    taskRejected: (errors: string) => `Tarea rechazada: ${errors}`,
+    forTeacher: 'para hacerla él mismo',
+    forStudent: (name: string) => `para ${name}`,
+    forAi: (ai: string) => `en la sección de ${ai}`,
+    forNobody: 'sin IA todavía',
+    taskWritten: (id: string, title: string, who: string, status: string) =>
+      `El profesor escribe ${id} «${title}» ${who} (${status}).`,
+    needsAi: (id: string) => `${id} necesita una IA para ir a la pizarra.`,
+    ideaActivated: (id: string) => `El profesor activa la idea ${id}.`,
+    approved: (id: string) => `El profesor aprueba ${id}. Terminada.`,
+    waitOver: (done: string, id: string) =>
+      `Ya ha terminado ${done}: ${id} pasa a la pizarra como lista.`,
+    timeCame: (id: string) => `Llega la hora de ${id}: pasa a la pizarra como lista.`,
+    waits: (id: string, reason: string) => `${id} espera: ${reason}. Nadie se despierta.`,
+    canStart: (id: string) => `${id} ya puede empezar.`,
+    dependsOn: (ids: string) => `depende de ${ids}`,
+    zoneBusy: (zone: string, id: string) => `la zona «${zone}» la está usando ${id}`,
+    theStudent: 'El alumno',
+    takes: (name: string, id: string, branch: string) => `${name} coge ${id} en la rama ${branch}.`,
+    autoApproved: (what: string, id: string, why: string) =>
+      `Se aprueba solo «${what}» en ${id} (${why}).`,
+    goesOn: ' Sigue.',
+    asks: (name: string, id: string, command: string) =>
+      `${name} pide permiso en ${id} para «${command}».`,
+    askedForbidden: (name: string, command: string, id: string, reason: string) =>
+      `${name} pidió «${command}» en ${id}, que nunca se permite: ${reason}.`,
+    askedLost: (name: string, command: string, id: string) =>
+      `${name} pidió «${command}» en ${id}, pero su sesión no se puede seguir.`,
+    failedSilently: 'Falló sin explicar por qué.',
+    archived: (ids: string) => `Borras de la pizarra ${ids}.`,
+    instead: (what: string, id: string, other: string) =>
+      `En vez de «${what}», le dices en ${id}: ${other}`,
+    allowedLive: (command: string, id: string) => `Apruebas «${command}» en ${id}. Sigue.`,
+    deniedLive: (what: string, id: string) => `Deniegas «${what}» en ${id}. Sigue sin ello.`,
+    planApproved: (id: string) => `Apruebas el plan de ${id}. Ahora lo hace.`,
+    allowed: (command: string, id: string) =>
+      `Apruebas «${command}» en ${id}. Sigue donde lo dejó.`,
+    planStopped: 'La paraste en la puerta del plan, sin cambiar nada.',
+    denied: (what: string) => `Le denegaste: ${what}. Sin ese permiso no ha terminado.`,
+    retried: (id: string, condition: string) =>
+      `Reintentas ${id} con una condición nueva: ${condition}`,
+    trashed: (id: string) => `Papelera · ${id}`,
+    changesAsked: (id: string, name: string, said: string, comments: number) =>
+      `Pides cambios en ${id} a ${name}: ${said || '—'}${comments > 0 ? ` (y ${comments} comentario${comments === 1 ? '' : 's'} en el diff)` : ''}`,
+    wentBack: (id: string, n: number) => `Devuelves ${id} al punto de control ${n}.`,
+    automationRejected: (reason: string) => `Automatización rechazada: ${reason}`,
+    automationsFull: (n: number) => `ya hay ${n}`,
+    automationCreated: (id: string, title: string, when: string) =>
+      `El profesor crea la automatización ${id} «${title}»: ${when}.`,
+    automationSkipped: (id: string, previous: string) =>
+      `${id} se salta esta vez: ${previous} sigue abierta.`,
+    automationRan: (id: string, task: string) => `La automatización ${id} apunta ${task}.`,
+    nothingDone: 'Terminó sin cambiar ningún archivo ni dejar informe.',
+    delivered: (name: string, id: string) =>
+      `${name} entrega ${id} con cambios reales. Espera tu revisión.`,
+    reported: (name: string, id: string) =>
+      `${name} entrega ${id} con un informe. Espera tu revisión.`,
+    failed: (name: string, id: string, failure: string) =>
+      `${name} no pudo terminar ${id}: ${failure} Vuelve a ideas; actívala para reintentar.`,
+    oldReport: (id: string) => `${id} entregó un informe. Espera tu revisión.`,
+    interrupted: (id: string) =>
+      `${id} se quedó a medias al cerrar la app. Su carpeta y su sesión siguen: pulsa «Reanudar» para que siga donde lo dejó.`,
+    closedEarly: 'La app se cerró mientras trabajaba, antes de que su CLI empezara la sesión.',
+    backToIdeas: (id: string) => `${id} se quedó a medias al cerrar la app. Vuelve a ideas.`,
+    resumed: (name: string, id: string) => `${name} reanuda ${id} donde lo dejó.`,
+    notResumed: 'La app se cerró mientras trabajaba y no la reanudaste.',
+    status: (status: string) => status,
+  },
+  /** Fallos de la propia ventana al hablar con la app. */
+  windowErrors: {
+    onlyDesktop: 'Solo en la app de escritorio.',
+    badRead: 'No he entendido la respuesta al leerlo.',
+    badWrite: 'No he entendido la respuesta al guardar.',
+    notCommitted: 'No se pudo confirmar.',
+  },
   /**
    * Lo que dice el proceso principal: los diálogos del sistema y los errores
    * que devuelve a la ventana (electron/language.ts sabe en qué idioma).

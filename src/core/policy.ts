@@ -120,14 +120,14 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
     const dir = tool === 'Read' ? parentDir(command) : cleanDir(command);
     return {
       category: 'leer_fuera',
-      rule: dir ? { key: `leer:${dir}`, label: `Leer archivos de ${dir}` } : null,
+      rule: dir ? { key: `leer:${dir}`, label: t.rules.readFrom(dir) } : null,
     };
   }
   if (tool === 'WebFetch') {
     const host = hostOf(command);
     return {
       category: 'red',
-      rule: host ? { key: `red:${host}`, label: `Leer o descargar de ${host}` } : null,
+      rule: host ? { key: `red:${host}`, label: t.rules.host(host) } : null,
     };
   }
   if (tool !== 'Bash') return { category: 'otro', rule: null };
@@ -138,7 +138,7 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
   const rest = words.slice(1).filter((w) => !w.startsWith('-'));
   const exact = {
     key: `orden:${words.join(' ')}`,
-    label: `Ejecutar «${words.join(' ').slice(0, 120)}»`,
+    label: t.asks.run(words.join(' ').slice(0, 120)),
   };
   const verdict = judgeCommand(command);
   if (verdict.kind !== 'preguntar') return { category: 'otro', rule: exact };
@@ -149,7 +149,7 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
       category: 'instalar',
       rule: {
         key: `instalar:${program}`,
-        label: `Descargar y ejecutar paquetes con ${program}`,
+        label: t.rules.runPackages(program),
       },
     };
   if (reason.startsWith('instala')) {
@@ -159,13 +159,13 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
     return adds
       ? {
           category: 'instalar',
-          rule: { key: `instalar:${program}`, label: `Instalar paquetes nuevos con ${program}` },
+          rule: { key: `instalar:${program}`, label: t.rules.installNew(program) },
         }
       : {
           category: 'instalar_lock',
           rule: {
             key: `instalar_lock:${program}`,
-            label: `Instalar las dependencias que ya pide el proyecto con ${program}`,
+            label: t.rules.installKnown(program),
           },
         };
   }
@@ -174,14 +174,14 @@ export function classify(request: Pick<PermissionRequest, 'tool' | 'command'>): 
     const sub = rest[0] ?? '';
     return {
       category: 'red',
-      rule: { key: `red:git ${sub}`, label: `Usar «git ${sub}» (descarga de la red)` },
+      rule: { key: `red:git ${sub}`, label: t.rules.git(sub) },
     };
   }
   if (reason.startsWith('descarga') || reason.startsWith('consulta GitHub')) {
     const host = program === 'gh' ? 'github.com' : hostOf(words.find(isUrl) ?? '');
     return {
       category: 'red',
-      rule: host ? { key: `red:${host}`, label: `Leer o descargar de ${host}` } : null,
+      rule: host ? { key: `red:${host}`, label: t.rules.host(host) } : null,
     };
   }
   if (reason.startsWith('borra')) return { category: 'borrar', rule: exact };
@@ -231,12 +231,13 @@ export function autoDecision(policy: PermissionPolicy, request: PermissionReques
   // Por si acaso: lo que la lista negra prohíbe no se aprueba nunca, lo diga quien lo diga.
   if (request.tool === 'Bash' && judgeCommand(request.command).kind === 'prohibido') return null;
   const { category, rule } = classify(request);
-  if (levelAllows(policy.level, request, category)) return `nivel ${LEVEL_LABELS[policy.level]}`;
+  if (levelAllows(policy.level, request, category))
+    return t.rules.byLevel(LEVEL_LABELS[policy.level]);
   if (policy.level === 'estricto' || !rule || category === 'compuesta') return null;
   // Si el alumno ha cambiado las dependencias, ya no es «lo que pide el proyecto».
   if (category === 'instalar_lock' && !request.trustedInstall) return null;
   const match = policy.rules.find((r) => covers(r, rule.key));
-  return match ? `tu regla «${match.label}»` : null;
+  return match ? t.rules.byRule(match.label) : null;
 }
 
 /**

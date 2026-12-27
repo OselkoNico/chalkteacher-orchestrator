@@ -16,6 +16,12 @@ export function texts(): Strings['system'] {
   return stringsFor(current).system;
 }
 
+/** Los avisos en directo y las peticiones de permiso de los alumnos. */
+export const liveTexts = (): Strings['live'] => stringsFor(current).live;
+export const askTexts = (): Strings['asks'] => stringsFor(current).asks;
+
+export const currentLanguage = (): Language => current;
+
 /** El nombre de un animal en el idioma de ahora. */
 export function animalText(id: string): string {
   const animals: Record<string, string> = stringsFor(current).animals;
