@@ -76,6 +76,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'microphoneAccess',
       'onAgentFeed',
       'onAwake',
+      'onClis',
       'onDictation',
       'onLimits',
       'onNoticeClick',

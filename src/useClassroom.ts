@@ -5,7 +5,14 @@ import { createClassroom } from './core/classroom';
 import { interruptRealTasks, reducer } from './core/engine';
 import { answerLocally } from './core/localCommands';
 import { ClassroomStateSchema, type ClassroomState } from './core/types';
-import { FeedSnapshotSchema, feedItems, type FeedSnapshot } from './core/live';
+import {
+  FeedSnapshotSchema,
+  feedItems,
+  signedOutClis,
+  type CliStatus,
+  type FeedSnapshot,
+  type RealProvider,
+} from './core/live';
 import type { PermissionLevel } from './core/policy';
 import type { ReviewComment } from './core/review';
 import { desktopBridge } from './desktop';
@@ -75,19 +82,25 @@ export const SAVE_DELAY_MS = 400;
 type HookAction =
   | Parameters<typeof reducer>[1]
   | { type: 'load'; now: number; state: ClassroomState; alive?: ReadonlySet<string> }
-  | { type: 'limits'; limits: LimitsSnapshot };
+  | { type: 'limits'; limits: LimitsSnapshot }
+  | { type: 'signedOut'; signedOut: RealProvider[] };
 
-/** El aula y los límites de ahora, que no se guardan con ella: el motor los mira al repartir. */
+/**
+ * El aula y, sin guardarse con ella, los límites y los CLI sin sesión de
+ * ahora: el motor los mira al repartir.
+ */
 interface Hook {
   state: ClassroomState;
   limits: LimitsSnapshot;
+  signedOut: RealProvider[];
 }
 
-function hookReducer({ state, limits }: Hook, action: HookAction): Hook {
-  if (action.type === 'limits') return { state, limits: action.limits };
+function hookReducer(hook: Hook, action: HookAction): Hook {
+  if (action.type === 'limits') return { ...hook, limits: action.limits };
+  if (action.type === 'signedOut') return { ...hook, signedOut: action.signedOut };
   if (action.type === 'load')
-    return { state: interruptRealTasks(action.state, action.now, action.alive), limits };
-  return { state: reducer(state, action, limits), limits };
+    return { ...hook, state: interruptRealTasks(action.state, action.now, action.alive) };
+  return { ...hook, state: reducer(hook.state, action, hook.limits, hook.signedOut) };
 }
 
 function welcome(now: number): ChatMessage[] {
@@ -109,6 +122,7 @@ export function useClassroom() {
   const [{ state }, send] = useReducer(hookReducer, undefined, () => ({
     state: createClassroom(),
     limits: NO_LIMITS,
+    signedOut: [],
   }));
   const [paused, setPaused] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => welcome(Date.now()));
@@ -206,18 +220,24 @@ export function useClassroom() {
     [],
   );
 
-  useEffect(() => {
-    if (paused || !loaded) return;
-    const timer = window.setInterval(() => send({ type: 'tick', now: Date.now() }), TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [paused, loaded]);
-
   const activateIdea = useCallback(
     (taskId: string, providerId?: string) =>
       send({ type: 'activateIdea', now: Date.now(), taskId, providerId }),
     [],
   );
-  const real = useRealAgents(state, send, loaded, snapshot);
+  const takeClis = useCallback(
+    (clis: CliStatus | null) => send({ type: 'signedOut', signedOut: signedOutClis(clis) }),
+    [],
+  );
+  const real = useRealAgents(state, send, loaded, snapshot, takeClis);
+
+  // El reloj reparte: espera a saber si cada CLI tiene sesión, o al abrir se colaría una tarea.
+  const { clisKnown } = real;
+  useEffect(() => {
+    if (paused || !loaded || !clisKnown) return;
+    const timer = window.setInterval(() => send({ type: 'tick', now: Date.now() }), TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [paused, loaded, clisKnown]);
 
   /** Añade mensajes al chat, sin pasar del máximo. */
   const say = useCallback((lines: TeacherLine[]) => {
@@ -540,7 +560,7 @@ export function useClassroom() {
     (taskId: string) => send({ type: 'resumeInterrupted', now: Date.now(), taskId }),
     [],
   );
-  /** Que empiece ya, aunque su IA esté al límite de uso. */
+  /** Que empiece ya, aunque su IA esté al límite de uso o sin sesión. */
   const ignoreLimit = useCallback(
     (taskId: string) => send({ type: 'ignoreLimit', now: Date.now(), taskId }),
     [],

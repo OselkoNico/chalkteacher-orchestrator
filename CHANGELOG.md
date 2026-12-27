@@ -12,7 +12,7 @@
 - **Answer permissions from the Inbox.** Approve, deny or give another instruction to any student in the open classroom without leaving the list. Requests from other classrooms still take you there.
 - **Full review opens with the diff.** The changes load on their own, with the files on the left, and the buttons to approve, request changes or discard stay in view.
 - **Tasks wait when an AI is at its limit.** At 95 % of its 5-hour or weekly limit, an AI starts no more tasks from the blackboard. They wait and start on their own when the limit resets. Work already under way continues, and Start now skips the wait.
-- **Know when an AI is signed out.** The app asks Claude Code and Codex whether they are signed in, and warns you in the status bar if one is not. Settings › Installed CLIs shows the command to sign in, and the warning goes away when you come back to the window.
+- **Know when an AI is signed out.** The app asks Claude Code and Codex whether they are signed in, and warns you in the status bar if one is not. Settings › Installed CLIs shows the command to sign in, and the warning goes away when you come back to the window. Meanwhile, that AI's new tasks wait on the blackboard and start on their own once you sign in; Start now skips the wait.
 - **Draft PRs that explain themselves.** The description now has the student's summary and the tests they ran, with their results, instead of just the task number. You see how it starts before the PR is opened.
 - **Desktop alerts that tell you something.** They say what happened and in which task, and permission requests and deliveries now alert you by default. If you had turned one off, it stays off; you can change them in Settings.
 

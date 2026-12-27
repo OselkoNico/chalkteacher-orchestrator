@@ -446,6 +446,8 @@ export const es = {
     level: (level: string) => `nivel ${level}`,
     willStart: (wait: string) => `Se activará ${wait}`,
     startAnyway: 'Empezar ya',
+    startSignedOutHint:
+      'Empieza sin esperar a que inicies sesión. Si de verdad falta la sesión, fallará.',
     startAnywayHint: 'Empieza sin esperar a que se reinicie el límite. Puede quedarse a medias.',
     waitingFor: (reason: string) => `Espera: ${reason}`,
     permissionDenied: 'Permiso denegado',
@@ -836,7 +838,8 @@ export const es = {
     signedOut: 'sin sesión',
     signedUnknown: 'sesión sin comprobar',
     signInWith: (cli: string) => `${cli} no tiene la sesión iniciada. Ejecuta esto en tu terminal:`,
-    signInAfter: 'Al volver a esta ventana lo compruebo otra vez.',
+    signInAfter:
+      'Al volver a esta ventana lo compruebo otra vez. Hasta entonces, sus tareas nuevas esperan.',
     latest: (v: string) => `última ${v}`,
     upToDate: 'al día',
     checking: 'mirando…',
@@ -1063,6 +1066,7 @@ export const es = {
       resolved: 'resuelto',
     },
     noResetTime: 'sin hora de reinicio',
+    signedOut: (ai: string) => `${ai} no tiene la sesión iniciada`,
     limitReached: (ai: string, reset: string | null) =>
       `${ai} ha llegado al 95\u00a0% de su límite; ${reset ? `se reinicia ${reset}` : 'no se sabe cuándo se reinicia'}`,
     resetToday: (time: string) => `a las ${time}`,

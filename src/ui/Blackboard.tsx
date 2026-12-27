@@ -1,12 +1,12 @@
 import { Integration } from './Integration';
 import { taskPhase, PHASE_LABELS } from '../core/delivery';
 import { canWait } from '../core/coordination';
-import { boardStatus, heldByLimit } from '../core/engine';
+import { boardStatus, heldByAi } from '../core/engine';
 import { useState } from 'react';
 import { Avatar } from './Avatar';
 import { TASK_STATUSES, STATUS_LABELS, type ClassroomState, type Task } from '../core/types';
 import type { Classroom } from '../useClassroom';
-import { agentLabel, formatTokens, taskEffort } from '../core/live';
+import { agentLabel, formatTokens, signedOutClis, taskEffort } from '../core/live';
 import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
 import { waitLabel } from '../core/teacherBrain';
@@ -465,11 +465,21 @@ function TaskCard({
           {task.waitingReason && (
             <p className={styles.waiting}>{s.waitingFor(task.waitingReason)}</p>
           )}
-          {heldByLimit(state, task, classroom.limits.snapshot, classroom.limits.now) && (
+          {heldByAi(
+            state,
+            task,
+            classroom.limits.snapshot,
+            classroom.limits.now,
+            signedOutClis(classroom.real.clis),
+          ) && (
             <div className={styles.cardActions}>
               <button
                 type="button"
-                title={s.startAnywayHint}
+                title={
+                  signedOutClis(classroom.real.clis).some((id) => id === task.providerId)
+                    ? s.startSignedOutHint
+                    : s.startAnywayHint
+                }
                 onClick={() => classroom.ignoreLimit(task.id)}
               >
                 {s.startAnyway}

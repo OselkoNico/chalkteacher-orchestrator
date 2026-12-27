@@ -120,6 +120,7 @@ export const IPC = {
   agentFeed: 'alumnos:lote',
   teacherActivity: 'profesor:actividad',
   limitsChanged: 'limites:cambio',
+  clisChanged: 'clis:cambio',
   terminalData: 'terminal:salida',
   terminalExit: 'terminal:fin',
   awakeChanged: 'despierto:cambio',
@@ -206,6 +207,8 @@ export interface DesktopBridge {
   onTerminalData(listener: (message: { data: string }) => void): () => void;
   onTerminalExit(listener: (message: object) => void): () => void;
   cliStatus(): Promise<CliStatus>;
+  /** Cómo están los CLI tras fallar un alumno: llega antes que su resultado. */
+  onClis(listener: (status: unknown) => void): () => void;
   /** La versión de la app (y la de Electron), para Ajustes > Acerca de. */
   about(): Promise<{ version: string; electron: string }>;
   /** Abre la licencia o los avisos de terceros que trae la app; false si no están. */

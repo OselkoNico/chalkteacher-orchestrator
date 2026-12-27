@@ -33,6 +33,7 @@ const bridge: DesktopBridge = {
   onTerminalData: (listener) => subscribe(IPC.terminalData, listener),
   onTerminalExit: (listener) => subscribe(IPC.terminalExit, listener),
   cliStatus: () => ipcRenderer.invoke(IPC.clis),
+  onClis: (listener) => subscribe(IPC.clisChanged, listener),
   about: () => ipcRenderer.invoke(IPC.aboutGet),
   openLegal: (doc) => ipcRenderer.invoke(IPC.legalOpen, doc),
   startAgent: (request) => ipcRenderer.invoke(IPC.agentStart, request),

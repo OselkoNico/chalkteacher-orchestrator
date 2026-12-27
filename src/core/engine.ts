@@ -1,4 +1,11 @@
-import { RunResultSchema, LiveEventSchema, addUsage, isRealProvider, type FeedItem } from './live';
+import {
+  RunResultSchema,
+  LiveEventSchema,
+  addUsage,
+  isRealProvider,
+  type FeedItem,
+  type RealProvider,
+} from './live';
 import { studentCatalog, studentName } from './avatars';
 import { commandOutcome, nextPhase, recordCheck, testRun } from './delivery';
 import { GATE_TOOL, neverAllowed, PermissionRequestSchema } from './permissions';
@@ -122,11 +129,15 @@ export type Action =
 /** Máximo de entradas que guarda el registro, para que la memoria no crezca sin fin. */
 export const MAX_LOG_ENTRIES = 200;
 
-/** `limits`: lo que se sabe ahora de los límites de cada IA. No se guarda con el aula. */
+/**
+ * `limits` y `signedOut`: lo que se sabe ahora de los límites de cada IA y qué
+ * CLI no tienen la sesión iniciada. Son de tu cuenta: no se guardan con el aula.
+ */
 export function reducer(
   state: ClassroomState,
   action: Action,
   limits: LimitsSnapshot = NO_LIMITS,
+  signedOut: readonly RealProvider[] = [],
 ): ClassroomState {
   // Trabajamos sobre una copia: el estado de entrada nunca se modifica.
   const draft = structuredClone(state);
@@ -174,9 +185,14 @@ export function reducer(
     }
     case 'ignoreLimit': {
       const task = draft.tasks.find((x) => x.id === action.taskId);
-      if (!task || !heldByLimit(draft, task, limits, action.now)) break;
+      if (!task || !heldByAi(draft, task, limits, action.now, signedOut)) break;
       task.ignoreLimit = true;
-      addLog(draft, action.now, 'info', `${task.id} empieza aunque su IA esté al límite.`);
+      addLog(
+        draft,
+        action.now,
+        'info',
+        `${task.id} empieza aunque su IA esté al límite o sin sesión.`,
+      );
       break;
     }
     case 'priority': {
@@ -338,7 +354,7 @@ export function reducer(
   }
 
   // Después de cualquier cambio, la app revisa la pizarra y reparte.
-  dispatch(draft, action.now, limits);
+  dispatch(draft, action.now, limits, signedOut);
   return draft;
 }
 
@@ -562,6 +578,7 @@ export function dispatch(
   draft: ClassroomState,
   now: number,
   limits: LimitsSnapshot = NO_LIMITS,
+  signedOut: readonly RealProvider[] = [],
 ): void {
   const pending = draft.tasks
     .filter((t) => t.status === 'lista' || t.status === 'bloqueada')
@@ -573,7 +590,7 @@ export function dispatch(
     );
 
   for (const task of pending) {
-    const reason = waitingReasonFor(draft, task) ?? limitReason(draft, task, limits, now);
+    const reason = waitingReasonFor(draft, task) ?? aiReason(draft, task, limits, now, signedOut);
     if (reason !== null) {
       if (task.status !== 'bloqueada' || task.waitingReason !== reason) {
         addLog(draft, now, 'espera', `${task.id} espera: ${reason}. Nadie se despierta.`);
@@ -612,14 +629,17 @@ function waitingReasonFor(state: ClassroomState, task: Task): string | null {
   return null;
 }
 
-/** Por qué no empieza si su IA está al límite de uso, o null si puede. */
-function limitReason(
+/** Por qué no empieza si su IA no tiene sesión o está al límite de uso, o null si puede. */
+function aiReason(
   state: ClassroomState,
   task: Task,
   limits: LimitsSnapshot,
   now: number,
+  signedOut: readonly RealProvider[],
 ): string | null {
   if (task.ignoreLimit || !isRealProvider(task.providerId)) return null;
+  if (signedOut.includes(task.providerId))
+    return t.core.signedOut(providerName(state, task.providerId));
   const pause = limitPause(limits[task.providerId], now);
   if (!pause) return null;
   return t.core.limitReached(
@@ -628,17 +648,18 @@ function limitReason(
   );
 }
 
-/** Si lo único que frena a esta tarea es el límite de su IA: entonces puedes empezarla igual. */
-export function heldByLimit(
+/** Si lo único que frena a esta tarea es su IA (sin sesión o al límite): entonces puedes empezarla igual. */
+export function heldByAi(
   state: ClassroomState,
   task: Task,
   limits: LimitsSnapshot,
   now: number,
+  signedOut: readonly RealProvider[] = [],
 ): boolean {
   return (
     task.status === 'bloqueada' &&
     waitingReasonFor(state, task) === null &&
-    limitReason(state, task, limits, now) !== null
+    aiReason(state, task, limits, now, signedOut) !== null
   );
 }
 

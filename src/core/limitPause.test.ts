@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createClassroom } from './classroom';
-import { heldByLimit, reducer } from './engine';
+import { heldByAi, reducer } from './engine';
 import { deliver } from './fixtures/classroom';
 import { limitPause, NO_LIMITS, type LimitsSnapshot, type LimitWindow } from './limits';
 import { ClassroomStateSchema, type ClassroomState, type NewTaskInput } from './types';
@@ -58,6 +58,48 @@ describe('limitPause', () => {
   });
 });
 
+describe('reparto con una IA sin sesión', () => {
+  const tick = (state: ClassroomState, seconds: number, signedOut: ('codex' | 'claude')[]) =>
+    reducer(state, { type: 'tick', now: T0 + seconds * 1000 }, NO_LIMITS, signedOut);
+  /** Una tarea de Codex y otra de Claude, listas y sin empezar. */
+  const ready = () => {
+    const state = create(create(createClassroom(), FULL, { start: 'idea' }), FULL, {
+      providerId: 'claude',
+      start: 'idea',
+    });
+    for (const task of state.tasks) task.status = 'lista';
+    return state;
+  };
+
+  it('sus tareas esperan, las de la otra empiezan, y siguen solas al iniciar sesión', () => {
+    let state = tick(ready(), 1, ['codex']);
+    expect(status(state)).toEqual(['bloqueada', 'en_marcha']);
+    expect(state.tasks[0]?.waitingReason).toBe('Codex no tiene la sesión iniciada');
+    const lines = state.log.length;
+    state = tick(state, 2, ['codex']);
+    expect(state.log).toHaveLength(lines);
+    state = tick(state, 3, []);
+    expect(status(state)).toEqual(['en_marcha', 'en_marcha']);
+  });
+
+  it('«Empezar ya» se lo salta una vez', () => {
+    let state = tick(ready(), 1, ['codex']);
+    const [task] = state.tasks;
+    if (!task) throw new Error('Falta T1');
+    expect(heldByAi(state, task, NO_LIMITS, T0)).toBe(false);
+    expect(heldByAi(state, task, NO_LIMITS, T0, ['codex'])).toBe(true);
+    const skip = { type: 'ignoreLimit', now: T0 + 2, taskId: 'T1' } as const;
+    state = reducer(state, skip, NO_LIMITS, ['codex']);
+    expect(state.tasks[0]).toMatchObject({ status: 'en_marcha' });
+    expect(state.tasks[0]?.ignoreLimit).toBeUndefined();
+  });
+
+  it('sin sesión y al límite, dice primero lo de la sesión', () => {
+    const state = reducer(ready(), { type: 'tick', now: T0 }, FULL, ['codex']);
+    expect(state.tasks[0]?.waitingReason).toContain('sesión');
+  });
+});
+
 describe('reparto con una IA al límite', () => {
   it('sus tareas esperan sin ocupar a nadie, y las de la otra IA empiezan', () => {
     const state = create(create(createClassroom(), FULL), FULL, { providerId: 'claude' });
@@ -112,7 +154,7 @@ describe('reparto con una IA al límite', () => {
     state = create(state, FULL, { dependsOn: ['T1'] });
     const [, task] = state.tasks;
     if (!task) throw new Error('Falta T2');
-    expect(heldByLimit(state, task, FULL, T0)).toBe(false);
+    expect(heldByAi(state, task, FULL, T0)).toBe(false);
     state = reducer(state, { type: 'ignoreLimit', now: T0 + 1, taskId: 'T2' }, FULL);
     expect(status(state)).toEqual(['en_marcha', 'bloqueada']);
     expect(state.tasks[1]?.ignoreLimit).toBeUndefined();
