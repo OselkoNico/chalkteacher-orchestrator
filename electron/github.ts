@@ -9,6 +9,7 @@ import {
   type GithubRepo,
   type GithubSource,
 } from '../src/core/github';
+import { texts } from './language';
 
 const run = promisify(execFile);
 
@@ -27,7 +28,7 @@ export async function cloneRepo(source: GithubSource, parent: string): Promise<C
   if (existsSync(dest)) {
     // Si esa carpeta ya es este mismo repositorio, se abre sin clonar otra vez.
     if (await sameRepo(dest, source)) return { ok: true, path: dest };
-    return { ok: false, error: `Ya hay una carpeta «${source.name}» ahí: elige otro sitio.` };
+    return { ok: false, error: texts().clone.folderExists(source.name) };
   }
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
   // Por SSH, sin preguntas: ni contraseña de la clave ni «¿confías en este servidor?».
@@ -74,16 +75,16 @@ export function cloneError(stderr: string): string {
       stderr,
     )
   ) {
-    return 'GitHub no te deja entrar a ese repositorio: revisa tu clave SSH o inicia sesión con `gh auth login`.';
+    return texts().clone.denied;
   }
   if (/not found|does not exist/i.test(stderr)) {
-    return 'No encuentro ese repositorio en GitHub (o es privado y no tienes acceso).';
+    return texts().clone.notFound;
   }
   if (/Could not resolve host|unable to access/i.test(stderr)) {
-    return 'No hay conexión con GitHub ahora mismo.';
+    return texts().clone.offline;
   }
   const last = stderr.trim().split('\n').at(-1)?.slice(0, 200);
-  return last ? `No se pudo clonar: ${last}` : 'No se pudo clonar el repositorio.';
+  return last ? texts().clone.failedWith(last) : texts().clone.failed;
 }
 
 /** La página de repos que se pide a GitHub (los tuyos, de tus organizaciones y donde colaboras). */

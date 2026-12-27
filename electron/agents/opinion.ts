@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { createClaudeParser } from './claude';
 import { createCodexParser } from './codex';
 import { runCli } from './runner';
+import { texts } from '../language';
 
 /** One isolated turn. The reviewer receives only the frozen diff, never a worktree. */
 export async function opinion(
@@ -18,7 +19,7 @@ export async function opinion(
     patch.includes('GIT binary patch') ||
     patch.includes('Binary files ')
   )
-    throw new Error('Solo diffs de texto de hasta 24 000 caracteres.');
+    throw new Error(texts().errors.diffTooLong);
   const cwd = await mkdtemp(join(tmpdir(), 'chalk-review-'));
   try {
     const claude = provider === 'claude';
@@ -49,7 +50,7 @@ export async function opinion(
       onEvent: () => undefined,
     });
     if (signal.aborted || !outcome.ok || !outcome.summary)
-      throw new Error(outcome.error ?? 'Sin informe');
+      throw new Error(outcome.error ?? texts().errors.noReport);
     return { provider, text: outcome.summary.slice(0, 8000), usage: outcome.usage };
   } finally {
     await rmdir(cwd).catch(() => undefined);

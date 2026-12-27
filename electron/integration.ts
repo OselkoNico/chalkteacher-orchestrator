@@ -19,6 +19,7 @@ export async function integrate(
   transport?: (bin: string, ...args: string[]) => Promise<string>,
   language: Language = 'es',
 ) {
+  const words = stringsFor(language).system.integration;
   const { approval, branch } = task;
   if (
     task.status !== 'terminada' ||
@@ -28,10 +29,10 @@ export async function integrate(
     !BranchSchema.safeParse(branch).success ||
     branch.split('-')[0] !== 'tarea/' + task.id.toLowerCase()
   )
-    throw new Error('Entrega no disponible');
+    throw new Error(stringsFor(language).system.errors.noDelivery);
   const { commit, base } = approval;
   if (!/^[a-f0-9]{40}$/.test(commit) || !/^\w[\w./-]*$/.test(base) || base === branch)
-    throw new Error('Base o commit no válido');
+    throw new Error(words.badBase);
   const execute = async (bin: string, ...args: string[]) =>
     (
       await run(bin, args, {
@@ -86,54 +87,44 @@ export async function integrate(
     };
   }
   if (current !== base || dirty || source !== commit || merged !== (operation === 'clean'))
-    throw new Error('Revisa la rama, el estado de integración y los cambios locales.');
+    throw new Error(words.checkState);
   const external = ['push', 'pr', 'ci'].includes(operation);
   const github = githubRemoteRepo(remote);
-  if (external && !github)
-    throw new Error('Se requiere un único destino origin de GitHub sin credenciales en la URL.');
-  if (uncertain || simulation === 'conflict')
-    throw new Error('Integración incierta o conflicto. Revisa la diferencia manualmente.');
+  if (external && !github) throw new Error(words.badRemote);
+  if (uncertain || simulation === 'conflict') throw new Error(words.uncertain);
   // Tus ganchos de Git se respetan, salvo que la entrega del alumno los toque:
   // entonces se ejecutaría código suyo al fusionar o publicar, y se saltan.
   const hooks = await hooksTouched((...args) => execute('git', ...args), head, commit);
   const own = (...args: string[]) => (hooks.touched ? git(...args) : execute('git', ...args));
-  const words = stringsFor(language).pullRequest;
+  const prWords = stringsFor(language).pullRequest;
   const body =
     operation === 'pr'
-      ? prBody(task, words, [
+      ? prBody(task, prWords, [
           [repo + '/', ''],
           [repo, '.'],
           [homedir(), '~'],
         ])
       : '';
   const details = [
-    DESCRIPTION[operation](task.id, task.title, branch, base),
+    words[operation](task.id, task.title, branch, base),
     '',
-    'Proyecto: ' + repo,
-    external ? 'Remoto: ' + remote : 'Solo en este Mac, sin tocar GitHub.',
-    'Entrega: ' + branch + ' @ ' + commit.slice(0, 12),
-    'Destino: ' + base + ' @ ' + head.slice(0, 12),
+    words.project + ': ' + repo,
+    external ? words.remote + ': ' + remote : words.localOnly,
+    words.delivery + ': ' + branch + ' @ ' + commit.slice(0, 12),
+    words.target + ': ' + base + ' @ ' + head.slice(0, 12),
     ...(operation === 'merge' || operation === 'push'
-      ? [
-          hooks.touched
-            ? '⚠ La entrega cambia tus ganchos de Git (' +
-              hooks.dir +
-              '): esta vez no se ejecutarán.'
-            : hooks.dir
-              ? 'Se ejecutarán tus ganchos de Git como siempre.'
-              : '',
-        ]
+      ? [hooks.touched ? words.hooksSkipped(hooks.dir) : hooks.dir ? words.hooksRun : '']
       : []),
     // Va a GitHub: se enseña antes, como todo lo demás.
-    ...(body ? ['', words.preview + ':', '', prPreview(body, words)] : []),
+    ...(body ? ['', prWords.preview + ':', '', prPreview(body, prWords)] : []),
   ]
     .filter((line, i, all) => line !== '' || all[i - 1] !== '')
     .join('\n');
   if (operation !== 'ci' && !(await confirm(details))) return { status, text: '—' };
   if (JSON.stringify(first) !== JSON.stringify(await inspect()) || !valid())
-    throw new Error('El proyecto ha cambiado');
+    throw new Error(words.projectChanged);
   if (operation === 'merge' && !(await git('config', 'user.email').catch(() => '')))
-    throw new Error('Configura tu nombre y correo de Git (git config user.name y user.email).');
+    throw new Error(words.gitIdentity);
   if (operation === 'merge')
     await own('merge', '--no-ff', '-m', `Merge ${task.id}: ${task.title} (${branch})`, commit);
   if (operation === 'clean') await git('branch', '-d', '--', branch);
@@ -151,20 +142,15 @@ export async function integrate(
   if (github && (operation === 'pr' || operation === 'ci')) {
     const gh = async (...args: string[]) =>
       remoteCommand('gh', ...args, '--repo', github).catch((err: unknown) => {
-        if (args[1] === 'checks' && (err as { code?: number }).code === 8) return 'CI pendiente';
+        if (args[1] === 'checks' && (err as { code?: number }).code === 8) return words.ciPending;
         if (
           args[1] === 'checks' &&
           (err as { code?: number; stdout?: string }).code === 1 &&
           (err as { stdout?: string }).stdout?.trim()
         )
-          return 'CI fallida';
-        if (/auth|not logged|401/i.test(String(err)))
-          throw new Error('gh: inicia sesión en GitHub.');
-        throw new Error(
-          args[1] === 'checks'
-            ? 'gh: CI no disponible.'
-            : 'gh: comprueba el acceso al repositorio.',
-        );
+          return words.ciFailed;
+        if (/auth|not logged|401/i.test(String(err))) throw new Error(words.ghSignIn);
+        throw new Error(args[1] === 'checks' ? words.ghNoCi : words.ghAccess);
       });
     const tip = await remoteCommand(
       'git',
@@ -173,9 +159,9 @@ export async function integrate(
       remote,
       'refs/heads/' + branch,
     ).catch(() => {
-      throw new Error('No se pudo consultar la rama remota.');
+      throw new Error(words.remoteBranch);
     });
-    if (tip.split(/\s/)[0] !== commit) throw new Error('Publica primero el commit aprobado.');
+    if (tip.split(/\s/)[0] !== commit) throw new Error(words.pushFirst);
     const existing = await gh(
       'pr',
       'list',
@@ -190,7 +176,7 @@ export async function integrate(
     );
     if (operation === 'ci') return { status, text: await gh('pr', 'checks', branch) };
     if (!valid() || JSON.stringify(first) !== JSON.stringify(await inspect()))
-      throw new Error('El proyecto ha cambiado');
+      throw new Error(words.projectChanged);
     return {
       status,
       text:
@@ -212,23 +198,6 @@ export async function integrate(
   }
   return { status: operation === 'merge' ? 'integrated' : status, text: '✓ ' + operation };
 }
-
-/** Qué va a pasar, en palabras, para el diálogo de confirmación. */
-const DESCRIPTION: Record<
-  IntegrationOperation,
-  (id: string, title: string, branch: string, base: string) => string
-> = {
-  inspect: (id, title) => `Comprobar ${id} «${title}».`,
-  merge: (id, title, branch, base) =>
-    `Fusionar ${id} «${title}» en ${base}.\nSe crea un commit de fusión en tu rama ${base} con lo de ${branch}. No se publica nada.`,
-  push: (id, title, branch) =>
-    `Publicar la rama ${branch} de ${id} «${title}» en GitHub.\nSolo esa rama, sin forzar y sin etiquetas.`,
-  pr: (id, title, branch, base) =>
-    `Abrir una PR en borrador de ${branch} hacia ${base} para ${id} «${title}».\nSi ya existe, se reutiliza.`,
-  ci: (id, title) => `Consultar la CI de la PR de ${id} «${title}».`,
-  clean: (id, title, branch) =>
-    `Borrar la rama local ${branch} de ${id} «${title}».\nYa está integrada; la de GitHub no se toca.`,
-};
 
 /**
  * Dónde están los ganchos de Git del proyecto y si la entrega los cambia. Si

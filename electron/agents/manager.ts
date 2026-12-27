@@ -39,6 +39,7 @@ import { withInstallCheck } from './install';
 import { runApproved } from './approved';
 import { notesIn, testCommandIn, writeNotes } from './notes';
 import { withTestsFirst } from '../../src/core/odd';
+import { texts } from '../language';
 
 /**
  * Lleva a los alumnos reales: para cada tarea prepara su worktree, lanza el
@@ -158,7 +159,7 @@ export function createAgentManager(deps: ManagerDeps) {
         );
       }
     } catch (error) {
-      return fail(`No pude preparar la rama ${request.branch}: ${String(error).slice(0, 300)}`);
+      return fail(texts().cli.prepareBranch(request.branch, String(error).slice(0, 300)));
     }
 
     // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var).
@@ -294,7 +295,7 @@ export function createAgentManager(deps: ManagerDeps) {
       files = await collectChanges(dir);
     } catch {
       // Sin poder leer los cambios, la tarea no se puede revisar.
-      if (outcome.ok) return fail('No pude leer los cambios de la tarea.');
+      if (outcome.ok) return fail(texts().cli.readChanges);
     }
     // La foto de cómo deja la carpeta, para poder volver a ella al revisar.
     const shot = files.length > 0 ? await snapshot(dir, request.branch).catch(() => null) : null;
@@ -343,7 +344,7 @@ export function createAgentManager(deps: ManagerDeps) {
         deps.onDone(request.taskId, {
           ok: false,
           summary: null,
-          error: 'Elige primero el repositorio del proyecto.',
+          error: texts().errors.noRepo,
           usage: null,
           files: [],
           sessionId: null,
@@ -402,8 +403,8 @@ export function createAgentManager(deps: ManagerDeps) {
     /** Borra la carpeta y la rama de una tarea que descartas. */
     async discard(taskId: string, branch: string, checkOnly = false): Promise<void> {
       const repo = deps.repo();
-      if (!repo) throw new Error('No hay repositorio elegido.');
-      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      if (!repo) throw new Error(texts().errors.noRepoChosen);
+      if (running.has(taskId)) throw new Error(texts().errors.taskRunning);
       await discardWorktree(repo, taskDir(repo, taskId), branch, checkOnly);
     },
 
@@ -413,8 +414,8 @@ export function createAgentManager(deps: ManagerDeps) {
      */
     async restore(taskId: string, branch: string, sha: string) {
       const repo = deps.repo();
-      if (!repo) throw new Error('No hay repositorio elegido.');
-      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      if (!repo) throw new Error(texts().errors.noRepoChosen);
+      if (running.has(taskId)) throw new Error(texts().errors.taskRunning);
       const dir = taskDir(repo, taskId);
       const { saved } = await restoreSnapshot(dir, branch, sha);
       return { changes: await collectChanges(dir), saved };
@@ -426,8 +427,8 @@ export function createAgentManager(deps: ManagerDeps) {
       expected?: { branch: string; tree: string | undefined },
     ) {
       const repo = deps.repo();
-      if (!repo) throw new Error('No hay repositorio elegido.');
-      if (running.has(taskId)) throw new Error('La tarea aún está en marcha.');
+      if (!repo) throw new Error(texts().errors.noRepoChosen);
+      if (running.has(taskId)) throw new Error(texts().errors.taskRunning);
       return commitAndRemove(repo, taskDir(repo, taskId), message, expected);
     },
   };

@@ -40,7 +40,6 @@ import {
   TeacherAskSchema,
   TeacherConfigSchema,
   TeacherMemorySchema,
-  teacherTitle,
   type TeacherMemory,
   type TeacherResult,
 } from '../src/core/teacherBrain';
@@ -68,6 +67,7 @@ import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from 
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
 import { quitWarning } from './quit';
+import { animalText, LanguageSchema, loadLanguage, setLanguage, texts } from './language';
 import { createFeed, type Feed } from './agents/feed';
 import { createGuard, type Guard } from './agents/guard';
 import { createTeacher } from './agents/teacher';
@@ -191,7 +191,7 @@ function registerTerminals(repo: () => string | null): void {
   handle(IPC.terminalOpen, (input) => {
     const { cols, rows } = TerminalSizeSchema.parse(input);
     const cwd = repo();
-    if (!cwd) throw new Error('Elige primero el repositorio del proyecto.');
+    if (!cwd) throw new Error(texts().errors.noRepo);
     return live.open(TEACHER_TERMINAL, cwd, cols, rows);
   });
   handle(IPC.terminalInput, (data) => {
@@ -214,9 +214,10 @@ function registerBrowser(): void {
     window: () => BrowserWindow.getAllWindows()[0] ?? null,
     onState: (state) => toWindow(IPC.browserState, state),
     words: {
-      notLocal:
-        'Solo se abren direcciones de tu ordenador (localhost). Las demás, en tu navegador.',
-      failed: (reason) => `No se ha podido abrir: ${reason}.`,
+      get notLocal() {
+        return texts().errors.browserNotLocal;
+      },
+      failed: (reason) => texts().errors.browserFailed(reason),
     },
   });
   browser = live;
@@ -392,13 +393,13 @@ function registerIpc(
   handle(IPC.teacherConfigGet, () => teacherConfig(classroom, repo()));
   handle(IPC.teacherConfigSet, (input) => {
     const current = repo();
-    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    if (!current) throw new Error(texts().errors.noRepo);
     // Contratar uno nuevo solo si queda sitio; ajustar el que ya hay, siempre.
     if (
       !teacherConfig(classroom, current) &&
       teacherCount(classroomList(classroom, current)) >= MAX_TEACHERS
     )
-      throw new Error(`Ya hay ${MAX_TEACHERS} profesores: jubila a uno para contratar otro.`);
+      throw new Error(texts().errors.tooManyTeachers(MAX_TEACHERS));
     classroom.setSetting(teacherKey(current), JSON.stringify(TeacherConfigSchema.parse(input)));
   });
   handle(IPC.teacherModels, () => teacherModels());
@@ -420,7 +421,7 @@ function registerIpc(
   handle(IPC.teacherMemoryGet, () => readMemory(classroom, repo()));
   handle(IPC.teacherMemorySet, (input) => {
     const current = repo();
-    if (!current) throw new Error('Elige primero el repositorio del proyecto.');
+    if (!current) throw new Error(texts().errors.noRepo);
     writeMemory(classroom, current, TeacherMemorySchema.parse(input));
   });
   // Solo el resumen de cada skill: el SKILL.md entero lo lee el profesor si lo necesita.
@@ -454,7 +455,7 @@ function registerIpc(
       return {
         ok: false,
         answer: null,
-        error: 'Elige primero el repositorio del proyecto.',
+        error: texts().errors.noRepo,
         sessionId: null,
         usage: null,
         model: null,
@@ -495,7 +496,7 @@ function registerIpc(
   };
   handle(IPC.save, (input, wanted) => {
     const parsed = ClassroomStateSchema.safeParse(input);
-    if (!parsed.success) throw new Error('Estado del aula no válido');
+    if (!parsed.success) throw new Error(texts().errors.badClassroom);
     // Unos avisos mal pedidos nunca impiden guardar.
     const request = AlertRequestSchema.safeParse(wanted);
     const project = repo();
@@ -540,7 +541,7 @@ function registerIpc(
     const valid = () => !!source() && project === repo() && !manager.isRunning(id);
     const task = source();
     if (!task || !valid() || integrating || typeof project !== 'string')
-      throw new Error('Entrega no disponible');
+      throw new Error(texts().errors.noDelivery);
     integrating = true;
     try {
       return await integrate(
@@ -553,19 +554,20 @@ function registerIpc(
               type: 'warning',
               message: 'Git · ' + id,
               detail,
-              buttons: ['Cancelar', 'OK'],
+              buttons: [texts().cancel, 'OK'],
               defaultId: 0,
               cancelId: 0,
             })
           ).response === 1,
         valid,
         undefined,
-        z.enum(['es', 'en']).parse(language),
+        LanguageSchema.parse(language),
       );
     } finally {
       integrating = false;
     }
   });
+  handle(IPC.languageSet, (input) => setLanguage(LanguageSchema.parse(input), languageFile()));
   handle(IPC.repoGet, () => classroom.getSetting('repo'));
   /**
    * Deja el aula actual guardada con su proyecto y trae la de `root` (o null
@@ -607,10 +609,10 @@ function registerIpc(
     const window = BrowserWindow.getFocusedWindow();
     const options = {
       title: !leaving
-        ? 'Elige el repositorio del proyecto'
+        ? texts().project.choose
         : move
-          ? 'Trasladar al profesor a otro proyecto'
-          : 'Elige el proyecto de la nueva aula',
+          ? texts().project.move
+          : texts().project.newClassroom,
       properties: ['openDirectory' as const],
     };
     const picked = window
@@ -630,11 +632,11 @@ function registerIpc(
     const leaving = classroom.getSetting('repo');
     const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const parsed = parseGithubSource(z.string().max(300).parse(source));
-    if (!parsed) return { ...same, error: 'Eso no parece un repositorio de GitHub.' };
+    if (!parsed) return { ...same, error: texts().errors.notGithub };
     const window = BrowserWindow.getFocusedWindow();
     const options = {
-      title: `¿Dónde guardo ${parsed.name}?`,
-      buttonLabel: 'Clonar aquí',
+      title: texts().project.cloneWhere(parsed.name),
+      buttonLabel: texts().project.cloneHere,
       properties: ['openDirectory' as const, 'createDirectory' as const],
     };
     const picked = window
@@ -657,9 +659,9 @@ function registerIpc(
     const window = BrowserWindow.getFocusedWindow();
     const options = {
       type: 'warning' as const,
-      message: 'Este proyecto trae su propia configuración de Claude Code',
-      detail: `${files.join(', ')} puede ejecutar programas (hooks o servidores MCP) o cambiar el sandbox cuando trabajen los alumnos de Claude, con tus permisos y sin preguntarte. El profesor no la usa. Ábrelo solo si te fías de quien lo escribió.`,
-      buttons: ['Cancelar', 'Abrir el proyecto'],
+      message: texts().project.programs,
+      detail: texts().project.programsDetail(files.join(', ')),
+      buttons: [texts().cancel, texts().project.open],
       defaultId: 0,
       cancelId: 0,
     };
@@ -677,7 +679,7 @@ function registerIpc(
     const leaving = classroom.getSetting('repo');
     const same = { path: leaving, error: null, state: null, teacherMoved: false };
     const root = await repoRoot(folder);
-    if (!root) return { ...same, error: 'Esa carpeta no es un repositorio git.' };
+    if (!root) return { ...same, error: texts().errors.notGitFolder };
     if (root === leaving) return same;
     if (!(await acceptPrograms(root))) return same;
     const result = switchClassroom(leaving, root, input, move);
@@ -721,13 +723,12 @@ function registerIpc(
     const name = path.basename(current);
     const options = {
       type: 'warning' as const,
-      buttons: ['Cancelar', 'Jubilar'],
+      buttons: [texts().cancel, texts().retire.confirm],
       defaultId: 0,
       cancelId: 0,
-      title: 'Jubilar al profesor',
-      message: `¿Jubilar al ${teacherTitle(config)} de «${name}»?`,
-      detail:
-        'Se borran él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan. No se puede deshacer desde la app; las copias diarias lo conservan unos días más.',
+      title: texts().retire.title,
+      message: texts().retire.message(animalText(config.animal), name),
+      detail: texts().retire.detail,
     };
     const window = BrowserWindow.getFocusedWindow();
     const choice = window
@@ -764,17 +765,17 @@ function registerIpc(
    */
   function fileRoot(taskId: string | null): { root: string; readOnly: string | null } {
     const repo = classroom.getSetting('repo');
-    if (!repo) throw new Error('Elige primero el repositorio del proyecto.');
+    if (!repo) throw new Error(texts().errors.noRepo);
     if (taskId === null) return { root: repo, readOnly: null };
     const task = classroom.load()?.tasks.find((x) => x.id === taskId);
-    if (!task || task.discarded) throw new Error('Tarea no disponible');
+    if (!task || task.discarded) throw new Error(texts().errors.noTask);
     const folder = manager.taskFolder(taskId);
-    if (!folder) throw new Error('La carpeta de esa tarea ya no existe (¿ya la aprobaste?).');
+    if (!folder) throw new Error(texts().errors.taskFolderGone);
     return {
       root: folder,
       readOnly:
         task.status !== 'en_revision' || manager.isRunning(taskId)
-          ? 'El alumno sigue trabajando en este archivo: espera a que entregue para editarlo.'
+          ? texts().errors.studentWorking
           : null,
     };
   }
@@ -788,7 +789,7 @@ function registerIpc(
           .load()
           ?.tasks.some((t) => t.id === taskId && t.branch === branch && t.status === 'terminada')
       )
-        throw new Error('Rama no disponible');
+        throw new Error(texts().errors.noBranch);
       return readBranchFile(repo, branch, path);
     }
     const { root, readOnly } = fileRoot(taskId);
@@ -803,7 +804,7 @@ function registerIpc(
   handle(IPC.fileOpen, async (input) => {
     const repo = classroom.getSetting('repo');
     const file = repo ? insideRepo(repo, z.string().min(1).max(1000).parse(input)) : null;
-    if (!file || !existsSync(file)) throw new Error('Ese archivo no está en el repositorio.');
+    if (!file || !existsSync(file)) throw new Error(texts().errors.notInRepo);
     if (statSync(file).isDirectory()) {
       shell.showItemInFolder(file);
       return { chooseEditor: null };
@@ -830,7 +831,7 @@ function registerIpc(
   handle(IPC.editorSet, (input) => {
     const app = z.string().min(1).max(100).parse(input);
     // Solo uno de los que hay: nunca un nombre cualquiera que llegue de la ventana.
-    if (!detectEditors().includes(app)) throw new Error('Ese editor no está instalado.');
+    if (!detectEditors().includes(app)) throw new Error(texts().errors.noEditor);
     classroom.setSetting('editor', app);
   });
   handle(IPC.levelsGet, () => parseLevels(classroom.getSetting('niveles')));
@@ -872,7 +873,7 @@ function registerIpc(
     const task = classroom
       .load()
       ?.tasks.find((x) => x.id === id && x.status === 'en_revision' && !x.discarded);
-    if (!task?.branch || manager.isRunning(id)) throw new Error('Entrega no disponible');
+    if (!task?.branch || manager.isRunning(id)) throw new Error(texts().errors.noDelivery);
     const index = task.restoredTo
       ? task.checkpoints.findIndex((x) => x.sha === task.restoredTo)
       : task.checkpoints.length - 1;
@@ -890,7 +891,7 @@ function registerIpc(
   handle(IPC.opinion, async (project, input, sha, cancel) => {
     const id = TaskIdSchema.parse(input);
     if (typeof project !== 'string' || repo() !== project)
-      throw new Error('Proyecto no disponible');
+      throw new Error(texts().errors.noProject);
     const key = JSON.stringify([project, id, sha]);
     if (z.boolean().parse(cancel)) {
       opinions.get(key)?.abort();
@@ -899,7 +900,7 @@ function registerIpc(
     const { task, point, branch } = delivery(id);
     const dir = manager.taskFolder(id);
     if (!dir || !point || point.sha !== sha || opinions.has(key))
-      throw new Error('Entrega no disponible');
+      throw new Error(texts().errors.noDelivery);
     const controller = new AbortController();
     opinions.set(key, controller);
     try {
@@ -916,20 +917,14 @@ function registerIpc(
       const accepted = await dialog.showMessageBox({
         type: 'question',
         message: provider + ' · ' + id,
-        detail:
-          project +
-          ' · ' +
-          point.sha +
-          ' · ' +
-          patch.length +
-          ' caracteres. Se enviará el diff y se consumirá cuota.',
-        buttons: ['Cancelar', 'OK'],
+        detail: texts().opinion(project, point.sha, patch.length),
+        buttons: [texts().cancel, 'OK'],
         defaultId: 0,
         cancelId: 0,
       });
       if (!accepted.response || controller.signal.aborted) return null;
       if (project !== repo() || delivery(id).point?.sha !== sha)
-        throw new Error('La entrega cambió');
+        throw new Error(texts().errors.deliveryChanged);
       return { sha: point.sha, ...(await opinion(provider, patch, controller.signal)) };
     } finally {
       opinions.delete(key);
@@ -937,7 +932,8 @@ function registerIpc(
   });
   handle(IPC.taskFiles, async (project, input, sha, offset) => {
     const { branch, point } = delivery(input);
-    if (!point || point.sha !== sha || project !== repo()) throw new Error('Entrega no disponible');
+    if (!point || point.sha !== sha || project !== repo())
+      throw new Error(texts().errors.noDelivery);
     return deliveryFiles(
       z.string().parse(project),
       branch,
@@ -958,7 +954,7 @@ function registerIpc(
       .parse(options);
     const dir = manager.taskFolder(task.id);
     if (query.project !== repo() || point?.sha !== query.sha)
-      throw new Error('Entrega no disponible');
+      throw new Error(texts().errors.noDelivery);
     const file =
       query.index < 0
         ? undefined
@@ -970,7 +966,7 @@ function registerIpc(
       (query.index >= 0 && !file) ||
       (query.base === 'previous' && !previous)
     )
-      throw new Error('Comparación no disponible');
+      throw new Error(texts().errors.noComparison);
     return compareDelivery(query.project, dir, branch, point.sha, query.base, previous?.sha, file);
   });
 
@@ -982,7 +978,7 @@ function registerIpc(
     const pid = z.number().int().positive().parse(input);
     // Solo un programa que sigue escuchando y es de un alumno o de tu terminal.
     const ours = (await openPorts(processRoots())).some((port) => port.pid === pid);
-    if (!ours) return { ok: false, error: 'Ese programa ya no está o no es de la app.' };
+    if (!ours) return { ok: false, error: texts().errors.programGone };
     try {
       process.kill(pid, 'SIGTERM');
       return { ok: true, error: null };
@@ -998,7 +994,7 @@ function registerIpc(
       return {
         ok: false,
         version: null,
-        output: 'Hay alumnos o el profesor trabajando: actualiza cuando acaben.',
+        output: texts().errors.updateBusy,
       };
     }
     return updateCli(provider);
@@ -1033,7 +1029,7 @@ function registerIpc(
         cleaning.has(id) ||
         String(branch).split('-')[0] !== 'tarea/' + id.toLowerCase()
       )
-        throw new Error('Revisa la tarea y su rama.');
+        throw new Error(texts().errors.checkTask);
       cleaning.add(id);
       try {
         await manager.discard(
@@ -1061,7 +1057,7 @@ function registerIpc(
         !current.task.checkpoints.some((x) => x.sha === sha) ||
         cleaning.has(current.task.id)
       )
-        throw new Error('Entrega no disponible');
+        throw new Error(texts().errors.noDelivery);
       cleaning.add(current.task.id);
       try {
         const done = await manager.restore(
@@ -1084,7 +1080,7 @@ function registerIpc(
     try {
       const { task, branch, point } = delivery(taskId);
       if (project !== repo() || (point?.sha ?? null) !== sha || cleaning.has(task.id))
-        throw new Error('Entrega no disponible');
+        throw new Error(texts().errors.noDelivery);
       cleaning.add(task.id);
       try {
         const done = await manager.confirm(
@@ -1167,13 +1163,13 @@ function createWindow(): void {
   else void window.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** Dónde se recuerda el idioma, aparte de la pizarra (electron/language.ts). */
+const languageFile = () => path.join(app.getPath('userData'), 'idioma');
+
 /** Con la pizarra sin leer no se sigue: un guardado encima la borraría. */
 function closeUnreadable(error: unknown): null {
   console.error('No se pudo leer la pizarra', error);
-  dialog.showErrorBox(
-    'No he podido abrir tu pizarra',
-    `No he cambiado nada. Cierro la app para no guardar encima.\n\nTus datos y las copias de los últimos días están en:\n${app.getPath('userData')}`,
-  );
+  dialog.showErrorBox(texts().unreadable.title, texts().unreadable.detail(app.getPath('userData')));
   app.exit(1);
   return null;
 }
@@ -1193,25 +1189,18 @@ function openClassroom(): ClassroomStore | null {
 function tellSetAside(pieces: SetAside[], copy: string | null): void {
   const tasks = pieces.map((p) => p.what).filter((what) => /^T\d+$/.test(what));
   const others = pieces.length - tasks.length;
+  const words = texts().setAside;
   const options = {
     type: 'warning' as const,
-    buttons: copy ? ['Entendido', 'Ver la copia'] : ['Entendido'],
+    buttons: copy ? [words.ok, words.showCopy] : [words.ok],
     defaultId: 0,
     cancelId: 0,
-    title: 'Había datos dañados en la pizarra',
-    message:
-      tasks.length > 0
-        ? `He apartado ${tasks.slice(0, 10).join(', ')}${tasks.length > 10 ? ` y ${tasks.length - 10} más` : ''} porque no se ${tasks.length === 1 ? 'puede' : 'pueden'} leer.`
-        : 'He apartado una parte de la pizarra que no se puede leer.',
+    title: words.title,
+    message: tasks.length > 0 ? words.tasks(tasks) : words.part,
     detail: [
-      'El resto sigue en su sitio, y lo apartado no se ha borrado.',
-      ...(tasks.length > 0
-        ? [
-            'Su rama y su carpeta siguen igual. Las tareas que esperaban a una apartada están ahora en el Baúl de ideas.',
-            ...(others > 0 ? ['También he apartado otros datos sueltos del aula.'] : []),
-          ]
-        : []),
-      ...(copy ? [`Copia de antes de tocar nada: ${copy}`] : []),
+      words.rest,
+      ...(tasks.length > 0 ? [words.branches, ...(others > 0 ? [words.others] : [])] : []),
+      ...(copy ? [words.copy(copy)] : []),
     ].join('\n\n'),
   };
   const window = BrowserWindow.getAllWindows()[0];
@@ -1260,6 +1249,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     lockDown();
     serveRenderer();
+    loadLanguage(languageFile());
     const classroom = openClassroom();
     if (!classroom) return;
     store = classroom;
@@ -1355,15 +1345,15 @@ if (!app.requestSingleInstanceLock()) {
   let quitConfirmed = false;
   app.on('before-quit', (event) => {
     if (quitConfirmed || !agents || !store) return;
-    const message = quitWarning(agents.runningTasks(), waitingForYou(store));
+    const message = quitWarning(agents.runningTasks(), waitingForYou(store), texts().quit);
     if (!message) return;
     event.preventDefault();
     const options = {
       type: 'warning' as const,
-      buttons: ['Seguir trabajando', 'Salir igualmente'],
+      buttons: [texts().quit.stay, texts().quit.leave],
       defaultId: 0,
       cancelId: 0,
-      title: 'Hay alumnos con tareas a medias',
+      title: texts().quit.title,
       message: message.title,
       detail: message.detail,
     };

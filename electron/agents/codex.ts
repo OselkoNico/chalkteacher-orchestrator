@@ -11,6 +11,7 @@ import {
   type CliParser,
   type Watched,
 } from './parser';
+import { texts } from '../language';
 
 /**
  * Codex CLI en modo no interactivo: `codex exec --json`. Escribe solo dentro
@@ -104,13 +105,13 @@ export function createCodexParser(cwd: string): CliParser {
         return [{ kind: 'uso', usage: { ...usage } }];
       }
       if (type === 'turn.failed') {
-        failure = text(field(field(line, 'error'), 'message'), 2000) || 'El turno falló.';
+        failure = text(field(field(line, 'error'), 'message'), 2000) || texts().cli.codexTurn;
         return [{ kind: 'aviso', text: failure }];
       }
       if (type === 'error') {
         // Codex usa «error» también para avisos sin importancia (arranque, reconexiones).
         // Si el turno falla de verdad, llega turn.failed, que sí sale en rojo.
-        lastError = text(field(line, 'message'), 2000) || 'Error de Codex.';
+        lastError = text(field(line, 'message'), 2000) || texts().cli.codexError;
         return [{ kind: 'nota', text: lastError }];
       }
       return [];
@@ -123,7 +124,7 @@ export function createCodexParser(cwd: string): CliParser {
         summary: lastMessage,
         error: ok
           ? null
-          : (failure ?? lastError ?? `Codex terminó con el código ${exitCode ?? '?'}.`),
+          : (failure ?? lastError ?? texts().cli.exit('Codex', String(exitCode ?? '?'))),
         usage: turns > 0 ? usage : null,
         sessionId: thread,
         // Codex no cuenta permisos negados: lo que no puede, falla. Pide con la línea PERMISO.

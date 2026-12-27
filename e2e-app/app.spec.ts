@@ -1,6 +1,14 @@
 import { _electron as electron, expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -100,6 +108,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'saveDictation',
       'setAwake',
       'setEditor',
+      'setLanguage',
       'setLevels',
       'setPref',
       'setPrincipal',
@@ -663,6 +672,48 @@ test('avisa antes de abrir un proyecto que trae hooks de Claude Code', async () 
     };
     expect(await choose(0)).toMatchObject({ path: null, error: null });
     expect(await choose(1)).toMatchObject({ path: repo, error: null });
+  } finally {
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('los diálogos del sistema salen en el idioma de la ventana, también al reabrir', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'chalk-idioma-')));
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  mkdirSync(join(repo, '.claude'));
+  writeFileSync(join(repo, '.claude/settings.json'), JSON.stringify({ hooks: {} }));
+  const launch = () => electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] });
+  let app = await launch();
+  /** Los botones del aviso de los hooks, que se cancela. */
+  const buttons = async () => {
+    await app.evaluate(({ dialog }, folder) => {
+      const seen = globalThis as unknown as { shown?: string[] | undefined };
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+      dialog.showMessageBox = async (...args: unknown[]) => {
+        seen.shown = (args.at(-1) as { buttons: string[] }).buttons;
+        return { response: 0, checkboxChecked: false };
+      };
+    }, repo);
+    const page = await app.firstWindow();
+    await page.evaluate(() => window.chalk?.chooseRepo(undefined, 'trasladar'));
+    return app.evaluate(() => (globalThis as unknown as { shown?: string[] }).shown);
+  };
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByRole('button', { name: 'Abrir proyecto local' })).toBeVisible();
+    expect(await buttons()).toEqual(['Cancelar', 'Abrir el proyecto']);
+    await page.evaluate(() => localStorage.setItem('chalk:idioma', 'en'));
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Open local project' })).toBeVisible();
+    expect(await buttons()).toEqual(['Cancel', 'Open project']);
+    await app.close();
+    // Lo que falla antes de que haya ventana también tiene que salir en inglés.
+    expect(readFileSync(join(dataDir, 'idioma'), 'utf8')).toBe('en');
+    app = await launch();
+    expect(await buttons()).toEqual(['Cancel', 'Open project']);
   } finally {
     await app.close();
     rmSync(dataDir, { recursive: true, force: true });

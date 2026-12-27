@@ -23,6 +23,7 @@ import {
   type WhisperModelId,
 } from '../src/core/dictation';
 import { canDictate } from './dictation';
+import { texts } from './language';
 
 /**
  * Whisper local: whisper.cpp (`whisper-cli`, de Homebrew) y un modelo que se
@@ -62,7 +63,7 @@ export async function downloadVerified(
   const part = `${dest}.part`;
   const response = await fetchImpl(url, { signal: signal ?? null, redirect: 'follow' });
   if (!response.ok || !response.body) {
-    throw new Error(`No se pudo bajar el modelo (HTTP ${response.status}).`);
+    throw new Error(texts().whisper.download(response.status));
   }
   const length = Number(response.headers.get('content-length'));
   const total = Number.isFinite(length) && length > 0 ? length : null;
@@ -96,7 +97,7 @@ export async function downloadVerified(
   onProgress(received, total);
   if (hash.digest('hex') !== sha1) {
     await rm(part, { force: true });
-    throw new Error('El modelo bajado no coincide con su huella (SHA-1). Vuelve a intentarlo.');
+    throw new Error(texts().whisper.checksum);
   }
   await rename(part, dest);
 }
@@ -207,7 +208,7 @@ export function createWhisper({ dataDir, getSetting, setSetting, notify }: Optio
       if (installing) return status();
       const brew = await which('brew');
       if (!brew) {
-        error = 'No encuentro Homebrew. Instálalo desde brew.sh o instala whisper.cpp a mano.';
+        error = texts().whisper.noBrew;
         return status();
       }
       installing = true;

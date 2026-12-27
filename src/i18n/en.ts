@@ -1233,6 +1233,172 @@ export const en: Strings = {
       `${name}: ${model}, ${effort} effort`,
     latest: (family: string) => `${family} (latest)`,
   },
+  system: {
+    cancel: 'Cancel',
+    quit: {
+      title: 'Some students have unfinished tasks',
+      message: (total) =>
+        total === 1 ? 'Quit with a student mid-task?' : `Quit with ${total} students mid-task?`,
+      working: (ids) =>
+        `Working now: ${ids.join(', ')}. If you quit, ${ids.length === 1 ? 'it stops' : 'they stop'} (along with anything started) and you can resume where you left off when you come back.`,
+      waiting: (ids) =>
+        `Waiting for your permission: ${ids.join(', ')}. ${ids.length === 1 ? 'It' : 'They'} will still be waiting when you come back.`,
+      stay: 'Keep working',
+      leave: 'Quit anyway',
+    },
+    retire: {
+      title: 'Retire the teacher',
+      message: (animal, project) => `Retire Teacher ${animal} from “${project}”?`,
+      detail:
+        "This deletes the teacher, what they remember about this project, their blackboard, their tasks and their conversations. Your general memory and your code aren't touched. You can't undo it from the app; the daily backups keep it for a few more days.",
+      confirm: 'Retire',
+    },
+    project: {
+      choose: "Choose the project's repository",
+      move: 'Move the teacher to another project',
+      newClassroom: 'Choose the project for the new classroom',
+      cloneWhere: (name) => `Where should I save ${name}?`,
+      cloneHere: 'Clone here',
+      programs: 'This project brings its own Claude Code settings',
+      programsDetail: (files) =>
+        `${files} can run programs (hooks or MCP servers) or change the sandbox while Claude students work, with your permissions and without asking you. The teacher doesn't use them. Open it only if you trust whoever wrote it.`,
+      open: 'Open project',
+    },
+    opinion: (project, sha, length) =>
+      `${project} · ${sha} · ${length} characters. The diff will be sent and will use up quota.`,
+    unreadable: {
+      title: "I couldn't open your blackboard",
+      detail: (folder) =>
+        `I haven't changed anything. I'm closing the app so nothing is saved over it.\n\nYour data and the backups from the last few days are in:\n${folder}`,
+    },
+    setAside: {
+      title: 'Some blackboard data was damaged',
+      ok: 'Got it',
+      showCopy: 'Show the backup',
+      tasks: (ids) =>
+        `I set aside ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? ` and ${ids.length - 10} more` : ''} because ${ids.length === 1 ? "it can't" : "they can't"} be read.`,
+      part: "I set aside a part of the blackboard that can't be read.",
+      rest: 'Everything else is still in place, and nothing set aside was deleted.',
+      branches:
+        'Their branches and folders are unchanged. Tasks that were waiting for one of them are now in the Idea chest.',
+      others: 'I also set aside some other classroom data.',
+      copy: (path) => `Backup from before any change: ${path}`,
+    },
+    integration: {
+      inspect: (id, title) => `Check ${id} “${title}”.`,
+      merge: (id, title, branch, base) =>
+        `Merge ${id} “${title}” into ${base}.\nThis creates a merge commit on your ${base} branch with the work from ${branch}. Nothing is published.`,
+      push: (id, title, branch) =>
+        `Publish the branch ${branch} of ${id} “${title}” to GitHub.\nOnly that branch, without forcing and without tags.`,
+      pr: (id, title, branch, base) =>
+        `Open a draft PR from ${branch} into ${base} for ${id} “${title}”.\nIf there is one already, it is reused.`,
+      ci: (id, title) => `Check the CI of the PR for ${id} “${title}”.`,
+      clean: (id, title, branch) =>
+        `Delete the local branch ${branch} of ${id} “${title}”.\nIt is already merged; the one on GitHub isn't touched.`,
+      project: 'Project',
+      remote: 'Remote',
+      localOnly: 'Only on this Mac, without touching GitHub.',
+      delivery: 'Delivery',
+      target: 'Target',
+      hooksSkipped: (dir) =>
+        `⚠ This delivery changes your Git hooks (${dir}): they won't run this time.`,
+      hooksRun: 'Your Git hooks will run as usual.',
+      ciPending: 'CI pending',
+      ciFailed: 'CI failed',
+      badBase: 'Invalid base or commit',
+      checkState: 'Check the branch, the integration status and your local changes.',
+      badRemote: 'This needs a single GitHub origin with no credentials in its URL.',
+      uncertain: 'Uncertain merge or conflict. Review the diff by hand.',
+      projectChanged: 'The project has changed',
+      gitIdentity: 'Set your Git name and email (git config user.name and user.email).',
+      ghSignIn: 'gh: sign in to GitHub.',
+      ghNoCi: 'gh: CI not available.',
+      ghAccess: 'gh: check your access to the repository.',
+      remoteBranch: "Couldn't check the remote branch.",
+      pushFirst: 'Publish the approved commit first.',
+    },
+    errors: {
+      noRepo: "Choose the project's repository first.",
+      noRepoChosen: 'No repository chosen.',
+      tooManyTeachers: (n) => `There are already ${n} teachers: retire one to hire another.`,
+      badClassroom: 'Invalid classroom state',
+      noDelivery: 'Delivery not available',
+      noProject: 'Project not available',
+      noTask: 'Task not available',
+      noBranch: 'Branch not available',
+      noComparison: 'Comparison not available',
+      deliveryChanged: 'The delivery changed',
+      notGithub: "That doesn't look like a GitHub repository.",
+      notGitFolder: "That folder isn't a git repository.",
+      taskFolderGone: "That task's folder no longer exists (did you already approve it?).",
+      studentWorking:
+        'The student is still working on this file: wait for the delivery before editing it.',
+      notInRepo: "That file isn't in the repository.",
+      noEditor: "That editor isn't installed.",
+      programGone: "That program is gone or doesn't belong to the app.",
+      updateBusy: 'Students or the teacher are working: update once they finish.',
+      checkTask: 'Check the task and its branch.',
+      taskRunning: 'The task is still running.',
+      browserNotLocal:
+        'Only addresses on your computer (localhost) open here. Use your browser for the rest.',
+      browserFailed: (reason) => `Couldn't open it: ${reason}.`,
+      terminalFolder: (folder) => `The folder no longer exists: ${folder}`,
+      updateUnknown: "I don't know how it was installed: update it by hand.",
+      diffTooLong: 'Only text diffs of up to 24,000 characters.',
+      noReport: 'No report',
+    },
+    clone: {
+      folderExists: (name) => `There's already a “${name}” folder there: choose another place.`,
+      denied:
+        "GitHub won't let you into that repository: check your SSH key or sign in with `gh auth login`.",
+      notFound: "I can't find that repository on GitHub (or it's private and you have no access).",
+      offline: "Can't reach GitHub right now.",
+      failedWith: (reason) => `Couldn't clone it: ${reason}`,
+      failed: "Couldn't clone the repository.",
+    },
+    files: {
+      missing: "That file doesn't exist in the project (it may have been deleted or moved).",
+      notAFile: "It isn't a file.",
+      tooBig: "It's over 1 MB: open it with its own app.",
+      binary: "It's a binary file: open it with its own app.",
+      outside: "That file isn't in the project.",
+      branchGone: (branch) =>
+        `The task's folder no longer exists and I can't find the branch ${branch}.`,
+      notInBranch: (branch) => `This file doesn't exist on the branch ${branch}.`,
+      approved: (branch) =>
+        `Already approved: it's committed on the branch ${branch}. Merge it to edit it in your copy.`,
+      tooBigToSave: 'The file is over 1 MB.',
+      changed: 'The file has changed on disk since you opened it. Reload it before saving.',
+    },
+    git: {
+      diffCut: '… (cut: the diff is longer)',
+      wrongBranch: 'Wrong or missing branch',
+      folderMissing: "The task's folder is missing",
+      folderOrBranch:
+        'The folder is missing or the branch changed. The branch and its references are kept.',
+      noFolder: "I can't find the task's folder.",
+      deliveryChanged: 'The delivery changed. Review the folder again before approving.',
+    },
+    whisper: {
+      download: (status) => `Couldn't download the model (HTTP ${status}).`,
+      checksum: "The downloaded model doesn't match its SHA-1 checksum. Try again.",
+      noBrew: "I can't find Homebrew. Get it from brew.sh or install whisper.cpp by hand.",
+    },
+    cli: {
+      closed: 'The app closed while it was working.',
+      stopped: 'Stopped by you.',
+      timeout: (minutes) => `It went over the time limit (${minutes} min).`,
+      notFound: (command) => `I can't find “${command}”. Is it installed and signed in?`,
+      launch: (command, reason) => `Couldn't start “${command}”: ${reason}`,
+      exit: (name, code) => `${name} exited with code ${code}.`,
+      codexTurn: 'The turn failed.',
+      codexError: 'Codex error.',
+      noAnswer: "The teacher didn't answer.",
+      badAnswer: "The teacher answered in a format I don't understand. Try again.",
+      prepareBranch: (branch, reason) => `Couldn't prepare the branch ${branch}: ${reason}`,
+      readChanges: "Couldn't read the task's changes.",
+    },
+  },
   animals: {
     zorro: 'Fox',
     ajolote: 'Axolotl',

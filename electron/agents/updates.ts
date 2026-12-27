@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { RealProvider } from '../../src/core/live';
 import type { CliUpdateResult, CliVersions } from '../../src/core/system';
 import { CLI_COMMAND, cliStatus } from './cli';
+import { texts } from '../language';
 
 /**
  * Actualizar los CLI de cada IA sin salir de la app. Se usa la misma vía con
@@ -90,7 +91,7 @@ export async function updateCli(provider: RealProvider): Promise<CliUpdateResult
   const where = await locate(provider);
   const plan = where ? updatePlan(provider, where.found, where.real) : null;
   if (!plan) {
-    return { ok: false, version: null, output: 'No sé cómo se instaló: actualízalo a mano.' };
+    return { ok: false, version: null, output: texts().errors.updateUnknown };
   }
   let output: string;
   let ok = true;

@@ -49,6 +49,7 @@ const bridge: DesktopBridge = {
   restoreCheckpoint: (...args) => ipcRenderer.invoke(IPC.taskRestore, ...args),
   repoFiles: (...args) => ipcRenderer.invoke(IPC.repoFiles, ...args),
   openFile: (path) => ipcRenderer.invoke(IPC.fileOpen, path),
+  setLanguage: (language) => ipcRenderer.invoke(IPC.languageSet, language),
   getEditors: () => ipcRenderer.invoke(IPC.editorsGet),
   setEditor: (app) => ipcRenderer.invoke(IPC.editorSet, app),
   getLevels: () => ipcRenderer.invoke(IPC.levelsGet),

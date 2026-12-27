@@ -1240,6 +1240,180 @@ export const es = {
     latest: (family: string) => `${family} (el último)`,
   },
   /**
+   * Lo que dice el proceso principal: los diálogos del sistema y los errores
+   * que devuelve a la ventana (electron/language.ts sabe en qué idioma).
+   */
+  system: {
+    cancel: 'Cancelar',
+    quit: {
+      title: 'Hay alumnos con tareas a medias',
+      message: (total: number) =>
+        total === 1 ? '¿Salir con un alumno a medias?' : `¿Salir con ${total} alumnos a medias?`,
+      working: (ids: readonly string[]) =>
+        `${ids.length === 1 ? 'Está trabajando' : 'Están trabajando'}: ${ids.join(', ')}. Si sales, se paran (con todo lo que hayan arrancado) y al volver podrás reanudarlos donde lo dejaron.`,
+      waiting: (ids: readonly string[]) =>
+        `${ids.length === 1 ? 'Espera' : 'Esperan'} tu permiso: ${ids.join(', ')}. Seguirán esperando cuando vuelvas.`,
+      stay: 'Seguir trabajando',
+      leave: 'Salir igualmente',
+    },
+    retire: {
+      title: 'Jubilar al profesor',
+      message: (animal: string, project: string) =>
+        `¿Jubilar al Profesor ${animal} de «${project}»?`,
+      detail:
+        'Se borran él, lo que recuerda de este proyecto, su pizarra, sus tareas y sus conversaciones. Tus recuerdos generales y tu código no se tocan. No se puede deshacer desde la app; las copias diarias lo conservan unos días más.',
+      confirm: 'Jubilar',
+    },
+    project: {
+      choose: 'Elige el repositorio del proyecto',
+      move: 'Trasladar al profesor a otro proyecto',
+      newClassroom: 'Elige el proyecto de la nueva aula',
+      cloneWhere: (name: string) => `¿Dónde guardo ${name}?`,
+      cloneHere: 'Clonar aquí',
+      programs: 'Este proyecto trae su propia configuración de Claude Code',
+      programsDetail: (files: string) =>
+        `${files} puede ejecutar programas (hooks o servidores MCP) o cambiar el sandbox cuando trabajen los alumnos de Claude, con tus permisos y sin preguntarte. El profesor no la usa. Ábrelo solo si te fías de quien lo escribió.`,
+      open: 'Abrir el proyecto',
+    },
+    opinion: (project: string, sha: string, length: number) =>
+      `${project} · ${sha} · ${length} caracteres. Se enviará el diff y se consumirá cuota.`,
+    unreadable: {
+      title: 'No he podido abrir tu pizarra',
+      detail: (folder: string) =>
+        `No he cambiado nada. Cierro la app para no guardar encima.\n\nTus datos y las copias de los últimos días están en:\n${folder}`,
+    },
+    setAside: {
+      title: 'Había datos dañados en la pizarra',
+      ok: 'Entendido',
+      showCopy: 'Ver la copia',
+      tasks: (ids: readonly string[]) =>
+        `He apartado ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? ` y ${ids.length - 10} más` : ''} porque no se ${ids.length === 1 ? 'puede' : 'pueden'} leer.`,
+      part: 'He apartado una parte de la pizarra que no se puede leer.',
+      rest: 'El resto sigue en su sitio, y lo apartado no se ha borrado.',
+      branches:
+        'Su rama y su carpeta siguen igual. Las tareas que esperaban a una apartada están ahora en el Baúl de ideas.',
+      others: 'También he apartado otros datos sueltos del aula.',
+      copy: (path: string) => `Copia de antes de tocar nada: ${path}`,
+    },
+    /** El diálogo de Git antes de fusionar o publicar, y lo que contesta. */
+    integration: {
+      inspect: (id: string, title: string) => `Comprobar ${id} «${title}».`,
+      merge: (id: string, title: string, branch: string, base: string) =>
+        `Fusionar ${id} «${title}» en ${base}.\nSe crea un commit de fusión en tu rama ${base} con lo de ${branch}. No se publica nada.`,
+      push: (id: string, title: string, branch: string) =>
+        `Publicar la rama ${branch} de ${id} «${title}» en GitHub.\nSolo esa rama, sin forzar y sin etiquetas.`,
+      pr: (id: string, title: string, branch: string, base: string) =>
+        `Abrir una PR en borrador de ${branch} hacia ${base} para ${id} «${title}».\nSi ya existe, se reutiliza.`,
+      ci: (id: string, title: string) => `Consultar la CI de la PR de ${id} «${title}».`,
+      clean: (id: string, title: string, branch: string) =>
+        `Borrar la rama local ${branch} de ${id} «${title}».\nYa está integrada; la de GitHub no se toca.`,
+      project: 'Proyecto',
+      remote: 'Remoto',
+      localOnly: 'Solo en este Mac, sin tocar GitHub.',
+      delivery: 'Entrega',
+      target: 'Destino',
+      hooksSkipped: (dir: string) =>
+        `⚠ La entrega cambia tus ganchos de Git (${dir}): esta vez no se ejecutarán.`,
+      hooksRun: 'Se ejecutarán tus ganchos de Git como siempre.',
+      ciPending: 'CI pendiente',
+      ciFailed: 'CI fallida',
+      badBase: 'Base o commit no válido',
+      checkState: 'Revisa la rama, el estado de integración y los cambios locales.',
+      badRemote: 'Se requiere un único destino origin de GitHub sin credenciales en la URL.',
+      uncertain: 'Integración incierta o conflicto. Revisa la diferencia manualmente.',
+      projectChanged: 'El proyecto ha cambiado',
+      gitIdentity: 'Configura tu nombre y correo de Git (git config user.name y user.email).',
+      ghSignIn: 'gh: inicia sesión en GitHub.',
+      ghNoCi: 'gh: CI no disponible.',
+      ghAccess: 'gh: comprueba el acceso al repositorio.',
+      remoteBranch: 'No se pudo consultar la rama remota.',
+      pushFirst: 'Publica primero el commit aprobado.',
+    },
+    errors: {
+      noRepo: 'Elige primero el repositorio del proyecto.',
+      noRepoChosen: 'No hay repositorio elegido.',
+      tooManyTeachers: (n: number) => `Ya hay ${n} profesores: jubila a uno para contratar otro.`,
+      badClassroom: 'Estado del aula no válido',
+      noDelivery: 'Entrega no disponible',
+      noProject: 'Proyecto no disponible',
+      noTask: 'Tarea no disponible',
+      noBranch: 'Rama no disponible',
+      noComparison: 'Comparación no disponible',
+      deliveryChanged: 'La entrega cambió',
+      notGithub: 'Eso no parece un repositorio de GitHub.',
+      notGitFolder: 'Esa carpeta no es un repositorio git.',
+      taskFolderGone: 'La carpeta de esa tarea ya no existe (¿ya la aprobaste?).',
+      studentWorking:
+        'El alumno sigue trabajando en este archivo: espera a que entregue para editarlo.',
+      notInRepo: 'Ese archivo no está en el repositorio.',
+      noEditor: 'Ese editor no está instalado.',
+      programGone: 'Ese programa ya no está o no es de la app.',
+      updateBusy: 'Hay alumnos o el profesor trabajando: actualiza cuando acaben.',
+      checkTask: 'Revisa la tarea y su rama.',
+      taskRunning: 'La tarea aún está en marcha.',
+      browserNotLocal:
+        'Solo se abren direcciones de tu ordenador (localhost). Las demás, en tu navegador.',
+      browserFailed: (reason: string) => `No se ha podido abrir: ${reason}.`,
+      terminalFolder: (folder: string) => `La carpeta ya no existe: ${folder}`,
+      updateUnknown: 'No sé cómo se instaló: actualízalo a mano.',
+      diffTooLong: 'Solo diffs de texto de hasta 24 000 caracteres.',
+      noReport: 'Sin informe',
+    },
+    clone: {
+      folderExists: (name: string) => `Ya hay una carpeta «${name}» ahí: elige otro sitio.`,
+      denied:
+        'GitHub no te deja entrar a ese repositorio: revisa tu clave SSH o inicia sesión con `gh auth login`.',
+      notFound: 'No encuentro ese repositorio en GitHub (o es privado y no tienes acceso).',
+      offline: 'No hay conexión con GitHub ahora mismo.',
+      failedWith: (reason: string) => `No se pudo clonar: ${reason}`,
+      failed: 'No se pudo clonar el repositorio.',
+    },
+    files: {
+      missing: 'Ese archivo no existe en el proyecto (puede que se haya borrado o movido).',
+      notAFile: 'No es un archivo.',
+      tooBig: 'Pasa de 1 MB: ábrelo con su programa.',
+      binary: 'Es un archivo binario: ábrelo con su programa.',
+      outside: 'Ese archivo no está en el proyecto.',
+      branchGone: (branch: string) =>
+        `La carpeta de la tarea ya no existe y no encuentro la rama ${branch}.`,
+      notInBranch: (branch: string) => `En la rama ${branch} este archivo no existe.`,
+      approved: (branch: string) =>
+        `Ya aprobada: está confirmada en la rama ${branch}. Fusiónala para editarla en tu copia.`,
+      tooBigToSave: 'El archivo pasa de 1 MB.',
+      changed: 'El archivo ha cambiado en disco desde que lo abriste. Recárgalo antes de guardar.',
+    },
+    git: {
+      diffCut: '… (cortado: el diff es más largo)',
+      wrongBranch: 'Rama incorrecta o ausente',
+      folderMissing: 'Falta la carpeta de la tarea',
+      folderOrBranch: 'Falta la carpeta o cambió la rama. Se conservan la rama y sus referencias.',
+      noFolder: 'No encuentro la carpeta de la tarea.',
+      deliveryChanged: 'La entrega cambió. Vuelve a revisar la carpeta antes de aprobar.',
+    },
+    whisper: {
+      download: (status: number) => `No se pudo bajar el modelo (HTTP ${status}).`,
+      checksum: 'El modelo bajado no coincide con su huella (SHA-1). Vuelve a intentarlo.',
+      noBrew: 'No encuentro Homebrew. Instálalo desde brew.sh o instala whisper.cpp a mano.',
+    },
+    /** Por qué paró el CLI de un alumno o del profesor. */
+    cli: {
+      closed: 'La app se cerró mientras trabajaba.',
+      stopped: 'Parado por ti.',
+      timeout: (minutes: number) => `Se pasó del tiempo máximo (${minutes} min).`,
+      notFound: (command: string) =>
+        `No encuentro «${command}». ¿Está instalado y con la sesión iniciada?`,
+      launch: (command: string, reason: string) => `No se pudo lanzar «${command}»: ${reason}`,
+      exit: (name: string, code: string) => `${name} terminó con el código ${code}.`,
+      codexTurn: 'El turno falló.',
+      codexError: 'Error de Codex.',
+      noAnswer: 'El profesor no contestó.',
+      badAnswer: 'El profesor contestó en un formato que no entiendo. Prueba otra vez.',
+      prepareBranch: (branch: string, reason: string) =>
+        `No pude preparar la rama ${branch}: ${reason}`,
+      readChanges: 'No pude leer los cambios de la tarea.',
+    },
+  },
+  /**
    * Los nombres de los animales (alumnos y profesores), por su id. El id es lo
    * que se guarda; el nombre solo se enseña, en el idioma elegido.
    */
