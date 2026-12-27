@@ -619,7 +619,7 @@ test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación s
     await expect(page.getByTestId('tarea-T2')).toContainText('Idea local segura');
     const inspect = () =>
       page.evaluate(
-        ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'inspect'),
+        ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'inspect', 'es'),
         [project, commit] as const,
       );
     expect((await inspect())?.status).toBe('pending');
@@ -627,7 +627,7 @@ test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación s
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
     });
     const result = await page.evaluate(
-      ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'merge'),
+      ([project, commit]) => window.chalk?.integrate(project, 'T1', commit, 'merge', 'es'),
       [project, commit] as const,
     );
     expect(result?.status).toBe('integrated');

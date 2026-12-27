@@ -241,6 +241,8 @@ export interface DesktopBridge {
     id: string,
     commit: string,
     operation: 'inspect' | 'merge' | 'push' | 'pr' | 'ci' | 'clean',
+    /** El idioma de la ventana: en él va la descripción de la PR. */
+    language: 'es' | 'en',
   ): Promise<{ status: string; text: string }>;
   confirmTask(
     taskId: string,

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { pref, setPref } from '../prefs';
 import { desktopBridge } from '../desktop';
 import type { Task } from '../core/types';
-import { t } from '../i18n';
+import { language, t } from '../i18n';
 export function Integration({ task, repo }: { task: Task; repo: string }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,7 @@ export function Integration({ task, repo }: { task: Task; repo: string }) {
             if (!bridge?.integrate) return;
             setBusy(true);
             void bridge
-              .integrate(repo, task.id, commit, op)
+              .integrate(repo, task.id, commit, op, language)
               .then(
                 (response) => {
                   setResult(response);
