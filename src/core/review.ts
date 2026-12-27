@@ -160,6 +160,20 @@ export function withCheckpoint(list: readonly Checkpoint[], checkpoint: Checkpoi
   return [...list, checkpoint].slice(-MAX_CHECKPOINTS);
 }
 
+/**
+ * Si la carpeta está como en su última entrega. Tras volver a un punto anterior,
+ * el informe y las pruebas del alumno hablan de otra versión.
+ */
+export function isLastDelivery(task: {
+  checkpoints: readonly Checkpoint[];
+  restoredTo: string | null;
+}): boolean {
+  if (task.restoredTo === null) return true;
+  const last = task.checkpoints.findLast((c) => c.kind === 'entrega');
+  const now = task.checkpoints.find((c) => c.sha === task.restoredTo);
+  return last !== undefined && last.tree === now?.tree;
+}
+
 /** El punto de control con el que coincide la carpeta ahora: el último que se entregó o al que volviste. */
 export function currentCheckpoint(
   list: readonly Checkpoint[],
