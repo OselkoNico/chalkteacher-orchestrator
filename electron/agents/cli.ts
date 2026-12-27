@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CliStatus, RealProvider } from '../../src/core/live';
 import type { ModelOption, TeacherModels } from '../../src/core/teacherBrain';
+import { cliEnv } from './runner';
 
 const run = promisify(execFile);
 
@@ -83,16 +84,69 @@ export async function configuredModel(provider: RealProvider): Promise<string | 
   return json ? claudeModelFromSettings(json) : null;
 }
 
+/** `claude auth status` responde en JSON. Solo se mira `loggedIn`: ni tu correo ni tu cuenta. */
+export function claudeSignedIn(stdout: string): boolean | null {
+  try {
+    const loggedIn: unknown = (JSON.parse(stdout) as Record<string, unknown> | null)?.['loggedIn'];
+    return typeof loggedIn === 'boolean' ? loggedIn : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `codex login status` responde «Logged in using …» o «Not logged in». */
+export function codexSignedIn(output: string): boolean | null {
+  if (/^not logged in/im.test(output)) return false;
+  return /^logged in/im.test(output) ? true : null;
+}
+
+/** El `model_provider` de arriba del config.toml: con uno tuyo, Codex no necesita sesión. */
+export function codexUsesOwnProvider(toml: string): boolean {
+  const top = toml.split(/^\s*\[/m)[0] ?? '';
+  const provider = /^\s*model_provider\s*=\s*["']([^"']+)["']/m.exec(top)?.[1];
+  return provider !== undefined && provider !== 'openai';
+}
+
+/**
+ * Si el CLI tiene la sesión iniciada. Lo dice él mismo, sin gastar tokens; la
+ * app no abre sus credenciales. Sin sesión, los dos acaban con código 1. Si no
+ * responde o no se entiende (un CLI antiguo), null: mejor callar que avisar mal.
+ */
+async function signedIn(provider: RealProvider): Promise<boolean | null> {
+  // Con el mismo entorno que los alumnos: una clave en una variable también vale.
+  const env = cliEnv(process.env);
+  const ask = async (args: string[]) => {
+    const options = { timeout: 10_000, env, cwd: homedir() };
+    try {
+      return await run(CLI_COMMAND[provider], args, options);
+    } catch (error) {
+      const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
+      return { stdout, stderr };
+    }
+  };
+  if (provider === 'claude') return claudeSignedIn((await ask(['auth', 'status'])).stdout);
+
+  // `codex login status` no cuenta ni esta clave ni un proveedor propio.
+  if (env['CODEX_API_KEY']) return true;
+  const { stdout, stderr } = await ask(['login', 'status']);
+  const found = codexSignedIn(`${stdout}\n${stderr}`);
+  if (found !== false) return found;
+  const home = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
+  return codexUsesOwnProvider((await readText(join(home, 'config.toml'))) ?? '') ? null : false;
+}
+
 export async function cliStatus(): Promise<CliStatus> {
-  const [codex, claude, codexModel, claudeModel] = await Promise.all([
+  const [codex, claude, codexModel, claudeModel, codexSession, claudeSession] = await Promise.all([
     version(CLI_COMMAND.codex),
     version(CLI_COMMAND.claude),
     configuredModel('codex'),
     configuredModel('claude'),
+    signedIn('codex'),
+    signedIn('claude'),
   ]);
   return {
-    codex: { version: codex, model: codexModel },
-    claude: { version: claude, model: claudeModel },
+    codex: { version: codex, model: codexModel, signedIn: codexSession },
+    claude: { version: claude, model: claudeModel, signedIn: claudeSession },
   };
 }
 

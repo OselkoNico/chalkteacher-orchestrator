@@ -205,9 +205,22 @@ export const CliInfoSchema = z.object({
   version: z.string().max(40).nullable(),
   /** Modelo de tu configuración del CLI. null: el que el CLI use por defecto. */
   model: z.string().max(80).nullable().default(null),
+  /** Si tiene la sesión iniciada, según el propio CLI. null: no se sabe, y no se avisa. */
+  signedIn: z.boolean().nullable().default(null),
 });
 export const CliStatusSchema = z.object({ codex: CliInfoSchema, claude: CliInfoSchema });
 export type CliStatus = z.infer<typeof CliStatusSchema>;
+
+/** Con qué orden se inicia sesión en cada CLI, para copiarla en tu terminal. */
+export const SIGN_IN_COMMAND: Record<RealProvider, string> = {
+  codex: 'codex login',
+  claude: 'claude auth login',
+};
+
+/** Los CLI que están instalados pero dicen que no tienen sesión. */
+export function signedOutClis(clis: CliStatus | null): RealProvider[] {
+  return REAL_PROVIDERS.filter((id) => clis?.[id].version && clis[id].signedIn === false);
+}
 
 export const ConfirmMessageSchema = z.string().min(1).max(200);
 

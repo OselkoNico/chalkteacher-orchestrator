@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/07660b93-f78f-4193-812f-81e7b0667ab6
 
 ## Instalar
 
-Necesitas un Mac, Node.js 24 LTS (`nvm use` lo coge de `.nvmrc`) y los CLI de [Codex](https://github.com/openai/codex) y [Claude Code](https://docs.anthropic.com/claude-code), instalados y con la sesión iniciada.
+Necesitas un Mac, Node.js 24 LTS (`nvm use` lo coge de `.nvmrc`) y los CLI de [Codex](https://github.com/openai/codex) y [Claude Code](https://docs.anthropic.com/claude-code), instalados y con la sesión iniciada. Si a uno le falta la sesión, la app te avisa y te dice con qué orden iniciarla.
 
 Para abrirla desde el código:
 

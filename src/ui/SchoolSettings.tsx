@@ -1,10 +1,16 @@
 import { desktopEventOn, desktopEvents, quietSettings } from '../core/quiet';
 import { setPref, prefStore } from '../prefs';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Shortcuts } from './Shortcuts';
 import { UsagePanel, Appearance } from './Preferences';
 import { currentWindow, formatUsd, usageTotals } from '../core/limits';
-import { formatTokens, REAL_PROVIDERS, type CliStatus } from '../core/live';
+import {
+  formatTokens,
+  REAL_PROVIDERS,
+  SIGN_IN_COMMAND,
+  signedOutClis,
+  type CliStatus,
+} from '../core/live';
 import type { ClassroomState } from '../core/types';
 import type { LimitsView } from '../useLimits';
 import { ago, LIMIT_SOURCES, LimitLine } from './Limits';
@@ -35,8 +41,8 @@ interface Props {
   /** Qué modelo y esfuerzo usa cada IA en cada nivel de tarea. */
   levels: LevelTable;
   onChangeLevels: (table: LevelTable) => void;
-  /** Tras actualizar un CLI, para volver a leer sus versiones. */
-  onCliUpdated?: () => void;
+  /** Vuelve a mirar los CLI: al abrir los ajustes y tras actualizar uno. */
+  onRefreshClis?: () => void;
   /** Todos los modelos de cada IA, para elegirlos en la tabla de niveles. */
   models: TeacherModels;
 }
@@ -59,12 +65,14 @@ export function SchoolSettings({
   onChooseEditor,
   levels,
   onChangeLevels,
-  onCliUpdated = noop,
+  onRefreshClis = noop,
   models,
 }: Props) {
   const [quiet, setQuiet] = useState(() => quietSettings(prefStore));
   const [active, highlight] = useState(0);
-  const updates = useCliUpdates(onCliUpdated);
+  const updates = useCliUpdates(onRefreshClis);
+  // Quizá acabas de iniciar sesión en la terminal de la app, sin salir de la ventana.
+  useEffect(() => onRefreshClis(), [onRefreshClis]);
   const providers = REAL_PROVIDERS.map((id) => ({
     id,
     provider: state.providers.find((p) => p.id === id),
@@ -93,6 +101,7 @@ export function SchoolSettings({
             <button
               type="button"
               key={x}
+              id={`ajuste-${i}`}
               aria-current={active === i ? 'location' : undefined}
               onClick={() => {
                 const target = document.getElementById('setting' + i);
@@ -332,6 +341,9 @@ export function SchoolSettings({
                       <tr key={id} data-testid={`cli-${id}`}>
                         <td>{CLI_NAMES[id]}</td>
                         <td>{installed ?? s.notInstalled}</td>
+                        <td className={clis[id].signedIn === false ? styles.warn : undefined}>
+                          {installed && sessionLabel(clis[id].signedIn)}
+                        </td>
                         <td>{clis[id].model ?? s.defaultModel}</td>
                         <td>
                           {updates.versions === null ? (
@@ -362,6 +374,11 @@ export function SchoolSettings({
                   })}
                 </tbody>
               </table>
+              {signedOutClis(clis).map((id) => (
+                <p key={id} className={styles.note} data-testid={`iniciar-sesion-${id}`}>
+                  {s.signInWith(CLI_NAMES[id])} <code>{SIGN_IN_COMMAND[id]}</code>. {s.signInAfter}
+                </p>
+              ))}
               {(['codex', 'claude'] as const).map((id) => {
                 const result = updates.results[id];
                 if (!result) return null;
@@ -391,6 +408,11 @@ export function SchoolSettings({
       </div>
     </section>
   );
+}
+
+function sessionLabel(signedIn: boolean | null): string {
+  if (signedIn === null) return s.signedUnknown;
+  return signedIn ? s.signedIn : s.signedOut;
 }
 
 function noop() {}

@@ -171,6 +171,16 @@
   text-align: right;
 }
 
+.table td.warn {
+  color: var(--tiza-amarilla);
+}
+
+.note code {
+  font-family: var(--letra-mono);
+  color: var(--texto);
+  user-select: all;
+}
+
 .dot {
   display: inline-block;
   width: 7px;

@@ -307,8 +307,8 @@ describe('alumnos reales en el motor', () => {
 
 describe('agente y modelo de cada alumno', () => {
   const clis = {
-    codex: { version: '0.174.0', model: 'gpt-6.2-sol' },
-    claude: { version: '3.1.0', model: null },
+    codex: { version: '0.174.0', model: 'gpt-6.2-sol', signedIn: true },
+    claude: { version: '3.1.0', model: null, signedIn: true },
   };
 
   it('un alumno real enseña su CLI y el modelo con el que trabaja', () => {

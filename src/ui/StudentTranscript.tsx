@@ -1,6 +1,13 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { Avatar } from './Avatar';
-import { agentLabel, agentModel, isRealProvider, lastModel, taskEffort } from '../core/live';
+import {
+  agentLabel,
+  agentModel,
+  isRealProvider,
+  lastModel,
+  SIGN_IN_COMMAND,
+  taskEffort,
+} from '../core/live';
 import { Markdown } from './Markdown';
 import { InterruptedBox } from './InterruptedBox';
 import { PermissionBox } from './PermissionBox';
@@ -112,7 +119,9 @@ function CliBar({
         ? s.cliMissing(provider?.name ?? agent.providerId)
         : !real.repo
           ? s.chooseRepo
-          : null;
+          : cli.signedIn === false
+            ? s.cliSignedOut(provider?.name ?? agent.providerId, SIGN_IN_COMMAND[agent.providerId])
+            : null;
 
   return (
     <div className={styles.modeBar} data-testid="cli-alumno">

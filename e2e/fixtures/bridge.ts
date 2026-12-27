@@ -14,6 +14,7 @@ import type { Page } from '@playwright/test';
  * - diff: «largo», «cortado» o «falla» (lo que devuelve git al revisar).
  * - falla-git: el error con el que falla «Publicar» en una entrega aprobada.
  * - limite: Claude al 96 % de sus 5 horas, que se reinician dentro de estos segundos.
+ * - sin-sesion: el CLI («codex» o «claude») que no tiene la sesión iniciada.
  * - yo: «si» (el profesor decide hacer la tarea él mismo).
  */
 export async function mockBridge(page: Page) {
@@ -25,6 +26,7 @@ export async function mockBridge(page: Page) {
     const toFeed = (item: Record<string, unknown>) =>
       feed.forEach((l) => l({ run: 'prueba', items: [{ seq: ++seq, ...item }] }));
     const calls: unknown[] = [];
+    const signedIn = (cli: string) => localStorage.getItem('sin-sesion') !== cli;
     const opened = Date.now();
     /** Lo que cambia en el ordenador de mentira: versión de Codex, el puerto y el reposo. */
     const system = { codex: '0.174.0', portStopped: false, awake: false };
@@ -155,8 +157,8 @@ export async function mockBridge(page: Page) {
       onTerminalExit: () => () => undefined,
       cliStatus: () =>
         Promise.resolve({
-          codex: { version: system.codex, model: 'gpt-6.2-sol' },
-          claude: { version: '2.1.337', model: null },
+          codex: { version: system.codex, model: 'gpt-6.2-sol', signedIn: signedIn('codex') },
+          claude: { version: '2.1.337', model: null, signedIn: signedIn('claude') },
         }),
       about: () => Promise.resolve({ version: '1.0.0', electron: '45.6.1' }),
       openLegal: () => Promise.resolve(true),
