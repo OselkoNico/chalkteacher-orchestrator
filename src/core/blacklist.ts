@@ -717,7 +717,8 @@ function sameRoot(path: string, context: JudgeContext): [string, JudgeContext] {
   if (path === '/dev/null' || path === '/dev/stdin') return [path, { ...context, cwd: base }];
   // Tu carpeta temporal, también con su nombre corto (`C:\\Users\\RUNNER~1\\AppData\\Local\\Temp`).
   const temp = /^\/[A-Z]:\/Users\/[^/]+\/AppData\/Local\/Temp(\/.*)?$/i.exec(fromWindows(path));
-  if (temp && !/~\d|(^|\/)\.\.(\/|$)/.test(temp[1] ?? ''))
+  const own = `${fromWindows(path)}/`.toLowerCase().startsWith(`${base}/`.toLowerCase());
+  if (temp && !own && !/~\d|(^|\/)\.\.(\/|$)/.test(temp[1] ?? ''))
     return [`/tmp${temp[1] ?? ''}`, { ...context, cwd: base }];
   // El registro, los certificados…: `HKLM:\\Software`, `Registry::HKEY_USERS`.
   if (/^[A-Za-z]\w+:(\\|\/(?!\/)|$)|^[A-Za-z][\w.\\]*::[\\/A-Za-z]/.test(path))
@@ -766,10 +767,8 @@ export function secretPath(word: string, given: JudgeContext = {}): string | nul
   // Dentro de su carpeta se mira solo lo que hay por debajo: las carpetas de las
   // tareas viven en los datos de Chalkteacher, y eso no las hace secretas.
   const cwd = context.cwd?.replace(/\/$/, '');
-  const w =
-    cwd && full.startsWith('/') && insideCwd(full, context) && !full.split('/').includes('..')
-      ? full.slice(cwd.length)
-      : full;
+  const inside = cwd !== undefined && `${normalize(full)}/`.startsWith(`${cwd}/`);
+  const w = inside && full.startsWith('/') ? normalize(full).slice(cwd.length) : full;
   if (/(^|\/)\.(ssh|aws|gnupg|kube|docker)(\/|$)/i.test(w)) return 'toca tus credenciales';
   if (/(^|\/)(\.npmrc|\.netrc|\.pypirc|\.git-credentials|id_(rsa|ed25519|ecdsa)\w*)$/i.test(w))
     return 'toca tus credenciales';

@@ -258,6 +258,19 @@ describe('Git Bash en Windows', () => {
   });
 });
 
+describe('la carpeta temporal', () => {
+  it('no esconde los secretos que haya en ella', () => {
+    const temp = 'C:\\Users\\osel\\AppData\\Local\\Temp';
+    expect(kind(`Get-Content ${temp}\\a.txt`)).toBe('libre');
+    expect(kind(`Get-Content ${temp}\\x\\.env`)).toBe('prohibido');
+    expect(kind('Get-Content .env', { cwd: `${temp}\\proyecto` })).toBe('prohibido');
+    expect(kind(`Get-Content ${temp}\\proyecto\\.env`, { cwd: `${temp}\\proyecto` })).toBe(
+      'prohibido',
+    );
+    expect(judgeCommand('cat /tmp/x/.env', { cwd: '/Users/osel/aula/T1' }).kind).toBe('prohibido');
+  });
+});
+
 describe('cómo cuenta Codex las órdenes en Windows', () => {
   it('saca el guion de dentro', () => {
     const raw =
