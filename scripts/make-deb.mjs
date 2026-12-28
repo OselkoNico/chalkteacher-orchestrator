@@ -90,7 +90,7 @@ Exec=/opt/Chalkteacher/Chalkteacher
 Icon=chalkteacher
 Terminal=false
 Categories=Development;
-StartupWMClass=Chalkteacher
+StartupWMClass=chalkteacher
 `,
   );
   const size = execFileSync('du', ['-sk', stage], { encoding: 'utf8' }).split('\t')[0];
