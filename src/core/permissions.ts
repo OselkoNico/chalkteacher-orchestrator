@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { stringsFor, t, type Language } from '../i18n';
-import { describeCommand, judgeCommand } from './blacklist';
+import { describeCommand, judgeCommand, type JudgeContext } from './blacklist';
 
 /**
  * Permisos de los alumnos reales. No se pregunta por todo:
@@ -59,6 +59,7 @@ export function neverAllowed(command: string): string | null {
 export function extractPermission(
   summary: string | null,
   language?: Language,
+  context: JudgeContext = {},
 ): {
   summary: string | null;
   request: PermissionRequest | null;
@@ -72,7 +73,7 @@ export function extractPermission(
         tool: 'Bash',
         command,
         reason: (match[2] ?? '').trim().slice(0, 300),
-        what: describeCommand(command, {}, language).slice(0, 300),
+        what: describeCommand(command, context, language).slice(0, 300),
       };
     }
   }

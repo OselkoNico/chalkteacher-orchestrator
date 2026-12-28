@@ -107,13 +107,14 @@ Las aulas, las conversaciones y las preferencias se guardan en tu ordenador. La 
 
 Electron, React, TypeScript, Vite y SQLite. El motor que reparte las tareas es código, así que no gasta tokens. Las decisiones de arquitectura están en [`docs/adr/`](docs/adr).
 
-| Comando               | Qué hace                                                    |
-| --------------------- | ----------------------------------------------------------- |
-| `npm run dev`         | Solo la interfaz, en el navegador (sin agentes)             |
-| `npm run check`       | Tipos, lint, formato y pruebas unitarias                    |
-| `npm run test:e2e`    | Pruebas de la interfaz                                      |
-| `npm run test:app`    | Empaqueta la app y la prueba                                |
-| `npm run test:claude` | Prueba el sandbox con tu Claude Code instalado (sin tokens) |
+| Comando               | Qué hace                                                                |
+| --------------------- | ----------------------------------------------------------------------- |
+| `npm run dev`         | Solo la interfaz, en el navegador (sin agentes)                         |
+| `npm run check`       | Tipos, lint, formato y pruebas unitarias                                |
+| `npm run test:e2e`    | Pruebas de la interfaz                                                  |
+| `npm run test:app`    | Empaqueta la app y la prueba                                            |
+| `npm run test:claude` | Prueba el sandbox con tu Claude Code instalado (sin tokens)             |
+| `npm run test:codex`  | Prueba los alumnos con tu Codex CLI instalado y su sandbox (sin tokens) |
 
 Las pruebas usan agentes de mentira, así que tampoco gastan tokens.
 

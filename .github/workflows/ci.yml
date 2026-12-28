@@ -67,6 +67,11 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Codex students with the real CLI and its Windows sandbox, against a fake model (no account).
+      - run: npm install --global --ignore-scripts @openai/codex@0.180.0
+      - run: npx vitest run electron/agents/realCodex.test.ts
+        env:
+          CHALK_REAL_CODEX: '1'
       # The packaged desktop app, its installer, and a silent install of it.
       - run: npm run test:app
       - run: node scripts/make-installer.mjs
@@ -83,3 +88,10 @@ jobs:
           Start-Sleep 10
           if (-not (Test-Path "$env:APPDATA\Chalkteacher\chalkteacher.db")) { throw 'The installed app did not start' }
           Get-Process Chalkteacher | Stop-Process -Force
+      # To try a pull request on a real computer: download it from the run's page.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Chalkteacher-Windows-Setup
+          path: out/make/Chalkteacher-*-Setup.exe
+          retention-days: 14
+          compression-level: 0

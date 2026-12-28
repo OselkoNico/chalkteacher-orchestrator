@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process';
 import { judgeCommand, splitCommand } from '../../src/core/blacklist';
+import { windowsCommands } from '../../src/core/windowsShell';
+import { launchable } from '../command';
 import { contextFor } from './guard';
+import { texts } from '../language';
 
 /**
  * Lo que apruebas al final de un turno (la línea PERMISO) lo ejecuta la app,
@@ -19,11 +22,15 @@ const TIMEOUT = 10 * 60_000;
 const TAIL = 3000;
 
 /** Las palabras de la orden si es una sola orden simple y la lista negra la deja; si no, por qué no. */
-export function approvedArgv(command: string, cwd: string): string[] | string {
+export function approvedArgv(
+  command: string,
+  cwd: string,
+  windows = process.platform === 'win32',
+): string[] | string {
   if (/[$`><*?{}~]/.test(command)) {
     return 'Solo ejecuto órdenes simples: sin variables, redirecciones ni comodines.';
   }
-  const parts = splitCommand(command);
+  const parts = windows ? windowsParts(command) : splitCommand(command);
   if (parts.length !== 1 || !parts[0]?.length) {
     return 'Solo ejecuto una orden cada vez, sin tuberías ni «&&».';
   }
@@ -32,14 +39,23 @@ export function approvedArgv(command: string, cwd: string): string[] | string {
   return parts[0];
 }
 
+/** En Windows `\\` es de las rutas, no un escape. Un cmdlet no es un programa: no se ejecuta. */
+function windowsParts(command: string): string[][] {
+  const { commands, background } = windowsCommands(command, 'powershell');
+  if (background || commands.some((one) => one.script || one.why)) return [];
+  return commands.map((one) => one.words);
+}
+
 export function runApproved(command: string, cwd: string): Promise<ApprovedOutcome> {
   const argv = approvedArgv(command, cwd);
   if (typeof argv === 'string') return Promise.resolve({ ok: false, output: argv });
-  const [program = '', ...args] = argv;
+  // En Windows, `npm` es un `.cmd`: se lanza lo que lleva dentro, sin cmd.exe.
+  const real = launchable(argv[0] ?? '', argv.slice(1));
+  if (!real) return Promise.resolve({ ok: false, output: texts().cli.notFound(argv[0] ?? '') });
   return new Promise((resolve) => {
     execFile(
-      program,
-      args,
+      real.command,
+      real.args,
       { cwd, shell: false, timeout: TIMEOUT, maxBuffer: 20 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         const output = `${String(stdout)}\n${String(stderr)}`.trim();

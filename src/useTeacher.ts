@@ -14,6 +14,7 @@ import {
   TeacherResultSchema,
   programadaLabel,
   teacherTitle,
+  withoutClaude,
   type Ficha,
   type TeacherConfig,
   type TeacherMemory,
@@ -55,6 +56,8 @@ export function useTeacher(
   say: (lines: TeacherLine[]) => void,
   /** Vacía el chat y lo empieza con estas líneas (al cambiar de profesor). */
   restartChat: (lines: TeacherLine[]) => void,
+  /** En Windows no trabajan los alumnos Claude: no se cuenta con ellos. */
+  noClaude = false,
 ) {
   const bridge = desktopBridge();
   /** El profesor de este proyecto. null: aún no hay (o no estás en la app de escritorio). */
@@ -223,7 +226,12 @@ export function useTeacher(
 
   const confirm = useCallback(() => {
     if (!ficha) return;
-    const result = fichaToInput(state, ficha, Date.now(), literalRequest(said));
+    const result = fichaToInput(
+      noClaude ? withoutClaude(state) : state,
+      ficha,
+      Date.now(),
+      literalRequest(said),
+    );
     if (!result.ok) {
       setReady(false);
       say([
@@ -255,12 +263,13 @@ export function useTeacher(
           ? t.teacherLines.scheduled(id, title, programadaLabel(ficha))
           : t.teacherLines.added(id, title);
     say([{ from: 'profesor', text }]);
-  }, [ficha, said, state, send, forget, say]);
+  }, [ficha, said, state, noClaude, send, forget, say]);
 
   const ask = useCallback(
     async (text: string) => {
       if (!bridge || !config) return;
       const mine = ++turn.current;
+      const canWork = !(noClaude && config.provider === 'claude');
       setThinking(true);
       setActivity(null);
       say([{ from: 'tu', text: text.trim() }]);
@@ -273,7 +282,14 @@ export function useTeacher(
       try {
         raw = await bridge.askTeacher({
           config,
-          prompt: buildTeacherPrompt(state, text, ficha, new Date(), summary),
+          prompt: buildTeacherPrompt(
+            noClaude ? withoutClaude(state) : state,
+            text,
+            ficha,
+            new Date(),
+            summary,
+            canWork,
+          ),
           sessionId: session.current,
         });
       } catch (error) {
@@ -341,7 +357,7 @@ export function useTeacher(
           : [];
       if (result.remembered.length > 0) loadMemory();
       const current = answer.ficha ?? ficha;
-      if (answer.doItMyself && answer.ready && current) {
+      if (canWork && answer.doItMyself && answer.ready && current) {
         // No merece alumno: lo hace él mismo, sin esperar a que confirmes la ficha.
         const words = literalRequest([...said, text.trim()]);
         const doer = {
@@ -387,7 +403,7 @@ export function useTeacher(
         ...memoryLines,
       ]);
     },
-    [bridge, config, state, ficha, said, send, forget, say, loadMemory],
+    [bridge, config, state, noClaude, ficha, said, send, forget, say, loadMemory],
   );
 
   /**

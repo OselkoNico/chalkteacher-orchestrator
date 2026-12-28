@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LiveEvent, RunResult, StartAgentRequest } from '../../src/core/live';
+import type { LiveEvent, RunResult, SandboxState, StartAgentRequest } from '../../src/core/live';
 import { createCodexParser } from './codex';
 import { createAgentManager, type CliSpec } from './manager';
 
@@ -123,7 +123,12 @@ describe('alumno real en un repositorio desechable', () => {
     expect(git(repo, 'for-each-ref', 'refs/chalkteacher/').trim()).toBe('');
   });
 
-  it('sin sandbox, un alumno Claude no empieza y dice por qué', async () => {
+  /** Lo que pasa al empezar una tarea con el sandbox en ese estado. */
+  async function startWith(
+    sandbox: SandboxState,
+    providerId: 'codex' | 'claude',
+    reachable?: () => Promise<boolean>,
+  ) {
     const repo = throwawayRepo();
     const root = mkdtempSync(join(tmpdir(), 'chalk-wt-'));
     dirs.push(root);
@@ -133,12 +138,13 @@ describe('alumno real en un repositorio desechable', () => {
         repo: () => repo,
         onEvent: () => undefined,
         onDone: (_id, done) => resolve(done),
-        sandbox: () => Promise.resolve('missing'),
+        sandbox: () => Promise.resolve(sandbox),
+        ...(reachable ? { reachable } : {}),
       }).start({
         gate: false,
         teacher: false,
         taskId: 'T7',
-        providerId: 'claude',
+        providerId,
         branch: 'tarea/t7-saludo',
         prompt: 'x',
         effort: 'media',
@@ -149,9 +155,28 @@ describe('alumno real en un repositorio desechable', () => {
         resume: null,
       });
     });
+    return { result, branches: git(repo, 'branch', '--list', 'tarea/*') };
+  }
+
+  it('sin sandbox, un alumno Claude no empieza y dice por qué', async () => {
+    const { result, branches } = await startWith('missing', 'claude');
     expect(result.ok).toBe(false);
     expect(result.error).toContain('bubblewrap');
-    expect(git(repo, 'branch', '--list', 'tarea/*')).toBe('');
+    expect(branches).toBe('');
+  });
+
+  it('en Windows no empieza Claude, ni Codex sin preparar su sandbox', async () => {
+    const claude = await startWith('windows', 'claude');
+    expect(claude.result.error).toContain('solo trabajan los alumnos Codex');
+    const codex = await startWith('windows-setup', 'codex');
+    expect(codex.result.error).toContain('preparar el sandbox de Codex');
+    expect(claude.branches + codex.branches).toBe('');
+  });
+
+  it('en Windows, si el sandbox no llega a la carpeta, no gasta un turno', async () => {
+    const { result } = await startWith('windows', 'codex', () => Promise.resolve(false));
+    expect(result).toMatchObject({ ok: false, usage: null });
+    expect(result.error).toContain('no llega a la carpeta');
   });
 
   it('una tarea larga deja su ficha en la carpeta, fuera del diff y de la rama', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
-import { RealProviderSchema, type RealProvider } from './core/live';
+import { RealProviderSchema, SandboxSetupSchema, type RealProvider } from './core/live';
 import {
   AwakeStateSchema,
   CliVersionsSchema,
@@ -104,6 +104,23 @@ export function useCliUpdates(onUpdated: () => void) {
   );
 
   return { available: bridge !== undefined, versions, updating, results, update };
+}
+
+/** En Windows, preparar el sandbox de Codex: una vez, con permiso de administrador. */
+export function useSandboxSetup(onDone: () => void) {
+  const bridge = desktopBridge();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = useCallback(async () => {
+    if (!bridge) return;
+    setWorking(true);
+    setError(null);
+    const result = SandboxSetupSchema.safeParse(await bridge.setupSandbox().catch(() => null)).data;
+    setWorking(false);
+    if (!result?.ok) setError(result?.output.split('\n').slice(-3).join(' ') ?? '');
+    onDone();
+  }, [bridge, onDone]);
+  return { working, error, start };
 }
 
 /** El botón de la taza: si el Mac y la pantalla se mantienen despiertos, y cómo cambiarlo. */

@@ -270,4 +270,19 @@ describe('órdenes aprobadas', () => {
     expect(typeof approvedArgv('git push', '/tmp/t1')).toBe('string');
     expect(typeof approvedArgv('npm i -g x', '/tmp/t1')).toBe('string');
   });
+
+  it('en Windows, lo mismo con sus rutas; un cmdlet no es un programa', () => {
+    const argv = (command: string) => approvedArgv(command, 'C:\\aula\\T1', true);
+    expect(argv('npm ci')).toEqual(['npm', 'ci']);
+    expect(argv('npm install .\\paquetes\\a')).toEqual(['npm', 'install', '.\\paquetes\\a']);
+    for (const command of [
+      'npm ci; git push',
+      'npm ci & git push',
+      'iex "npm ci"',
+      'Start-Process npm',
+      'git push',
+      'Remove-Item C:\\x',
+    ])
+      expect(typeof argv(command), command).toBe('string');
+  });
 });

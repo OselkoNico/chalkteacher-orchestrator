@@ -24,7 +24,7 @@ import { About } from './About';
 import type { LevelTable } from '../core/levels';
 import type { TeacherModels } from '../core/teacherBrain';
 import styles from './SchoolSettings.module.css';
-import { useCliUpdates } from '../useSystem';
+import { useCliUpdates, useSandboxSetup } from '../useSystem';
 import { isNewer } from '../core/system';
 import type { RealProvider } from '../core/live';
 import { changeLanguage, language, LANGUAGES, t, type Language } from '../i18n';
@@ -74,6 +74,7 @@ export function SchoolSettings({
   const [quiet, setQuiet] = useState(() => quietSettings(prefStore));
   const [active, highlight] = useState(0);
   const updates = useCliUpdates(onRefreshClis);
+  const sandboxSetup = useSandboxSetup(onRefreshClis);
   // Quizá acabas de iniciar sesión en la terminal de la app, sin salir de la ventana.
   useEffect(() => onRefreshClis(), [onRefreshClis]);
   const providers = REAL_PROVIDERS.map((id) => ({
@@ -386,7 +387,27 @@ export function SchoolSettings({
               {problem && (
                 <p className={styles.note} data-testid="sandbox-claude">
                   {s.sandbox[problem]}
-                  {problem !== 'windows' && (
+                  {problem === 'windows-setup' && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        className={styles.update}
+                        disabled={sandboxSetup.working}
+                        onClick={() => void sandboxSetup.start()}
+                        data-testid="preparar-sandbox"
+                      >
+                        {sandboxSetup.working ? s.settingUp : s.setupSandbox}
+                      </button>
+                      {sandboxSetup.error !== null && (
+                        <span role="alert">
+                          {' '}
+                          {s.setupFailed} {sandboxSetup.error}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {(problem === 'missing' || problem === 'blocked') && (
                     <>
                       {' '}
                       <code>{problem === 'missing' ? SANDBOX_INSTALL : SANDBOX_GUIDE}</code>.{' '}

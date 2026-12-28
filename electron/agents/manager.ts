@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   BUDGET_TOOL,
   budgetTokens,
+  sandboxAllows,
   formatTokens,
   type LiveEvent,
   type RealProvider,
@@ -84,6 +85,8 @@ export interface ManagerDeps {
   model?: (provider: RealProvider) => Promise<string | null>;
   /** Si los alumnos pueden trabajar en este sistema; si no, no se empieza. */
   sandbox?: () => Promise<SandboxState>;
+  /** En Windows: espera a que el sandbox de Codex llegue a la carpeta de la tarea. */
+  reachable?: (cwd: string, signal: AbortSignal) => Promise<boolean>;
   /** El guardia de Claude Code (hook con la lista negra y los permisos en vivo). */
   guard?: Guard;
   /** Cuánto espera el vigilante a que el guardia haya negado algo antes de parar a Claude. */
@@ -145,8 +148,7 @@ export function createAgentManager(deps: ManagerDeps) {
       permission: null,
     });
     const sandbox = (await deps.sandbox?.()) ?? 'ok';
-    // En Windows, ninguno; en Linux, sin sandbox solo se quedan parados los de Claude.
-    if (sandbox !== 'ok' && (sandbox === 'windows' || request.providerId === 'claude')) {
+    if (sandbox !== 'ok' && !sandboxAllows(sandbox, request.providerId)) {
       return fail(texts().cli.sandbox[sandbox]);
     }
     try {
@@ -174,6 +176,13 @@ export function createAgentManager(deps: ManagerDeps) {
     // Los CLI cuentan las rutas ya resueltas (en macOS, /var es /private/var; en Windows,
     // los nombres cortos se alargan): se les da la carpeta ya resuelta.
     const cwd = await realpath(dir).catch(() => dir);
+    if (
+      sandbox === 'windows' &&
+      deps.reachable &&
+      !(await deps.reachable(cwd, controller.signal))
+    ) {
+      return fail(controller.signal.aborted ? texts().cli.stopped : texts().cli.unreachable);
+    }
     const spec = clis[request.providerId];
     // Su nivel decide modelo y esfuerzo (tu tabla de Ajustes); sin modelo, el de tu CLI.
     deps.onEvent(taskId, {
@@ -241,7 +250,9 @@ export function createAgentManager(deps: ManagerDeps) {
       const context = contextFor(cwd, request.teacher);
       const target = watched.kind === 'orden' ? watched.command : watched.path;
       const verdict =
-        watched.kind === 'orden' ? judgeCommand(target, context) : judgePath(target, context);
+        watched.kind === 'orden'
+          ? judgeCommand(target, { ...context, ...(watched.shell ? { shell: watched.shell } : {}) })
+          : judgePath(target, context);
       if (watched.kind === 'archivo' && verdict.kind !== 'prohibido') {
         // Con Codex no se le puede preguntar a mitad: se avisa de que pisa a otro.
         const other = busy(taskId, target);
@@ -332,6 +343,7 @@ export function createAgentManager(deps: ManagerDeps) {
     const asked = extractPermission(
       withoutDir(withoutDir(outcome.summary, cwd), dir),
       currentLanguage(),
+      contextFor(cwd),
     );
     // O se paró en la puerta del plan, a que decidas antes de tocar nada.
     const gate = request.gate

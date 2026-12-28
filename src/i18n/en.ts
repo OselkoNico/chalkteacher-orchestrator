@@ -338,7 +338,9 @@ export const en: Strings = {
     signedOutHint: 'Click to see how to sign in.',
     noSandbox: 'Claude has no sandbox',
     noStudents: 'No students on Windows',
-    noStudentsHint: "Students don't work on Windows yet. Click to learn more.",
+    noStudentsHint: 'On Windows, Codex students do the work. Click to learn more.',
+    setupSandbox: 'Set up the Codex sandbox',
+    setupSandboxHint: "Codex students can't work without it. Click to set it up.",
     noSandboxHint: "Claude students can't work. Click to see how to fix it.",
   },
 
@@ -876,8 +878,13 @@ export const en: Strings = {
       blocked:
         "The Claude students' sandbox is installed, but your system won't let it start (on Ubuntu it's usually AppArmor). How to allow it:",
       windows:
-        "Students don't work on Windows yet: their blacklist still has to learn Windows paths and commands. The teacher, the board, files and the terminal do work.",
+        "On Windows only Codex students work (with Codex CLI installed): Claude Code has no sandbox for Windows, so its students don't start tasks. It can still be your teacher.",
+      'windows-setup':
+        "Codex students work inside Codex's sandbox, which needs a one-time setup on Windows. Windows will ask for administrator permission: it creates a separate user, with no internet, that runs their commands.",
     },
+    setupSandbox: 'Set up the sandbox',
+    settingUp: 'Setting up… (check whether Windows is asking for permission)',
+    setupFailed: "It couldn't be set up.",
     sandboxAfter:
       "I check again when you come back to this window. Until then, Claude students can't start tasks; the others can.",
     latest: (v: string) => `latest ${v}`,
@@ -1601,8 +1608,12 @@ export const en: Strings = {
         blocked:
           "Your system won't let the Claude students' sandbox start. Settings › Installed CLIs says how to allow it; then resume the task.",
         windows:
-          "Students don't work on Windows yet. The teacher, the board, files and the terminal do.",
+          'On Windows only Codex students work: Claude Code has no sandbox for Windows. Give the task to a Codex student.',
+        'windows-setup':
+          "The Codex sandbox isn't set up yet. It's done once, in Settings › Installed CLIs; then resume the task.",
       },
+      unreachable:
+        "Codex's sandbox can't reach the task folder, so I haven't started it. Try resuming it; if it stays the same, update Codex CLI.",
     },
   },
   animals: {
