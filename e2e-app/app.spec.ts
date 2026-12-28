@@ -115,6 +115,7 @@ test('la app guarda el aula en SQLite y la recupera al reabrir', async () => {
       'setTeacherConfig',
       'setTeacherMemory',
       'setVacation',
+      'setupSandbox',
       'startAgent',
       'startDictation',
       'stopAgent',
