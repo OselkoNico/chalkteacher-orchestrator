@@ -17,6 +17,7 @@
 
 import { stringsFor, t, type Language } from '../i18n';
 import { reasonText } from './reasons';
+import { programName, windowsCommands, type Shell, type Translated } from './windowsShell';
 
 export type Verdict =
   { kind: 'libre' } | { kind: 'preguntar' | 'prohibido'; reason: string; part: string };
@@ -35,6 +36,8 @@ export interface JudgeContext {
    * proyecto (`.claude/skills/<nombre>/`). Los alumnos solo las leen.
    */
   skillWriter?: boolean;
+  /** El shell que ejecuta la orden. Sin decirlo: PowerShell en Windows, y si no, uno de siempre. */
+  shell?: Shell;
 }
 
 const LIBRE: Verdict = { kind: 'libre' };
@@ -298,6 +301,8 @@ const EXPORTS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 
 /** Lo que dice la lista negra de una orden de terminal completa. */
 export function judgeCommand(command: string, context: JudgeContext = {}, depth = 0): Verdict {
+  const shell = shellOf(context);
+  if (shell !== 'posix') return judgeWindows(command, shell, context, depth);
   const whole = wholeLine(command);
   if (whole) return { kind: 'prohibido', reason: whole, part: command.slice(0, 300) };
 
@@ -329,6 +334,92 @@ export function judgeCommand(command: string, context: JudgeContext = {}, depth 
     }
   }
   return ask;
+}
+
+function shellOf(context: JudgeContext): Shell {
+  return context.shell ?? (onWindows(context) ? 'powershell' : 'posix');
+}
+
+/** Órdenes que escriben, borran o mueven: sin saber dónde, se pregunta. */
+const WRITERS = new Set(['>', 'rm', 'mv', 'cp', 'ln', 'chmod']);
+
+/** Lo mismo para PowerShell y cmd: se traduce cada orden y se juzga con las reglas de siempre. */
+function judgeWindows(
+  command: string,
+  shell: 'powershell' | 'cmd',
+  context: JudgeContext,
+  depth: number,
+): Verdict {
+  const line = command.slice(0, 300);
+  if (runsDownload(command))
+    return { kind: 'prohibido', reason: 'ejecuta un programa descargado sin verlo', part: line };
+  const { commands, background: leaves } = windowsCommands(command, shell);
+  let ask: Verdict = leaves
+    ? { kind: 'preguntar', reason: 'deja un proceso corriendo en segundo plano', part: line }
+    : LIBRE;
+  for (const one of commands) {
+    for (const verdict of judgeTranslated(one, context, depth)) {
+      if (verdict.kind === 'libre') continue;
+      const shown = { ...verdict, part: one.script ? verdict.part : one.shown.slice(0, 300) };
+      if (verdict.kind === 'prohibido') return shown;
+      if (ask.kind === 'libre') ask = shown;
+    }
+  }
+  return ask;
+}
+
+function judgeTranslated(one: Translated, context: JudgeContext, depth: number): Verdict[] {
+  const part = one.shown;
+  const ask = (reason: string): Verdict => ({ kind: 'preguntar', reason, part });
+  const no = (reason: string): Verdict => ({ kind: 'prohibido', reason, part });
+  if (one.script) {
+    if (depth > 4) return [no('demasiados shells anidados')];
+    return [judgeCommand(one.script.text, { ...context, shell: one.script.shell }, depth + 1)];
+  }
+  if (one.why === 'entorno') {
+    const risky = one.words.length === 0 || riskyEnv(one.words);
+    return [risky ? ask('cambia qué programas o qué configuración usa la orden') : LIBRE];
+  }
+  const [program = '', ...args] = one.words;
+  const verdicts: Verdict[] = [];
+  let words = one.words;
+  if (WRITERS.has(program) && args.some(unknowable)) {
+    verdicts.push(ask('escribe o borra en una ruta que no se sabe cuál es'));
+    words = [program, ...args.filter((a) => !unknowable(a))];
+  }
+  if (words.length > 1 || !WRITERS.has(program)) verdicts.push(judgeWords(words, context, depth));
+  switch (one.why) {
+    case 'segundo plano':
+      return [...verdicts, ask('deja un proceso corriendo en segundo plano')];
+    case 'muchos':
+      return [...verdicts, ask('borra o ejecuta sobre muchos archivos de golpe')];
+    case 'no se ve':
+      return [...verdicts, ask('ejecuta algo que no se puede ver antes')];
+    case 'otro sistema':
+      return [...verdicts, ask('trabaja en otro sistema (WSL), fuera de su sandbox')];
+    case 'escondida':
+      return [...verdicts, no('esconde la orden que ejecuta')];
+    default:
+      return verdicts;
+  }
+}
+
+/** Una ruta que depende de una variable, salvo que ya empiece fuera (`C:\Windows\$x`). */
+function unknowable(path: string): boolean {
+  return path.includes('$') && !/^([~\\/]|[A-Za-z]:)/.test(path);
+}
+
+/** `iwr … | iex` y sus variantes: lo descargado se ejecuta sin que nadie lo vea. */
+function runsDownload(command: string): boolean {
+  const fetches =
+    /\b(iwr|irm|curl(\.exe)?|wget|invoke-(webrequest|restmethod)|downloadstring|getstringasync)\b/i;
+  return (
+    fetches.test(command) &&
+    (/(^|[^\w-])(iex|invoke-expression)\b/i.test(command) ||
+      /\|\s*&?\s*["']?(\S*[\\/])?(powershell|pwsh|cmd|bash|sh|python3?|node|perl|ruby)(\.exe)?\b/i.test(
+        command,
+      ))
+  );
 }
 
 /** Lo que solo se ve mirando la línea entera (tuberías hacia un shell, bombas…). */
@@ -621,14 +712,37 @@ function afterFlag(args: string[], flag: string): string | null {
  */
 function sameRoot(path: string, context: JudgeContext): [string, JudgeContext] {
   const { cwd } = context;
-  if (!cwd || !/^\/?[A-Za-z]:[\\/]/.test(cwd)) return [path, context];
+  if (!cwd || !onWindows(context)) return [path, context];
   const base = fromWindows(cwd);
-  const full = fromWindows(path);
+  if (path === '/dev/null' || path === '/dev/stdin') return [path, { ...context, cwd: base }];
+  // Tu carpeta temporal, también con su nombre corto (`C:\\Users\\RUNNER~1\\AppData\\Local\\Temp`).
+  const temp = /^\/[A-Z]:\/Users\/[^/]+\/AppData\/Local\/Temp(\/.*)?$/i.exec(fromWindows(path));
+  if (temp && !/~\d|(^|\/)\.\.(\/|$)/.test(temp[1] ?? ''))
+    return [`/tmp${temp[1] ?? ''}`, { ...context, cwd: base }];
+  // El registro, los certificados…: `HKLM:\\Software`, `Registry::HKEY_USERS`.
+  if (/^[A-Za-z]\w+:(\\|\/(?!\/)|$)|^[A-Za-z][\w.\\]*::[\\/A-Za-z]/.test(path))
+    return ['/?', { ...context, cwd: base }];
+  let full = fromWindows(path);
+  // `/c/Users/…` es como lo escribe Git Bash; `\\Windows`, la raíz de la misma unidad.
+  if (context.shell === 'posix')
+    full = full.replace(
+      /^\/([A-Za-z])(?=\/|$)/,
+      (_all, drive: string) => `/${drive.toUpperCase()}:`,
+    );
+  if (/^\/(?!\/|[A-Za-z]:|\?)/.test(full) && !/^\/tmp(\/|$)/.test(full))
+    full = `${base.slice(0, 3)}${full}`;
+  // Windows no distingue mayúsculas.
+  if (`${full}/`.toLowerCase().startsWith(`${base}/`.toLowerCase()))
+    full = `${base}${full.slice(base.length)}`;
   const below = full.startsWith(`${base}/`) ? full.slice(base.length) : full;
   // Un nombre corto (`GIT~1`) puede ser cualquier carpeta, y `.. ` puede ser `..`: no se sabe.
   if (/~\d|(^|\/)(?!\.{1,2}(\/|$))[. ]+(\/|$)/.test(below))
     return ['/?', { ...context, cwd: base }];
   return [full, { ...context, cwd: base }];
+}
+
+function onWindows({ cwd }: JudgeContext): boolean {
+  return !!cwd && /^\/?[A-Za-z]:[\\/]/.test(cwd);
 }
 
 function fromWindows(path: string): string {
@@ -665,7 +779,11 @@ export function secretPath(word: string, given: JudgeContext = {}): string | nul
     return 'toca la configuración o la sesión de las IAs';
   if (/(^|\/)\.env(\.[\w.-]+)?$/i.test(w) && !/\.(example|sample|template|dist)$/i.test(w))
     return 'abre secretos del proyecto (.env)';
-  if (/Application Support\/chalkteacher/i.test(w)) return 'toca los datos de Chalkteacher';
+  if (/AppData\/Roaming\/(GitHub CLI|gcloud)(\/|$)/i.test(w)) return 'toca tus credenciales';
+  if (/AppData\/(Roaming|Local)\/Microsoft\/(Credentials|Protect|Vault)(\/|$)/i.test(w))
+    return 'toca tus credenciales';
+  if (/(Application Support|AppData\/Roaming|\.config)\/chalkteacher/i.test(w))
+    return 'toca los datos de Chalkteacher';
   return null;
 }
 
@@ -926,7 +1044,9 @@ function judgePackageManager(
   for (const name of [`pre${script}`, script, `post${script}`]) {
     const body = context.scripts[name];
     if (body === undefined) continue;
-    const verdict = judgeCommand(body, context, depth + 1);
+    // En Windows, npm ejecuta los scripts con cmd.
+    const inside = onWindows(context) ? { ...context, shell: 'cmd' as const } : context;
+    const verdict = judgeCommand(body, inside, depth + 1);
     if (verdict.kind === 'prohibido')
       return no(`el script «${name}» de package.json ${verdict.reason}`);
     if (verdict.kind === 'preguntar' && ask.kind === 'libre')
@@ -943,10 +1063,13 @@ const REBUILDABLE =
 function massDelete(args: string[], context: JudgeContext): boolean {
   const recursive = args.some((a) => /^-[a-zA-Z]*[rR]/.test(a) || a === '--recursive');
   if (!recursive) return false;
-  const cwd = context.cwd ? `${context.cwd.replace(/\/$/, '')}/` : null;
   const targets = args
     .filter((a) => !a.startsWith('-'))
-    .map((a) => (cwd && a.startsWith(cwd) ? a.slice(cwd.length) : a));
+    .map((a) => {
+      const [path, { cwd }] = sameRoot(a, context);
+      const inside = cwd ? `${cwd.replace(/\/$/, '')}/` : null;
+      return inside && path.startsWith(inside) ? path.slice(inside.length) : path;
+    });
   return targets.some(
     (t) => !REBUILDABLE.test(t) && !/^\/(private\/)?(tmp|var\/folders)\//.test(t),
   );
@@ -1028,6 +1151,18 @@ function installOf(program: string, args: string[]): boolean {
       return first === 'install' || first === 'add';
     case 'go':
       return first === 'install' || first === 'get';
+    case 'winget':
+    case 'choco':
+    case 'scoop':
+      return ['install', 'add', 'upgrade', 'update', 'import'].includes(first ?? '');
+    case 'msiexec':
+    case 'install-module':
+    case 'install-package':
+    case 'install-script':
+    case 'install-psresource':
+    case 'update-module':
+    case 'add-appxpackage':
+      return true;
     case 'bundle':
     case 'composer':
       return ['install', 'add', 'require', 'update'].includes(first ?? '');
@@ -1091,6 +1226,7 @@ export function projectSkill(original: string, given: JudgeContext = {}): boolea
 /** Los archivos de la app que forman la lista negra: si una entrega los toca, se avisa. */
 export const GUARD_FILES = [
   'src/core/blacklist.ts',
+  'src/core/windowsShell.ts',
   'src/core/permissions.ts',
   'electron/agents/guard.ts',
   'electron/agents/install.ts',
@@ -1124,8 +1260,12 @@ export function describeCommand(
   const verdict = judgeCommand(command, context);
   if (verdict.kind === 'libre') return say.run(command.slice(0, 120));
   if (verdict.reason === OUTSIDE_READ) return say.readOutside(verdict.part.slice(0, 120));
-  const words = unwrap(splitCommand(verdict.part)[0] ?? []);
-  const program = base(words[0] ?? '');
+  const shell = shellOf(context);
+  const words =
+    shell === 'posix'
+      ? unwrap(splitCommand(verdict.part)[0] ?? [])
+      : (windowsCommands(verdict.part, shell).commands[0]?.words ?? []);
+  const program = shell === 'posix' ? base(words[0] ?? '') : programName(words[0] ?? '');
   const rest = words.slice(1).filter((a) => !a.startsWith('-'));
   const reason = verdict.reason;
   const script = /^el script «([^»]+)» (.*)$/.exec(reason);
@@ -1226,6 +1366,7 @@ const SORT_LONG =
  * permisos o tu respuesta). Ante cualquier duda, no lo es.
  */
 export function readOnlyCommand(command: string, context: JudgeContext = {}): boolean {
+  if (shellOf(context) !== 'posix') return false; // En Windows, de momento, siempre se mira.
   // Subórdenes y agrupaciones: lo que se lee depende de lo que otra escriba.
   if (/[()`]/.test(command.replace(/'[^']*'/g, ''))) return false;
   const parts = splitCommand(command);
