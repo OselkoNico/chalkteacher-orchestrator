@@ -343,6 +343,8 @@ export const es = {
     signedOut: (cli: string) => `${cli} sin sesión`,
     signedOutHint: 'Pulsa para ver cómo iniciar sesión.',
     noSandbox: 'Claude sin sandbox',
+    noStudents: 'Sin alumnos en Windows',
+    noStudentsHint: 'Los alumnos todavía no trabajan en Windows. Pulsa para saber más.',
     noSandboxHint: 'Los alumnos Claude no pueden trabajar. Pulsa para ver cómo arreglarlo.',
   },
 
@@ -872,6 +874,8 @@ export const es = {
         'Los alumnos Claude trabajan en un sandbox que aquí necesita los programas bubblewrap y socat. En Debian o Ubuntu:',
       blocked:
         'El sandbox de los alumnos Claude está instalado, pero tu sistema no lo deja arrancar (en Ubuntu suele ser AppArmor). Cómo permitirlo:',
+      windows:
+        'Los alumnos todavía no trabajan en Windows: falta adaptar su lista negra a las rutas y órdenes de Windows. El profesor, la pizarra, los archivos y la terminal sí funcionan.',
     },
     sandboxAfter:
       'Al volver a esta ventana lo compruebo otra vez. Hasta entonces, los alumnos Claude no pueden empezar tareas; los demás, sí.',
@@ -1629,6 +1633,8 @@ export const es = {
           'Falta el sandbox de los alumnos Claude: instala bubblewrap y socat, y reanuda la tarea. Lo tienes en Ajustes › CLI instalados.',
         blocked:
           'Tu sistema no deja arrancar el sandbox de los alumnos Claude. En Ajustes › CLI instalados tienes cómo permitirlo; después, reanuda la tarea.',
+        windows:
+          'Los alumnos todavía no trabajan en Windows. El profesor, la pizarra, los archivos y la terminal sí funcionan.',
       },
     },
   },

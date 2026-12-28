@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { LiveEventSchema, type LiveEvent } from '../../src/core/live';
 import type { CliParser, Watched } from './parser';
+import { launchable } from '../command';
 import { texts } from '../language';
 
 /**
@@ -94,7 +95,20 @@ export function runCli(options: RunOptions): Promise<RunOutcome> {
     let settled = false;
     let stopReason: string | null = null;
 
-    const child = spawn(command, args, {
+    // En Windows, la ruta completa y sin pasar por el `.cmd` de npm (electron/command.ts).
+    const real = launchable(command, args);
+    if (!real) {
+      resolve({
+        ok: false,
+        summary: null,
+        error: texts().cli.notFound(command),
+        usage: null,
+        sessionId: null,
+        denied: null,
+      });
+      return;
+    }
+    const child = spawn(real.command, real.args, {
       cwd,
       env: options.env ?? cliEnv(process.env),
       shell: false,

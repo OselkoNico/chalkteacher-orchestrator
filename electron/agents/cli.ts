@@ -1,14 +1,11 @@
-import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
+import { run, runCommand } from '../command';
 import type { CliStatus, RealProvider } from '../../src/core/live';
 import type { ModelOption, TeacherModels } from '../../src/core/teacherBrain';
 import { cliEnv } from './runner';
 import { sandboxState } from './sandbox';
-
-const run = promisify(execFile);
 
 /** El nombre del programa de cada IA. Se busca en el PATH, como en tu terminal. */
 export const CLI_COMMAND: Record<RealProvider, string> = { codex: 'codex', claude: 'claude' };
@@ -33,7 +30,7 @@ export async function adoptLoginShellPath(): Promise<void> {
 
 async function version(command: string): Promise<string | null> {
   try {
-    const { stdout } = await run(command, ['--version'], { timeout: 10_000 });
+    const { stdout } = await runCommand(command, ['--version'], { timeout: 10_000 });
     return /\d+\.\d+\.\d+[\w.-]*/.exec(stdout)?.[0] ?? null;
   } catch {
     return null;
@@ -119,7 +116,7 @@ async function signedIn(provider: RealProvider): Promise<boolean | null> {
   const ask = async (args: string[]) => {
     const options = { timeout: 10_000, env, cwd: homedir() };
     try {
-      return await run(CLI_COMMAND[provider], args, options);
+      return await runCommand(CLI_COMMAND[provider], args, options);
     } catch (error) {
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
       return { stdout, stderr };
@@ -236,7 +233,7 @@ export function claudeModelsFromConfig(json: string | null): ModelOption[] {
  */
 async function codexCatalog(codexHome: string): Promise<ModelOption[]> {
   try {
-    const { stdout } = await run(CLI_COMMAND.codex, ['debug', 'models'], {
+    const { stdout } = await runCommand(CLI_COMMAND.codex, ['debug', 'models'], {
       timeout: 15_000,
       maxBuffer: 4 * 1024 * 1024,
     });

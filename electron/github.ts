@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from './command';
 import { z } from 'zod';
 import {
   GithubRepoSchema,
@@ -10,8 +9,6 @@ import {
   type GithubSource,
 } from '../src/core/github';
 import { texts } from './language';
-
-const run = promisify(execFile);
 
 /** Un repositorio grande puede tardar, pero no para siempre. */
 const CLONE_TIMEOUT = 10 * 60_000;

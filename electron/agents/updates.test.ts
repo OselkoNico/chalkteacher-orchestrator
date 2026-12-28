@@ -26,6 +26,13 @@ describe('actualizar los CLI', () => {
       command: 'brew',
       args: ['upgrade', 'codex'],
     });
+    expect(
+      updatePlan(
+        'codex',
+        'C:\\Users\\o\\AppData\\Roaming\\npm\\codex.cmd',
+        'C:\\Users\\o\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js',
+      )?.args,
+    ).toEqual(['install', '--global', '@openai/codex@latest']);
     // Un binario suelto: la app no sabe cómo se instaló.
     expect(updatePlan('codex', '/usr/local/bin/codex', '/usr/local/bin/codex')).toBeNull();
   });

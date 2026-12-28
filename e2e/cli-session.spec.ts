@@ -70,4 +70,11 @@ test('en Linux sin sandbox: se avisa y se dice cómo instalarlo', async ({ page 
     window.dispatchEvent(new Event('focus'));
   });
   await expect(page.getByTestId('sandbox-claude')).toContainText('AppArmor');
+
+  await page.evaluate(() => {
+    localStorage.setItem('sandbox', 'windows');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByTestId('sin-sandbox')).toHaveText('Sin alumnos en Windows');
+  await expect(page.getByTestId('sandbox-claude')).toContainText('El profesor, la pizarra');
 });

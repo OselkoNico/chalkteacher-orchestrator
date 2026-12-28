@@ -450,6 +450,8 @@ test('papelera en SQLite conserva un worktree y su checkpoint al reabrir Electro
     store.close();
     app = await launch();
     let page = await app.firstWindow();
+    // En una pantalla pequeña (la de Windows en CI) el panel del proyecto va plegado.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByTestId('revision-T1').getByText('Descartar').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Papelera' }).click();
     await expect
@@ -464,6 +466,7 @@ test('papelera en SQLite conserva un worktree y su checkpoint al reabrir Electro
     await app.close();
     app = await launch();
     page = await app.firstWindow();
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByText('Papelera · 1').click();
     await page.getByRole('button', { name: /T1.*Deshacer descarte/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Deshacer descarte' }).click();
@@ -653,7 +656,7 @@ test('dos aulas, revisión, gasto al reabrir y fusión local con confirmación s
 
 test('avisa antes de abrir un proyecto que trae hooks de Claude Code', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'chalkteacher-app-'));
-  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'chalk-hooks-')));
+  const repo = realpathSync.native(mkdtempSync(join(tmpdir(), 'chalk-hooks-')));
   execFileSync('git', ['init', '-q'], { cwd: repo });
   mkdirSync(join(repo, '.claude'));
   writeFileSync(join(repo, '.claude/settings.json'), JSON.stringify({ hooks: {} }));

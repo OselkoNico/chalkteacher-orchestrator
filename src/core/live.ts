@@ -210,9 +210,10 @@ export const CliInfoSchema = z.object({
 });
 /**
  * El sandbox de los alumnos Claude: listo, sin instalar (en Linux, bubblewrap y
- * socat) o instalado pero el sistema no lo deja arrancar (AppArmor).
+ * socat) o instalado pero el sistema no lo deja arrancar (AppArmor). En Windows
+ * aún no trabaja ningún alumno, tampoco los de Codex: su lista negra no está lista.
  */
-export const SandboxStateSchema = z.enum(['ok', 'missing', 'blocked']);
+export const SandboxStateSchema = z.enum(['ok', 'missing', 'blocked', 'windows']);
 export type SandboxState = z.infer<typeof SandboxStateSchema>;
 
 export const CliStatusSchema = z.object({
@@ -234,7 +235,8 @@ export const SANDBOX_INSTALL = 'sudo apt install bubblewrap socat';
 export const SANDBOX_GUIDE = 'https://code.claude.com/docs/en/sandbox-troubleshooting';
 
 /** Qué le pasa al sandbox de los alumnos Claude, si hay Claude Code y algo falla. */
-export function sandboxProblem(clis: CliStatus | null): 'missing' | 'blocked' | null {
+export function sandboxProblem(clis: CliStatus | null): Exclude<SandboxState, 'ok'> | null {
+  if (clis?.sandbox === 'windows') return 'windows';
   if (!clis?.claude.version || !clis.sandbox || clis.sandbox === 'ok') return null;
   return clis.sandbox;
 }

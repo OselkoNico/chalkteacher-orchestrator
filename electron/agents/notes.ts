@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from '../command';
 import { detectTestCommand, NOTES_DIR, notesPath } from '../../src/core/odd';
 
 /**
@@ -10,8 +9,6 @@ import { detectTestCommand, NOTES_DIR, notesPath } from '../../src/core/odd';
  * carpeta de la tarea y mirar si el proyecto tiene pruebas. Todo lo hace la
  * app, sin gastar tokens.
  */
-
-const run = promisify(execFile);
 
 /**
  * Que git no vea la carpeta de fichas en ningún worktree del repositorio: así

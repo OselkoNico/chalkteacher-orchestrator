@@ -23,6 +23,7 @@ import { opinion } from './agents/opinion';
 import { periodRows, completionPeriod } from '../src/core/coordination';
 import { integrate, Operation } from './integration';
 import { PrefKeySchema, PrefValueSchema } from '../src/core/prefs';
+import { installerStep, runInstallerStep, WINDOWS_APP_ID } from './squirrel';
 import { createDockIndicator } from './dock';
 import { pathToFileURL } from 'node:url';
 import {
@@ -62,7 +63,8 @@ import type { SetAside } from '../src/core/salvage';
 import { adoptLoginShellPath, cliStatus, configuredModel, teacherModels } from './agents/cli';
 import { deliveryFiles, compareDelivery, insideRepo, listFiles, repoRoot } from './agents/git';
 import { FileSourceSchema, FileWriteRequestSchema } from '../src/core/files';
-import { detectEditors, editorPlan, isMedia, openInEditor } from './editor';
+import { ignoreProgramsInFolder } from './command';
+import { detectEditors, editorPlan, isMedia, isRunnable, openInEditor } from './editor';
 import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from './files';
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
@@ -282,10 +284,6 @@ function handle(channel: string, handler: (...args: unknown[]) => unknown): void
     return handler(...args);
   });
 }
-
-/** Lo que el sistema ejecutaría al abrirlo con doble clic. */
-const RUNNABLE =
-  /\.(app|command|tool|sh|zsh|bash|csh|fish|pkg|mpkg|dmg|exe|bat|cmd|ps1|scpt|applescript|workflow|terminal|jar|webloc|inetloc|fileloc|url|desktop|py|rb|pl)$/i;
 
 /** Cada proyecto tiene su profesor y su memoria; la memoria general vale para todos. */
 const teacherKey = (repo: string) => `profesor:${repo}`;
@@ -823,7 +821,7 @@ function registerIpc(
       if (plan && (await openInEditor(file, plan.open))) return { chooseEditor: null };
     }
     // Lo demás, con su programa, salvo lo que se pueda ejecutar: eso solo en el Finder.
-    if (RUNNABLE.test(file)) shell.showItemInFolder(file);
+    if (isRunnable(file)) shell.showItemInFolder(file);
     else {
       const error = await shell.openPath(file);
       if (error) shell.showItemInFolder(file);
@@ -1229,6 +1227,10 @@ function waitingForYou(classroom: ClassroomStore): string[] {
     .map((t) => t.id);
 }
 
+ignoreProgramsInFolder();
+// Las notificaciones de Windows llegan a nombre del acceso directo que crea el instalador.
+if (process.platform === 'win32') app.setAppUserModelId(WINDOWS_APP_ID);
+
 // Antes que nada (también antes del candado de instancia): la app instalada y la
 // de desarrollo guardan sus datos en carpetas distintas. Si se pasa
 // --user-data-dir (las pruebas), manda esa carpeta.
@@ -1244,8 +1246,12 @@ if (process.platform === 'linux' && app.isPackaged) {
   app.setDesktopName('chalkteacher.desktop');
 }
 
+const installing = installerStep(process.argv, process.execPath);
+
 // Una sola instancia: abrirla otra vez trae la ventana que ya hay.
-if (!app.requestSingleInstanceLock()) {
+if (installing !== undefined) {
+  runInstallerStep(installing, () => app.quit());
+} else if (!app.requestSingleInstanceLock()) {
   // Ya hay una abierta (quizá de otro «npm run app»): se avisa y esa trae su ventana.
   console.log(
     'Chalkteacher ya está abierta: uso esa ventana. Ciérrala del todo para arrancar de nuevo.',
