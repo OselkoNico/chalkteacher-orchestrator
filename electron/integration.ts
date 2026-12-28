@@ -1,13 +1,11 @@
-import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
-import { promisify } from 'node:util';
+import { run } from './command';
 import { z } from 'zod';
 import { githubRemoteRepo } from '../src/core/github';
 import { BranchSchema } from '../src/core/live';
 import { prBody, prPreview } from '../src/core/pullRequest';
 import type { Task } from '../src/core/types';
 import { stringsFor, type Language } from '../src/i18n';
-const run = promisify(execFile);
 export const Operation = z.enum(['inspect', 'merge', 'push', 'pr', 'ci', 'clean']);
 export type IntegrationOperation = z.infer<typeof Operation>;
 export async function integrate(

@@ -78,7 +78,7 @@ function launch(controller: AbortController, mode = 'stay') {
   return { outcome, child: () => child };
 }
 
-describe.skipIf(isWindows)('parar el árbol de procesos del alumno', () => {
+describe('parar el árbol de procesos del alumno', () => {
   it('al pararlo se para también lo que arrancó, aunque ignore el Ctrl+C', async () => {
     const controller = new AbortController();
     const run = launch(controller);
@@ -100,13 +100,18 @@ describe.skipIf(isWindows)('parar el árbol de procesos del alumno', () => {
     expect(await until(() => !alive(run.child()), 2000)).toBe(true);
   }, 10_000);
 
-  it('si el CLI termina y deja algo corriendo, se para con él', async () => {
-    const run = launch(new AbortController(), 'leave');
-    const result = await run.outcome;
-    expect(result.ok).toBe(true);
-    expect(run.child()).toBeGreaterThan(0);
-    expect(await until(() => !alive(run.child()), 5000)).toBe(true);
-  }, 10_000);
+  // En Windows no hay grupos: al salir el CLI se pierde el rastro de lo que dejó.
+  it.skipIf(isWindows)(
+    'si el CLI termina y deja algo corriendo, se para con él',
+    async () => {
+      const run = launch(new AbortController(), 'leave');
+      const result = await run.outcome;
+      expect(result.ok).toBe(true);
+      expect(run.child()).toBeGreaterThan(0);
+      expect(await until(() => !alive(run.child()), 5000)).toBe(true);
+    },
+    10_000,
+  );
 });
 
 describe('el entorno del CLI', () => {

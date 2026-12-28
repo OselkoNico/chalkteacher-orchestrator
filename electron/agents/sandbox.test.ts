@@ -15,6 +15,10 @@ describe('sandbox de los alumnos Claude', () => {
     expect(await sandboxState({ platform: 'darwin', path: '' })).toBe('ok');
   });
 
+  it('en Windows aún no trabaja ningún alumno', async () => {
+    expect(await sandboxState({ platform: 'win32' })).toBe('windows');
+  });
+
   it('en Linux dice si faltan los programas o si el sistema no deja arrancarlo', async () => {
     expect(await linux([])).toBe('missing');
     expect(await linux(['bwrap'])).toBe('missing');

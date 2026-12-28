@@ -809,7 +809,7 @@ function Classroom() {
         paused={classroom.paused}
         limits={limits}
         signedOut={signedOut}
-        noSandbox={sandboxProblem(classroom.real.clis) !== null}
+        sandbox={sandboxProblem(classroom.real.clis)}
         onSignedOut={() => {
           select('escuela');
           requestAnimationFrame(() => document.getElementById('ajuste-9')?.click());

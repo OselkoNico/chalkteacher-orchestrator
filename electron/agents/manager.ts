@@ -82,7 +82,7 @@ export interface ManagerDeps {
   timeoutMs?: number;
   /** Modelo de tu configuración del CLI; el propio CLI puede corregirlo al arrancar. */
   model?: (provider: RealProvider) => Promise<string | null>;
-  /** Si el sandbox de los alumnos Claude puede arrancar; si no, no se empieza. */
+  /** Si los alumnos pueden trabajar en este sistema; si no, no se empieza. */
   sandbox?: () => Promise<SandboxState>;
   /** El guardia de Claude Code (hook con la lista negra y los permisos en vivo). */
   guard?: Guard;
@@ -144,9 +144,10 @@ export function createAgentManager(deps: ManagerDeps) {
       sessionId: null,
       permission: null,
     });
-    if (request.providerId === 'claude') {
-      const sandbox = (await deps.sandbox?.()) ?? 'ok';
-      if (sandbox !== 'ok') return fail(texts().cli.sandbox[sandbox]);
+    const sandbox = (await deps.sandbox?.()) ?? 'ok';
+    // En Windows, ninguno; en Linux, sin sandbox solo se quedan parados los de Claude.
+    if (sandbox !== 'ok' && (sandbox === 'windows' || request.providerId === 'claude')) {
+      return fail(texts().cli.sandbox[sandbox]);
     }
     try {
       const notes = await prepareWorktree(repo, request.branch, dir, request.baseBranches);

@@ -385,9 +385,14 @@ export function SchoolSettings({
               ))}
               {problem && (
                 <p className={styles.note} data-testid="sandbox-claude">
-                  {s.sandbox[problem]}{' '}
-                  <code>{problem === 'missing' ? SANDBOX_INSTALL : SANDBOX_GUIDE}</code>.{' '}
-                  {s.sandboxAfter}
+                  {s.sandbox[problem]}
+                  {problem !== 'windows' && (
+                    <>
+                      {' '}
+                      <code>{problem === 'missing' ? SANDBOX_INSTALL : SANDBOX_GUIDE}</code>.{' '}
+                      {s.sandboxAfter}
+                    </>
+                  )}
                 </p>
               )}
               {(['codex', 'claude'] as const).map((id) => {

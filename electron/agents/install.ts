@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { promisify } from 'node:util';
+import { run } from '../command';
 import { splitCommand } from '../../src/core/blacklist';
 import type { PermissionRequest } from '../../src/core/permissions';
 import { askTexts } from '../language';
@@ -14,8 +13,6 @@ import { askTexts } from '../language';
  * ejecuta. Se compara el contenido de los archivos con el último commit de la
  * rama, que solo hace la app; ante cualquier duda, te pregunta.
  */
-
-const run = promisify(execFile);
 
 /** Lo que decide qué se instala y con qué configuración. */
 const MANIFEST =

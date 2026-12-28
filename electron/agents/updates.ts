@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
+import { findCommand, launchable, runCommand } from '../command';
 import type { RealProvider } from '../../src/core/live';
 import type { CliUpdateResult, CliVersions } from '../../src/core/system';
 import { CLI_COMMAND, cliStatus } from './cli';
@@ -14,8 +13,6 @@ import { texts } from '../language';
  * Codex, con npm o Homebrew según dónde esté. La última versión publicada se
  * mira en npm, que es donde las dos IA publican sus CLI.
  */
-
-const run = promisify(execFile);
 
 export const NPM_PACKAGE: Record<RealProvider, string> = {
   codex: '@openai/codex',
@@ -33,12 +30,13 @@ export interface UpdatePlan {
  */
 export function updatePlan(provider: RealProvider, found: string, real: string): UpdatePlan | null {
   if (provider === 'claude') return { command: found, args: ['update'] };
-  if (real.includes('/Cellar/') || real.includes('/Caskroom/')) {
+  const path = real.replaceAll('\\', '/');
+  if (path.includes('/Cellar/') || path.includes('/Caskroom/')) {
     return { command: 'brew', args: ['upgrade', CLI_COMMAND.codex] };
   }
-  if (real.includes(`/node_modules/${NPM_PACKAGE.codex}/`)) {
+  if (path.includes(`/node_modules/${NPM_PACKAGE.codex}/`)) {
     // El npm de esa misma instalación de Node (nvm, fnm…), no otro que haya en el PATH.
-    const npm = join(dirname(found), 'npm');
+    const npm = join(dirname(found), process.platform === 'win32' ? 'npm.cmd' : 'npm');
     return {
       command: existsSync(npm) ? npm : 'npm',
       args: ['install', '--global', `${NPM_PACKAGE.codex}@latest`],
@@ -47,21 +45,23 @@ export function updatePlan(provider: RealProvider, found: string, real: string):
   return null;
 }
 
+/** `npm`, de `/opt/…/bin/npm` o de `C:\\…\\npm.cmd`. */
+const programName = (command: string) =>
+  (command.split(/[\\/]/).at(-1) ?? command).replace(/\.(cmd|exe)$/i, '');
+
 /** La ruta del CLI en tu PATH y adónde apunta de verdad. */
 async function locate(provider: RealProvider): Promise<{ found: string; real: string } | null> {
-  try {
-    const { stdout } = await run('which', [CLI_COMMAND[provider]], { timeout: 5000 });
-    const found = stdout.trim();
-    if (!found) return null;
-    return { found, real: await realpath(found).catch(() => found) };
-  } catch {
-    return null;
-  }
+  const found = findCommand(CLI_COMMAND[provider]);
+  if (!found) return null;
+  // En Windows no es un enlace, sino un `.cmd` que lanza el programa de verdad.
+  const target = /\.cmd$/i.test(found) ? launchable(found, []) : null;
+  if (target) return { found, real: target.args[0] ?? target.command };
+  return { found, real: await realpath(found).catch(() => found) };
 }
 
 async function latest(provider: RealProvider): Promise<string | null> {
   try {
-    const { stdout } = await run('npm', ['view', NPM_PACKAGE[provider], 'version'], {
+    const { stdout } = await runCommand('npm', ['view', NPM_PACKAGE[provider], 'version'], {
       timeout: 20_000,
     });
     return /^\d+\.\d+\.\d+[\w.-]*$/.exec(stdout.trim())?.[0] ?? null;
@@ -79,7 +79,7 @@ export async function cliVersions(): Promise<Record<RealProvider, CliVersions>> 
     return {
       installed: status[provider].version,
       latest: newest,
-      how: plan ? [plan.command.split('/').at(-1), ...plan.args].join(' ') : null,
+      how: plan ? [programName(plan.command), ...plan.args].join(' ') : null,
     };
   };
   const [codex, claude] = await Promise.all([one('codex'), one('claude')]);
@@ -96,7 +96,7 @@ export async function updateCli(provider: RealProvider): Promise<CliUpdateResult
   let output: string;
   let ok = true;
   try {
-    const done = await run(plan.command, plan.args, {
+    const done = await runCommand(plan.command, plan.args, {
       timeout: 5 * 60_000,
       maxBuffer: 10 * 1024 * 1024,
     });

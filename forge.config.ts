@@ -1,4 +1,5 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
+import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
@@ -16,7 +17,8 @@ const NATIVE_MODULES = ['node-pty'];
 const config: ForgeConfig = {
   packagerConfig: {
     name: 'Chalkteacher',
-    icon: path.resolve('branding/Chalkteacher.icns'),
+    // Sin extensión: el .icns en el Mac y el .ico en Windows.
+    icon: path.resolve('branding/Chalkteacher'),
     extraResource: [
       ...['icono.png', 'icono-dormido.png'].map((file) => path.resolve('branding', file)),
       // Licencia propia y avisos de terceros (scripts/legal.mjs): Resources/legal/.
@@ -34,7 +36,17 @@ const config: ForgeConfig = {
   // node-pty trae binarios N-API ya compilados, que valen para Electron sin
   // recompilar: compilarlo otra vez fallaría sin sus cabeceras.
   rebuildConfig: { ignoreModules: NATIVE_MODULES },
-  makers: [new MakerZIP({}, ['darwin'])],
+  makers: [
+    new MakerZIP({}, ['darwin']),
+    // El instalador de Windows. El nombre da el de su carpeta y el de sus avisos
+    // (WINDOWS_APP_ID en electron/squirrel.ts).
+    new MakerSquirrel({
+      name: 'Chalkteacher',
+      setupExe: 'Chalkteacher-Setup.exe',
+      setupIcon: path.resolve('branding/Chalkteacher.ico'),
+      noMsi: true,
+    }),
+  ],
   hooks: {
     // Antes de empaquetar se regeneran los avisos legales; si falta alguno, no se empaqueta.
     prePackage: async () => {

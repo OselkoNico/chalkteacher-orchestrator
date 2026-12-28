@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { promisify } from 'node:util';
+import { run as runProgram } from '../command';
 import type { SandboxState } from '../../src/core/live';
 
 /**
@@ -11,7 +10,7 @@ import type { SandboxState } from '../../src/core/live';
  * Claude no trabajan, así que la app lo mira antes y dice cómo arreglarlo.
  */
 type Run = (command: string, args: string[]) => Promise<unknown>;
-const defaultRun: Run = (command, args) => promisify(execFile)(command, args, { timeout: 5000 });
+const defaultRun: Run = (command, args) => runProgram(command, args, { timeout: 5000 });
 
 interface Options {
   platform?: NodeJS.Platform;
@@ -26,6 +25,7 @@ export async function sandboxState({
   exists = existsSync,
   run = defaultRun,
 }: Options = {}): Promise<SandboxState> {
+  if (platform === 'win32') return 'windows';
   if (platform !== 'linux') return 'ok';
   const dirs = path.split(delimiter).filter(Boolean);
   const installed = (command: string) => dirs.some((dir) => exists(join(dir, command)));
