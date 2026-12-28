@@ -14,6 +14,7 @@ import {
   TeacherConfigSchema,
   TeacherReplySchema,
   transferBlocker,
+  withoutClaude,
   type Ficha,
 } from './teacherBrain';
 
@@ -217,5 +218,17 @@ describe('personalidad del profesor', () => {
     const saved = { animal: 'buho', provider: 'claude', model: 'opus', effort: 'media' };
     expect(TeacherConfigSchema.parse(saved).personality).toBeUndefined();
     expect(TeacherConfigSchema.safeParse({ ...saved, personality: 'malvado' }).success).toBe(false);
+  });
+});
+
+describe('el profesor en Windows', () => {
+  it('no cuenta con los alumnos Claude ni hace tareas él mismo si usa Claude Code', () => {
+    const state = withoutClaude(sampleClassroom(0));
+    const prompt = buildTeacherPrompt(state, 'hola', null, new Date(), null, false);
+    expect(prompt).toContain('IAs: codex (');
+    expect(prompt).not.toContain('IA claude');
+    expect(prompt).toContain('doItMyself=false');
+    const added = fichaToInput(state, { ...ficha, providerId: 'claude', assignedAgentId: null });
+    expect(added.ok && added.input.providerId).toBe('codex');
   });
 });

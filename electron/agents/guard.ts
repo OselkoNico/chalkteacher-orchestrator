@@ -146,7 +146,7 @@ export function createGuard(deps: GuardDeps) {
     const readOnly =
       call.tool === 'Bash' &&
       verdict.kind === 'libre' &&
-      readOnlyCommand(call.target, contextFor(run.cwd));
+      readOnlyCommand(call.target, bashContext(run.cwd));
     // Quiere salir del sandbox con algo que dentro no hace falta preguntar.
     const leaves = call.unsandboxed && !readOnly && !needsNetwork(verdict);
     if (leaves && verdict.kind !== 'prohibido') {
@@ -335,7 +335,8 @@ export function hookSettings(url: string): string {
 function whatFor(call: Call, reason: string, cwd: string): string {
   const short = relative(call.target, cwd);
   const shown = reasonText(reason, currentLanguage());
-  if (call.tool === 'Bash') return describeCommand(call.target, contextFor(cwd), currentLanguage());
+  if (call.tool === 'Bash')
+    return describeCommand(call.target, bashContext(cwd), currentLanguage());
   if (call.tool === 'WebFetch') return askTexts().readPage(short.slice(0, 120));
   if (EDITS.has(call.tool)) return askTexts().change(short, shown);
   if (reason.includes('fuera de su carpeta')) return askTexts().readFileOutside(short);
@@ -389,7 +390,7 @@ export function judgeCall(call: Call, cwd: string, teacher = false): Verdict {
   const context = contextFor(cwd, teacher);
   switch (call.tool) {
     case 'Bash':
-      return judgeCommand(call.target, context);
+      return judgeCommand(call.target, bashContext(cwd, teacher));
     case 'Edit':
     case 'MultiEdit':
     case 'Write':
@@ -466,4 +467,9 @@ function deny(reason: string) {
       permissionDecisionReason: reason,
     },
   };
+}
+
+/** La herramienta Bash de Claude Code es siempre un bash: en Windows, el de Git. */
+function bashContext(cwd: string, teacher = false): JudgeContext {
+  return { ...contextFor(cwd, teacher), shell: 'posix' };
 }

@@ -174,6 +174,12 @@ export async function mockBridge(page: Page) {
           },
           claude: { installed: '2.1.337', latest: '2.1.337', how: 'claude update' },
         }),
+      setupSandbox: () => {
+        calls.push({ setupSandbox: true });
+        const refused = localStorage.getItem('permiso-windows') === 'no';
+        if (!refused) localStorage.setItem('sandbox', 'windows');
+        return Promise.resolve({ ok: !refused, output: refused ? 'canceled by the user' : '' });
+      },
       updateCli: (provider: string) => {
         calls.push({ update: provider });
         system.codex = '0.177.4';

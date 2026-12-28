@@ -107,13 +107,14 @@ Classrooms, conversations and preferences are saved on your computer. The app ne
 
 Electron, React, TypeScript, Vite and SQLite. The engine that hands out the tasks is plain code, so it spends no tokens. The architecture decisions are in [`docs/adr/`](docs/adr).
 
-| Command               | What it does                                                  |
-| --------------------- | ------------------------------------------------------------- |
-| `npm run dev`         | Interface only, in the browser (without agents)               |
-| `npm run check`       | Types, lint, formatting and unit tests                        |
-| `npm run test:e2e`    | Interface tests                                               |
-| `npm run test:app`    | Packages the app and tests it                                 |
-| `npm run test:claude` | Tests the sandbox with your installed Claude Code (no tokens) |
+| Command               | What it does                                                             |
+| --------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`         | Interface only, in the browser (without agents)                          |
+| `npm run check`       | Types, lint, formatting and unit tests                                   |
+| `npm run test:e2e`    | Interface tests                                                          |
+| `npm run test:app`    | Packages the app and tests it                                            |
+| `npm run test:claude` | Tests the sandbox with your installed Claude Code (no tokens)            |
+| `npm run test:codex`  | Tests students with your installed Codex CLI and its sandbox (no tokens) |
 
 The tests use fake agents, so they spend no tokens either.
 

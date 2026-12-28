@@ -8,6 +8,7 @@ import { ClassroomStateSchema, type ClassroomState } from './core/types';
 import {
   FeedSnapshotSchema,
   feedItems,
+  onWindows,
   signedOutClis,
   type CliStatus,
   type FeedSnapshot,
@@ -337,7 +338,7 @@ export function useClassroom() {
       return [...current, card].slice(-MAX_CHAT_MESSAGES);
     });
   }, [state, loaded]);
-  const teacher = useTeacher(state, send, real.repo, say, restartChat);
+  const teacher = useTeacher(state, send, real.repo, say, restartChat, onWindows(real.clis));
   /** Por qué no se ha podido trasladar al profesor, para enseñarlo en su recuadro. */
   const [transferError, setTransferError] = useState<string | null>(null);
 

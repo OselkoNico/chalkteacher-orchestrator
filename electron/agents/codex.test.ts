@@ -141,4 +141,33 @@ describe('órdenes de Codex', () => {
     );
     expect(shellScript('bash -lc npm test')).toBe('npm test');
   });
+
+  it('en Windows, las saca de PowerShell y dice con qué shell van', () => {
+    const command =
+      '"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe" -Command \'npm test; git push\'';
+    expect(shellScript(command)).toBe('npm test; git push');
+    const watch = (raw: string) =>
+      createCodexParser('C:\\T1').watch?.({
+        type: 'item.started',
+        item: { type: 'command_execution', command: raw },
+      });
+    expect(watch(command)).toEqual([
+      { kind: 'orden', command: 'npm test; git push', shell: 'powershell' },
+    ]);
+    expect(watch('cmd.exe /c "del a.txt"')).toEqual([
+      { kind: 'orden', command: 'del a.txt', shell: 'cmd' },
+    ]);
+    // Con la orden escondida, llega entera: la lista negra la prohíbe.
+    expect(watch('powershell.exe -EncodedCommand ZwA=')).toEqual([
+      { kind: 'orden', command: 'powershell.exe -EncodedCommand ZwA=' },
+    ]);
+  });
+
+  it('en Windows pide el sandbox que corta la red', () => {
+    const windows = ['-c', 'windows.sandbox="elevated"'];
+    expect(codexArgs('alta', null, null, windows).join(' ')).toContain(windows.join(' '));
+    const resumed = codexArgs('alta', { sessionId: 's1', permission: null }, null, windows);
+    expect(resumed.join(' ')).toContain(windows.join(' '));
+    expect(resumed.slice(-2)).toEqual(['s1', '-']);
+  });
 });

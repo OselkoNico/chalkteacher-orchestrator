@@ -1,13 +1,16 @@
 import type { LiveEvent, ToolKind } from '../../src/core/live';
 import type { PermissionRequest } from '../../src/core/permissions';
 import type { Usage } from '../../src/core/types';
+import type { Shell } from '../../src/core/windowsShell';
 
 /**
  * Traductor de la salida de un CLI (una línea JSON cada vez) a los eventos del
  * aula. Cada IA tiene el suyo; el resto de la app no sabe cuál es cuál.
  */
 /** Lo que el vigilante mira mientras trabaja: órdenes que empieza y archivos que cambia. */
-export type Watched = { kind: 'orden'; command: string } | { kind: 'archivo'; path: string };
+export type Watched =
+  /** shell: con cuál se ejecuta, si se sabe (en Windows hay varios). */
+  { kind: 'orden'; command: string; shell?: Shell } | { kind: 'archivo'; path: string };
 
 export interface CliParser {
   /** Lo que hay que vigilar en esta línea (antes de que llegue a ejecutarse, si se puede). */

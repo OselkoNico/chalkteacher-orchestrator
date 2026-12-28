@@ -9,6 +9,7 @@ import type {
   FeedBatch,
   FeedSnapshot,
   RealProvider,
+  SandboxSetup,
   StartAgentRequest,
 } from '../src/core/live';
 import type { AwakeState, CliUpdateResult, CliVersions, OpenPort } from '../src/core/system';
@@ -112,6 +113,7 @@ export const IPC = {
   portStop: 'puertos:parar',
   cliVersions: 'clis:versiones',
   cliUpdate: 'clis:actualizar',
+  sandboxSetup: 'clis:sandbox',
   awakeGet: 'despierto:obtener',
   awakeSet: 'despierto:elegir',
   prefsGet: 'preferencias:obtener',
@@ -368,6 +370,8 @@ export interface DesktopBridge {
   cliVersions(): Promise<Record<RealProvider, CliVersions>>;
   /** Actualiza un CLI. Se niega con alumnos trabajando. */
   updateCli(provider: RealProvider): Promise<CliUpdateResult>;
+  /** En Windows: prepara el sandbox de Codex (pide permiso de administrador). */
+  setupSandbox(): Promise<SandboxSetup>;
   /** El botón de la taza: Mac y pantalla despiertos hasta volver a pulsarlo. */
   getAwake(): Promise<AwakeState>;
   setAwake(on: boolean): Promise<AwakeState>;

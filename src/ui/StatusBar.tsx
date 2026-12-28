@@ -25,7 +25,7 @@ export function StatusBar({
   limits?: LimitsView;
   /** Los CLI instalados que no tienen la sesión iniciada. */
   signedOut?: RealProvider[];
-  /** Por qué no pueden trabajar los alumnos Claude (en Windows, ninguno). */
+  /** Por qué no pueden trabajar los alumnos Claude (en Windows, los de Codex). */
   sandbox?: ReturnType<typeof sandboxProblem>;
   /** Al pulsar ese aviso: cómo iniciar sesión, en los ajustes. */
   onSignedOut?: () => void;
@@ -57,11 +57,21 @@ export function StatusBar({
         <button
           type="button"
           className={styles.signedOut}
-          title={sandbox === 'windows' ? s.noStudentsHint : s.noSandboxHint}
+          title={
+            sandbox === 'windows'
+              ? s.noStudentsHint
+              : sandbox === 'windows-setup'
+                ? s.setupSandboxHint
+                : s.noSandboxHint
+          }
           onClick={onSignedOut}
           data-testid="sin-sandbox"
         >
-          {sandbox === 'windows' ? s.noStudents : s.noSandbox}
+          {sandbox === 'windows'
+            ? s.noStudents
+            : sandbox === 'windows-setup'
+              ? s.setupSandbox
+              : s.noSandbox}
         </button>
       )}
       <span className={styles.right}>{s.students(state.agents.length)}</span>

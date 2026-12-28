@@ -385,6 +385,15 @@ export function teacherSystemPrompt(
   return lines.join('\n');
 }
 
+/** El aula sin los alumnos Claude, donde no pueden trabajar (Windows): ni se nombran ni se eligen. */
+export function withoutClaude(state: ClassroomState): ClassroomState {
+  return {
+    ...state,
+    providers: state.providers.filter((p) => p.id !== 'claude'),
+    agents: state.agents.filter((a) => a.providerId !== 'claude'),
+  };
+}
+
 /** El aula resumida para el modelo: quién hay, qué hacen y qué zonas están ocupadas. */
 export function classroomContext(state: ClassroomState): string {
   const providers = state.providers.map((p) => `${p.id} (${p.name})`).join(', ');
@@ -413,11 +422,18 @@ export function buildTeacherPrompt(
   now: Date = new Date(),
   /** El resumen de la charla anterior, si se acaba de comprimir (compaction.ts). */
   recap: string | null = null,
+  /** Si el profesor puede hacer tareas él mismo (con Claude Code en Windows, no). */
+  canWork = true,
 ): string {
   const lines = [
     `<ahora>${localDateTime(now)}</ahora>`,
     '<aula>',
     classroomContext(state),
+    ...(canWork
+      ? []
+      : [
+          'En este ordenador no puedes hacer tareas tú mismo: doItMyself=false, dáselas a un alumno.',
+        ]),
     '</aula>',
   ];
   if (recap) lines.push('<resumen_de_la_charla>', recap, '</resumen_de_la_charla>');

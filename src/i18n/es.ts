@@ -344,7 +344,9 @@ export const es = {
     signedOutHint: 'Pulsa para ver cómo iniciar sesión.',
     noSandbox: 'Claude sin sandbox',
     noStudents: 'Sin alumnos en Windows',
-    noStudentsHint: 'Los alumnos todavía no trabajan en Windows. Pulsa para saber más.',
+    noStudentsHint: 'En Windows trabajan los alumnos Codex. Pulsa para saber más.',
+    setupSandbox: 'Prepara el sandbox de Codex',
+    setupSandboxHint: 'Los alumnos Codex no pueden trabajar sin él. Pulsa para prepararlo.',
     noSandboxHint: 'Los alumnos Claude no pueden trabajar. Pulsa para ver cómo arreglarlo.',
   },
 
@@ -875,8 +877,13 @@ export const es = {
       blocked:
         'El sandbox de los alumnos Claude está instalado, pero tu sistema no lo deja arrancar (en Ubuntu suele ser AppArmor). Cómo permitirlo:',
       windows:
-        'Los alumnos todavía no trabajan en Windows: falta adaptar su lista negra a las rutas y órdenes de Windows. El profesor, la pizarra, los archivos y la terminal sí funcionan.',
+        'En Windows trabajan solo los alumnos Codex (con Codex CLI instalado): Claude Code no tiene sandbox para Windows, así que sus alumnos no empiezan tareas. Sí puede ser tu profesor.',
+      'windows-setup':
+        'Los alumnos Codex trabajan dentro del sandbox de Codex, que en Windows hay que preparar una sola vez. Windows te pedirá permiso de administrador: crea un usuario aparte, sin internet, con el que se ejecutan sus órdenes.',
     },
+    setupSandbox: 'Preparar el sandbox',
+    settingUp: 'Preparando… (mira si Windows te pide permiso)',
+    setupFailed: 'No se ha podido preparar.',
     sandboxAfter:
       'Al volver a esta ventana lo compruebo otra vez. Hasta entonces, los alumnos Claude no pueden empezar tareas; los demás, sí.',
     latest: (v: string) => `última ${v}`,
@@ -1634,8 +1641,12 @@ export const es = {
         blocked:
           'Tu sistema no deja arrancar el sandbox de los alumnos Claude. En Ajustes › CLI instalados tienes cómo permitirlo; después, reanuda la tarea.',
         windows:
-          'Los alumnos todavía no trabajan en Windows. El profesor, la pizarra, los archivos y la terminal sí funcionan.',
+          'En Windows solo trabajan los alumnos Codex: Claude Code no tiene sandbox para Windows. Pásale la tarea a uno de Codex.',
+        'windows-setup':
+          'Falta preparar el sandbox de Codex. Se hace una vez, en Ajustes › CLI instalados; después, reanuda la tarea.',
       },
+      unreachable:
+        'El sandbox de Codex no llega a la carpeta de la tarea, así que no la he empezado. Prueba a reanudarla; si sigue igual, actualiza Codex CLI.',
     },
   },
   /**

@@ -86,6 +86,7 @@ const bridge: DesktopBridge = {
   openPort: (port) => ipcRenderer.invoke(IPC.portOpen, port),
   stopPort: (pid) => ipcRenderer.invoke(IPC.portStop, pid),
   cliVersions: () => ipcRenderer.invoke(IPC.cliVersions),
+  setupSandbox: () => ipcRenderer.invoke(IPC.sandboxSetup),
   updateCli: (provider) => ipcRenderer.invoke(IPC.cliUpdate, provider),
   getAwake: () => ipcRenderer.invoke(IPC.awakeGet),
   setAwake: (on) => ipcRenderer.invoke(IPC.awakeSet, on),

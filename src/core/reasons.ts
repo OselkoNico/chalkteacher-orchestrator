@@ -26,6 +26,12 @@ const ENGLISH: Record<string, string> = {
   'borra carpetas enteras': 'deletes whole folders',
   'borra o ejecuta sobre muchos archivos de golpe':
     'deletes or runs something on many files at once',
+  'escribe o borra en una ruta que no se sabe cuál es':
+    'writes or deletes at a path that cannot be known beforehand',
+  'ejecuta algo que no se puede ver antes': 'runs something that cannot be seen beforehand',
+  'trabaja en otro sistema (WSL), fuera de su sandbox':
+    'works in another system (WSL), outside its sandbox',
+  'esconde la orden que ejecuta': 'hides the command it runs',
   'mataría todos tus programas': 'would kill all your programs',
   'descarga de internet': 'downloads from the internet',
   'descarga y ejecuta un paquete': 'downloads and runs a package',

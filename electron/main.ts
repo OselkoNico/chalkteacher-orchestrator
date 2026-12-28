@@ -69,6 +69,7 @@ import { changedFiles, readBranchFile, readProjectFile, writeProjectFile } from 
 import { createAgentManager, type AgentManager } from './agents/manager';
 import { killAllTrees } from './agents/runner';
 import { sandboxState } from './agents/sandbox';
+import { folderReachable, setupWindowsSandbox } from './agents/codexSandbox';
 import { quitWarning } from './quit';
 import { animalText, LanguageSchema, loadLanguage, setLanguage, texts } from './language';
 import { createFeed, type Feed } from './agents/feed';
@@ -1003,6 +1004,7 @@ function registerIpc(
     }
     return updateCli(provider);
   });
+  handle(IPC.sandboxSetup, () => setupWindowsSandbox());
   handle(IPC.awakeGet, () => awakeState());
   handle(IPC.prefsGet, () =>
     Object.fromEntries(
@@ -1295,6 +1297,7 @@ if (installing !== undefined) {
     agents = createAgentManager({
       guard,
       sandbox: () => sandboxState(),
+      reachable: folderReachable,
       worktreeRoot: path.join(app.getPath('userData'), 'worktrees'),
       repo: () => classroom.getSetting('repo'),
       onEvent: (taskId: string, event: LiveEvent) => {

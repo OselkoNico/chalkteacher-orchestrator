@@ -12,6 +12,8 @@ import {
   type Watched,
 } from './parser';
 import { texts } from '../language';
+import { shellInvocation, shellWords, type Shell } from '../../src/core/windowsShell';
+import { windowsSandboxArgs } from './codexSandbox';
 
 /**
  * Codex CLI en modo no interactivo: `codex exec --json`. Escribe solo dentro
@@ -26,6 +28,8 @@ export function codexArgs(
   effort: Effort,
   resume: { sessionId: string; permission: PermissionRequest | null } | null = null,
   model: string | null = null,
+  /** En Windows, qué sandbox usa Codex (codexSandbox.ts). */
+  windows: readonly string[] = windowsSandboxArgs(),
 ): string[] {
   // El modelo ya viene validado (ModelNameSchema: sin comillas ni espacios).
   const common = [
@@ -33,6 +37,7 @@ export function codexArgs(
     '-c',
     `model_reasoning_effort="${EFFORT[effort]}"`,
     ...(model ? ['-c', `model="${model}"`] : []),
+    ...windows,
   ];
   if (resume) {
     // Al aprobarle un permiso, la orden ya la ha ejecutado la app (approved.ts):
@@ -69,7 +74,14 @@ export function createCodexParser(cwd: string): CliParser {
       // La orden se ve al empezar: así el vigilante la para mientras se ejecuta.
       if (type === 'item.started' && field(item, 'type') === 'command_execution') {
         // Entera, con su `zsh -lc '…'`: la lista negra sabe mirar dentro del guion.
-        return [{ kind: 'orden', command: text(field(item, 'command'), 5000) }];
+        // En Windows se saca de su PowerShell, que escapa las comillas de otra manera.
+        const command = text(field(item, 'command'), 5000);
+        const script = windowsScript(command);
+        return [
+          script
+            ? { kind: 'orden', command: script.text, shell: script.shell }
+            : { kind: 'orden', command },
+        ];
       }
       // Los archivos, en cuanto los cambia (antes de que tú lo revises).
       if (type === 'item.completed' && field(item, 'type') === 'file_change') {
@@ -176,7 +188,16 @@ export function createCodexParser(cwd: string): CliParser {
  * con sus comillas, para leerlas (y para reconocer las pruebas).
  */
 export function shellScript(command: string): string {
+  const windows = windowsScript(command);
+  if (windows) return windows.text;
   const script = command.replace(/^(?:\/bin\/)?(?:ba|z)?sh -lc /, '');
   const quoted = /^(['"])([\s\S]*)\1$/.exec(script);
   return quoted?.[2] ?? script;
+}
+
+/** Lo que ejecuta `"C:\\…\\pwsh.exe" -Command '…'` (o cmd, o el bash de Git), y con qué shell. */
+function windowsScript(command: string): { shell: Shell; text: string } | null {
+  if (!/^"?([A-Za-z]:\\|(pwsh|powershell|cmd)(\.exe)?\s)/i.test(command)) return null;
+  const inside = shellInvocation(shellWords(command));
+  return inside === 'escondida' ? null : inside;
 }

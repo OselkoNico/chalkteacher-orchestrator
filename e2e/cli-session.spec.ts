@@ -70,11 +70,27 @@ test('en Linux sin sandbox: se avisa y se dice cómo instalarlo', async ({ page 
     window.dispatchEvent(new Event('focus'));
   });
   await expect(page.getByTestId('sandbox-claude')).toContainText('AppArmor');
+});
 
-  await page.evaluate(() => {
-    localStorage.setItem('sandbox', 'windows');
-    window.dispatchEvent(new Event('focus'));
+test('en Windows: el sandbox de Codex se prepara con un botón', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('sandbox')) return;
+    localStorage.setItem('sandbox', 'windows-setup');
+    localStorage.setItem('permiso-windows', 'no');
   });
-  await expect(page.getByTestId('sin-sandbox')).toHaveText('Sin alumnos en Windows');
-  await expect(page.getByTestId('sandbox-claude')).toContainText('El profesor, la pizarra');
+  await mockBridge(page);
+  await page.goto('/');
+  await expect(page.getByTestId('sin-sandbox')).toHaveText('Prepara el sandbox de Codex');
+  await page.getByTestId('sin-sandbox').click();
+  const note = page.getByTestId('sandbox-claude');
+  await expect(note).toContainText('permiso de administrador');
+  await page.screenshot({ path: 'test-results/windows-preparar.png' });
+
+  // Dijiste que no a la ventana de Windows: se explica y se puede repetir.
+  await page.getByTestId('preparar-sandbox').click();
+  await expect(note).toContainText('canceled by the user');
+  await page.evaluate(() => localStorage.setItem('permiso-windows', 'sí'));
+  await page.getByTestId('preparar-sandbox').click();
+  await expect(note).toContainText('Sí puede ser tu profesor');
+  await expect(page.getByTestId('sin-sandbox')).toHaveCount(0);
 });

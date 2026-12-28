@@ -211,10 +211,20 @@ export const CliInfoSchema = z.object({
 /**
  * El sandbox de los alumnos Claude: listo, sin instalar (en Linux, bubblewrap y
  * socat) o instalado pero el sistema no lo deja arrancar (AppArmor). En Windows
- * aún no trabaja ningún alumno, tampoco los de Codex: su lista negra no está lista.
+ * Claude Code no tiene: solo trabajan los alumnos Codex, con el suyo, que hay que
+ * preparar una vez (`windows-setup` hasta entonces).
  */
-export const SandboxStateSchema = z.enum(['ok', 'missing', 'blocked', 'windows']);
+export const SandboxStateSchema = z.enum(['ok', 'missing', 'blocked', 'windows', 'windows-setup']);
 export type SandboxState = z.infer<typeof SandboxStateSchema>;
+
+/** Cómo fue preparar el sandbox de Codex en Windows. */
+export const SandboxSetupSchema = z.object({ ok: z.boolean(), output: z.string().max(4000) });
+export type SandboxSetup = z.infer<typeof SandboxSetupSchema>;
+
+/** Si los alumnos de esa IA pueden trabajar con el sandbox como está. */
+export function sandboxAllows(sandbox: SandboxState, provider: RealProvider): boolean {
+  return provider === 'claude' ? sandbox === 'ok' : sandbox !== 'windows-setup';
+}
 
 export const CliStatusSchema = z.object({
   codex: CliInfoSchema,
@@ -236,9 +246,21 @@ export const SANDBOX_GUIDE = 'https://code.claude.com/docs/en/sandbox-troublesho
 
 /** Qué le pasa al sandbox de los alumnos Claude, si hay Claude Code y algo falla. */
 export function sandboxProblem(clis: CliStatus | null): Exclude<SandboxState, 'ok'> | null {
-  if (clis?.sandbox === 'windows') return 'windows';
-  if (!clis?.claude.version || !clis.sandbox || clis.sandbox === 'ok') return null;
+  if (clis?.sandbox === 'windows-setup') return clis.codex.version ? 'windows-setup' : 'windows';
+  if (!clis?.sandbox || clis.sandbox === 'ok') return null;
+  if (clis.sandbox !== 'windows' && !clis.claude.version) return null;
   return clis.sandbox;
+}
+
+/** Si esto es Windows, según el sandbox de los alumnos. */
+export function onWindows(clis: CliStatus | null): boolean {
+  return clis?.sandbox === 'windows' || clis?.sandbox === 'windows-setup';
+}
+
+/** Si es para avisar en la barra: en Windows, que Claude no tenga alumnos ya se sabe. */
+export function sandboxWarning(clis: CliStatus | null): ReturnType<typeof sandboxProblem> {
+  const problem = sandboxProblem(clis);
+  return problem === 'windows' && clis?.codex.version ? null : problem;
 }
 
 /** Los CLI que están instalados pero dicen que no tienen sesión. */
